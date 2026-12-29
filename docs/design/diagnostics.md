@@ -160,8 +160,8 @@ may mend answers a retryable status, any other INTERNAL. A business refusal is n
 | Kind | Its business answers | A failure | Retried | Dead-lettered |
 |---|---|---|---|---|
 | Aggregate, a command a caller waits for (Handle, HandleSync) | accepted, or refused with a typed refusal | a status, answered to the caller | lost races only, by the coordinator, to the race re-run cap; then ABORTED to the caller | never: the caller holds the command |
-| Aggregate, a command an event handler sent | accepted, or refused: a refusal goes to that handler's refusal callback | a status | by its sender's bus | the event that led to it: at once for a permanent failure, after a few tries for what may pass; while the target is away nothing is (BUS-AWAY-001); for a stream that is over nothing is, and an alert is raised |
-| Aggregate, a fact (Record, RecordSync) | accepted only: a fact is never refused | a status: the fact was not recorded | a client's by the client; an event handler's by the bus, a few times | a client's never; for an event handler's the event that led to it, at once for a bug, after a few tries for what may pass, and not while the target is away |
+| Aggregate, a command an event handler sent | accepted, or refused: a refusal goes to that handler's refusal callback | a status | by its sender's bus | the event that led to it: at once for a permanent failure, after a few tries for what may pass; while the target is away nothing is (BUS-AWAY-001); for a stream that is over at once, and the handler goes on (BUS-STUCK-008) |
+| Aggregate, a fact (Record, RecordSync) | accepted only: a fact is never refused | a status: the fact was not recorded | a client's by the client; an event handler's by the bus, a few times | a client's never; for an event handler's the event that led to it, at once for a bug or a stream that is over, after a few tries for what may pass, and not while the target is away |
 | Policy (React, HandleRefusal) | outputs only: it translates, never refuses or decides | every failure is the policy's bug, a failed check of its answer included | a retryable bug, a few times | the event, for React and for HandleRefusal, at once for a fatal bug, after a few tries for the others |
 | Reactor (Verdict, React, HandleRefusal) | outputs only: whether one is accepted is its target's | every failure is the reactor's bug, a verdict that fails or is not usable included | a retryable bug, a few times | the event, at once for a fatal bug, after a few tries for the others |
 | Projector | a projection only; never refuses | every failure is the projector's bug | a retryable bug, a few times | the event |
@@ -206,10 +206,9 @@ one component that failed, never to every subscriber
 Not every failure is recorded as a dead letter. These are logged,
 answered or reported instead, each by decision:
 
-- a message to a stream that is over (FAILED_PRECONDITION
-  ANGZARR_REASON_STREAM_ENDED or ANGZARR_REASON_STREAM_PURGED) is neither retried
-  nor dead-lettered: a command raises an alert, a fact is logged,
-  a compensation both
+- a client's message to a stream that is over is answered
+  (FAILED_PRECONDITION ANGZARR_REASON_STREAM_ENDED or
+  ANGZARR_REASON_STREAM_PURGED); an event handler's leaves a dead letter
   ([command-handling.md](command-handling.md) §3);
 - a handler that a caller waits for and that fails after the decision
   commits is reported to the caller beside the others' results, UNAVAILABLE

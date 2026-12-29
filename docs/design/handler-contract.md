@@ -28,7 +28,7 @@ handed its events through one delivery path
 (BUS-ORDER-001), carried as an EventBook that holds it alone. A policy's and a
 projector's business code is handed it as its request; a reactor's after a
 verdict on it ([reactors.md](reactors.md)).
-An ingester, on hold ([ingesters.md](ingesters.md)), receives no events:
+An ingester ([ingesters.md](ingesters.md)) receives no events:
 an outside feed's records reach angzarr through it as facts.
 
 ## 2. The layer rule

@@ -274,7 +274,8 @@ Angzarr dead-letters no fact a caller sends and keeps no state about one it
 did not record (decision 14.120). A fact an event handler sent is sent again
 a few times, and then its event is dead-lettered ([command-handling.md](command-handling.md)
 §3). One answered
-ANGZARR_REASON_STREAM_ENDED or ANGZARR_REASON_STREAM_PURGED is skipped; one
+ANGZARR_REASON_STREAM_ENDED or ANGZARR_REASON_STREAM_PURGED has its event
+dead-lettered at once, and the handler goes on; one
 rejected as malformed is the handler's bug. The framework deduplicates on the
 fact_id, per addressed stream, before the handler runs, so a resent fact is
 recorded once.

@@ -494,8 +494,9 @@ answer; the caller re-reads and decides again. Never re-run by the coordinator
 
 ### 10.27 `ANGZARR_REASON_DEAD_LETTER_NOT_FOUND`
 
-ReplayDeadLetters given an id (`id`) that is not on the DLQ: there never was one,
-or what it held has been handled ([dead-letters.md](dead-letters.md) §7). NOT_FOUND. Never a dead letter's reason.
+ReplayDeadLetters or DiscardDeadLetter given an id (`id`) that is not on the DLQ: there
+never was one, what it held has been handled, or it was thrown out
+([dead-letters.md](dead-letters.md) §5 and §7). NOT_FOUND. Never a dead letter's reason.
 
 ### 10.28 `ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID`
 
@@ -507,10 +508,10 @@ ReplayDeadLetters naming nothing to put back (`field` "which"). INVALID_ARGUMENT
 An
 input, but a delete, to a stream (`stream`) that was ended
 ([identity-and-streams.md](identity-and-streams.md) §9; decision 14.177), checked per stream when it is loaded,
-before business code. FAILED_PRECONDITION. A client is answered it; an event
-handler's command so answered raises an alert that names it and the stream, and an
-event handler's fact is logged, a compensation alerted too; none is sent again nor dead-lettered: a ruled
-exception ([command-handling.md](command-handling.md) §3).
+before business code. FAILED_PRECONDITION. A client is answered it. An event
+handler's message so answered, a command or a fact, is not sent again: the event that led
+to it is dead-lettered with this reason and alerted, and the handler goes on
+([command-handling.md](command-handling.md) §3).
 
 ### 10.31 `ANGZARR_REASON_UNDECLARED_EVENT`
 
@@ -877,10 +878,10 @@ letter's reason. Decision 14.167.
 
 ### 10.74 `ANGZARR_REASON_POSITION_MOVED`
 
-An ingester (`component`; on hold, [ingesters.md](ingesters.md)) found its
-position on a feed (`stream`) not where an ask expected it (`expected`; `actual`
-is its own): another instance moved it, or the ask would move it
-backwards. FAILED_PRECONDITION. The coordinator reads the position again.
+An ingester (`component`) handed in facts and believed the feed (`stream`) to stand at one
+place (`expected`), and it stands at another (`actual`): another copy of it was first, as in
+a release. FAILED_PRECONDITION. Nothing is saved; its library asks where the feed stands and
+goes on from there ([ingesters.md](ingesters.md) §3).
 
 ### 10.77 `ANGZARR_REASON_REACTOR_VERDICT_INVALID`
 
@@ -917,9 +918,8 @@ event the terminal `StreamDeleted`, from the delete's write on
 ([bus-interface.md](bus-interface.md) §7; decision 14.174). Checked at
 load, before business code and before the expected sequence, which plays
 no part. FAILED_PRECONDITION. Not ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH
-(§10.24), because the client learns the true reason at once, and does not retry as ABORTED would invite it to. A client is answered it; an event
-handler's command so answered raises an alert, and an event
-handler's fact is logged, a compensation alerted too, as for
+(§10.24), because the client learns the true reason at once, and does not retry as ABORTED would invite it to. A client is answered it; for an event
+handler's message the event that led to it is dead-lettered with it, as for
 ANGZARR_REASON_STREAM_ENDED ([command-handling.md](command-handling.md)
 §3).
 
@@ -1009,6 +1009,13 @@ away, and waits in the same way. A snapshot's fails no input: it is logged, and
 the events are read instead. Every library reads `protobuf` and `json`, so it is met
 with a format of the platform's own, or a library that does not have `json` yet
 ([distributed-transport.md](distributed-transport.md) §4). C-2376, C-2380.
+
+### 10.95 `ANGZARR_REASON_DEAD_LETTER_ONLY_COPY`
+
+DiscardDeadLetter of a dead letter (`id`) with a fact of an ingester (`component`) that
+later facts wait behind `[proposed]`: it is the only copy, and throwing it out would pass
+over it. FAILED_PRECONDITION; a release of its aggregate that can record it frees it
+([ingesters.md](ingesters.md) §5). Never a dead letter's reason.
 
 ## 11. The local-process transport's keys
 

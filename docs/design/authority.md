@@ -17,8 +17,8 @@ named. BUSINESS CODE is what a component's author writes and its client
 library runs. A DECLARATION is the component's options and its types'
 (component-options.md), copied by the generator into the descriptor the
 coordinator reads (component-descriptors.md): the author writes it, the
-coordinator enforces it. The ingester is on hold ([ingesters.md](ingesters.md);
-decision 14.173), so nothing here says who decides what for one.
+coordinator enforces it. Who decides
+what for an ingester: [ingesters.md](ingesters.md).
 
 ## 1. What business code decides
 

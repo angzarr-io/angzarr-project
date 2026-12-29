@@ -1,0 +1,60 @@
+// What an ingester's coordinator offers to the ingester's own program: to be
+// told where a feed stands, and to hand in facts. [proposed]
+// docs/design/ingesters.md.
+
+syntax = "proto3";
+
+package io.angzarr.transport.distributed.v1;
+
+import "io/angzarr/v1/types.proto";
+
+option csharp_namespace = "Angzarr.Transport.Distributed";
+option go_package = "github.com/angzarr-io/angzarr-client-go/proto/io/angzarr/transport/distributed/v1;angzarrdistributed";
+option java_multiple_files = true;
+option java_package = "io.angzarr.transport.distributed";
+option ruby_package = "Angzarr::Transport::Distributed";
+
+// region ingest_service
+// Served by an ingester's coordinator, on the pod's own socket and never on a
+// port: whoever may call it could move a feed.
+service IngestService {
+  // Where a feed stands. Asked before anything of the feed is read.
+  rpc Position(PositionRequest) returns (PositionResponse);
+  // Takes in facts, and where the feed stands after them, in one write.
+  // Answered once that is saved. Nothing is sent before, and a call that fails
+  // has saved nothing.
+  rpc Ingest(IngestRequest) returns (IngestResponse);
+}
+// endregion
+
+// A place in an outside feed, in the feed's own form: an offset, a page token.
+// Only the ingester reads it.
+message FeedCursor {
+  bytes cursor = 1;
+}
+
+message PositionRequest {
+  string feed = 1; // The ingester's own name for it. Required
+}
+
+message PositionResponse {
+  FeedCursor position = 1; // Unset: nothing of the feed was ever taken in
+}
+
+message IngestRequest {
+  // The feed that the facts are of. Empty: the source keeps its own place, as a
+  // webhook's sender does, and `held` and `through` are unset.
+  string feed = 1;
+  // In the feed's order. Each names its target's root and has the record's own
+  // id; its aggregate and its edition are the coordinator's to set. None: these
+  // records held nothing of interest, and only the place moves.
+  repeated io.angzarr.v1.ReferenceBook facts = 2;
+  // Where the sender believes that the feed stands; unset: nothing was taken
+  // in. If it stands elsewhere, the call fails FAILED_PRECONDITION
+  // ANGZARR_REASON_POSITION_MOVED.
+  FeedCursor held = 3;
+  FeedCursor through = 4; // Where it stands after these. Required with a feed
+}
+
+// All of it is saved: the source may forget it.
+message IngestResponse {}

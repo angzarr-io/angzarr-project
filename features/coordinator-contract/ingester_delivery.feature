@@ -1,65 +1,219 @@
+@parked
 Feature: An ingester - an outside feed's records, recorded as facts
-  ON HOLD, not normative (decision 14.173): the owner answered against
-  this draft, which has the ingester keep its own position.
-  An ingester is the inbound mirror of a projector (decision 14.173):
-  woken by an outside feed, never by angzarr events, it turns the feed's
-  records into facts, each keyed by the record's own id, so a record read
-  again is a duplicate. It keeps its own position in the feed; angzarr
-  keeps none and asks it. See docs/design/ingesters.md.
+  Not built yet, so every scenario here is parked until the code is there
+  (decision 14.224). An ingester turns the records of an outside feed into
+  facts, each with the record's own id. Its coordinator keeps them in a buffer
+  until their aggregates have recorded them, and keeps where the feed stands.
+  Some sources, such as a webhook's sender, keep their own place. A fact to a
+  stream that is over: C-2509. See docs/design/ingesters.md.
 
   Background:
-    Given an ingester "PaymentFeed" that records each settled payment of feed "payments-0" as "PaymentSettled" on aggregate "payment"
-    And feed "payments-0" holds the settled payments "pi_1" to "pi_4", in that order
+    Given an ingester "PaymentFeed" that turns each settled payment of the feed "payments-0" into the fact PaymentSettled for aggregate "payment"
+    And the feed "payments-0" holds the settled payments "pi_1" to "pi_4", in that order
+
+  @INGEST-TAKE-001
+  Rule: What an ingester hands in is confirmed once it is saved, together with the place in its feed, whatever its aggregate does meanwhile
+
+    # Proposed title.
+    A source may forget what was confirmed to it. So a target that is away, or
+    a fact that cannot be recorded, stops no source. The buffer is limited by
+    the ingester's database alone: when that takes nothing more, nothing is
+    confirmed, and the source keeps the record.
+
+  @ingester_delivery
+  @C-2510
+  Scenario Outline: Records are taken in while their aggregate is away
+    Given an ingester whose source is <source>
+    And aggregate "payment" cannot be reached
+    When payments "pi_1" and "pi_2" are handed in
+    Then both are confirmed, and nothing is on the DLQ
+    And once "payment" can be reached, it records PaymentSettled once for each of them, with nothing more handed in
+
+    Examples:
+      | source                         |
+      | a feed whose place angzarr has |
+      | a webhook                      |
+
+  @ingester_delivery
+  @C-2511
+  Scenario Outline: When the ingester's database takes nothing more, nothing is confirmed
+    Given an ingester whose source is <source>, and whose store, <store>, takes nothing more
+    When payment "pi_3" is handed in
+    Then it is not confirmed, <who tries again>, and an alert is raised that the store cannot be written
+    And once the store takes writes again, "pi_3" is recorded once
+
+    Examples:
+      | source                         | store      | who tries again                                                              |
+      | a feed whose place angzarr has | SQLite     | and it is handed in again by itself                                          |
+      | a feed whose place angzarr has | PostgreSQL | and it is handed in again by itself                                          |
+      | a webhook                      | SQLite     | and the ingester is told so, that the webhook's sender may send it once more |
+
+  @ingester_delivery
+  @C-2512
+  Scenario: Records that hold nothing of interest move the feed on
+    Given the feed "payments-0" goes on with "pi_5" and "pi_6", which are not settled
+    When "PaymentFeed" has read the feed to its end, and is started again
+    Then it reads on after "pi_6", and nothing was recorded for "pi_5" and "pi_6"
+
+  @INGEST-FEED-001
+  Rule: An ingester goes on after the last record that was confirmed to it, and a record that is handed in twice is recorded once
+
+    # Proposed title.
+    angzarr keeps where each feed stands, and the ingester asks before it reads.
+    Where nobody can say, nothing is read: that is never taken for a feed that
+    was never read. A crash or a slow answer can bring a record twice; its
+    aggregate knows it by the record's own id.
 
   @ingester_delivery
   @C-1297
-  Scenario: An ingester resumes from its own position
-    # Decision 14.173: the ingester's position is its own; angzarr asks
-    # it, and reads after it.
-    Given "PaymentFeed" holds feed "payments-0" past "pi_3"
-    And the coordinator holds no position of "PaymentFeed"
-    When the coordinator starts
-    Then "PaymentFeed" is asked where it is before anything is read
-    And the payment of "pi_4" is recorded
-    And nothing of "pi_1" to "pi_3" is recorded again
-    And "PaymentFeed" holds feed "payments-0" past "pi_4"
+  Scenario: An ingester that starts again reads on where its feed stands
+    Given the payments "pi_1" to "pi_3" were confirmed
+    When "PaymentFeed" is started again
+    Then it reads the feed "payments-0" after "pi_3", and nothing before it
+    And PaymentSettled is recorded once for each of "pi_1" to "pi_4"
 
   @ingester_delivery
   @C-1298
-  Scenario: A record read again is recorded once
-    # Decision 14.173: each fact is keyed by the outside record's own id,
-    # so the re-read after a lost advance is answered DUPLICATE.
-    Given the payment of "pi_4" was recorded from feed "payments-0"
-    And "PaymentFeed" still holds feed "payments-0" past "pi_3"
-    When feed "payments-0" is read again past "pi_3"
-    Then the payment of "pi_4" is answered DUPLICATE
-    And the payment holds "PaymentSettled" for "pi_4" once
-    And "PaymentFeed" holds feed "payments-0" past "pi_4"
+  Scenario Outline: A record that comes twice is recorded once
+    Given an ingester whose source is <source>
+    And it stopped without warning <moment>
+    When it is started again, and the source has handed over what was not confirmed to it
+    Then PaymentSettled is recorded once for "pi_4"
+
+    Examples:
+      | source                         | moment                                                               |
+      | a feed whose place angzarr has | after "pi_4" was saved, and before that was confirmed                |
+      | a webhook                      | after "pi_4" was saved, and before that was confirmed                |
+      | a feed whose place angzarr has | after "pi_4" was recorded, and before it was removed from the buffer |
 
   @ingester_delivery
   @C-1299
-  Scenario: An ingester that cannot say where it is reads nothing, and never starts its feed again
-    # Decision 14.173: an
-    # unanswered position is never read as "never read".
-    Given "PaymentFeed" cannot open its own store
-    When the coordinator starts
-    Then nothing of feed "payments-0" is read
-    And "PaymentFeed" reports degraded
+  Scenario: While nobody can say where a feed stands, nothing of it is read
+    Given the store of "PaymentFeed" cannot be reached
+    When "PaymentFeed" is started
+    Then nothing of the feed "payments-0" is read
+    And once the store can be reached, it reads on where the feed stands, and not from its beginning
+
+  @ingester_delivery
+  @C-2513
+  Scenario: Of two copies that read the same feed, one takes in each record
+    Given the payments "pi_1" and "pi_2" were confirmed, and two copies of "PaymentFeed" run during a release
+    When the first has handed in "pi_3", and the second hands in "pi_3" as well
+    Then the second is refused with reason ANGZARR_REASON_POSITION_MOVED, and goes on after "pi_3"
+    And PaymentSettled is recorded once for "pi_3"
+
+  @ingester_delivery
+  @C-2514
+  Scenario: What a copy that is gone for good had taken in is recorded by another
+    Given two copies of "PaymentFeed" run, and one has confirmed "pi_4" and is gone for good before that is recorded
+    When the feed "payments-0" brings nothing more
+    Then the other copy sees to it that PaymentSettled is recorded once for "pi_4"
+
+  @INGEST-SEND-001
+  Rule: The facts of one feed are recorded in the feed's order, and nothing of a fact stays with the ingester once its aggregate has recorded it
+
+    # Proposed title.
+    angzarr keeps no history of what came in: the aggregate's stream is the
+    record. What a file or a database server still holds of removed content:
+    STORE-DELETE-002. A source that keeps its own place has no order of its own,
+    and only facts for the same stream wait for one another.
+
+  @ingester_delivery
+  @C-2515
+  Scenario: The facts of one feed are recorded in its order, whichever streams they are for
+    Given payments "pi_1" to "pi_4" are of different accounts, each a stream of its own
+    When "PaymentFeed" hands them all in at once
+    Then each is recorded before the one after it is sent
+
+  @ingester_delivery
+  @C-2516
+  Scenario Outline: Nothing of a recorded fact stays with the ingester
+    Given the store of "PaymentFeed" is <store>
+    And payment "pi_4" of "Ada Lovelace" was confirmed
+    When its aggregate has recorded PaymentSettled for it
+    Then "Ada Lovelace" is found in <where>
+    And the feed "payments-0" still stands after "pi_4"
+
+    Examples:
+      | store      | where                                                                               |
+      | SQLite     | no table of that store, and in none of its bytes once its last connection is closed |
+      | PostgreSQL | no table of that store                                                              |
+
+  @INGEST-STUCK-001
+  Rule: A fact that its aggregate cannot record leaves a dead letter, and what follows in its feed waits until the aggregate can record it; taking in goes on
+
+    # Proposed title.
+    The source was told that the record is done, so the dead letter is the only
+    copy: it cannot be thrown out. The fact stays as it was handed in, so a
+    release of the aggregate mends it, and one of the ingester does not. How
+    often a failure is tried: BUS-STUCK-002. A stream that is over holds
+    nothing up: BUS-STUCK-008.
 
   @ingester_delivery
   @C-1300
-  Scenario: A fact the ingester got wrong holds its feed
-    Given "PaymentFeed" holds feed "payments-0" past "pi_2"
-    And "PaymentFeed" turns "pi_3" into a fact with no root
-    When feed "payments-0" is read past "pi_2"
-    Then the fact of "pi_3" is dead-lettered and alerted
-    And feed "payments-0" is parked for "PaymentFeed" past "pi_2", and "pi_4" is not recorded
+  Scenario Outline: A fact that its aggregate fails on holds its feed until a release of the aggregate
+    Given aggregate "payment" fails for good on the fact of "pi_3"
+    When "PaymentFeed" hands in "pi_3" and "pi_4"
+    Then both are confirmed, one dead letter of "PaymentFeed" holds the fact of "pi_3" with its feed, and an alert is raised
+    And the fact of "pi_4" is not sent
+    When a release of "payment" can record it, and <what comes next>
+    Then "pi_3" and then "pi_4" are recorded, once each, and the dead letter has left the DLQ
+
+    Examples:
+      | what comes next                        |
+      | the operator puts the dead letter back |
+      | the feed brings its next record        |
+
+  @ingester_delivery
+  @C-2517
+  Scenario: Without a feed, a fact that cannot be recorded holds up only its own stream
+    Given an ingester whose source is a webhook, and aggregate "payment" fails for good on the fact of "pi_1" for account "acc-1"
+    When payment "pi_2" of account "acc-1" and payment "pi_3" of account "acc-2" are handed in after it
+    Then "pi_3" is recorded, and "pi_2" waits behind the dead letter of "pi_1"
+
+  @ingester_delivery
+  @C-2520
+  Scenario: The only copy of a fact that others wait behind cannot be thrown out
+    Given dead letter 41 of "PaymentFeed" holds the fact of "pi_3", on which aggregate "payment" fails, and the fact of "pi_4" waits behind it
+    When the operator throws out dead letter 41
+    Then the call fails FAILED_PRECONDITION with reason ANGZARR_REASON_DEAD_LETTER_ONLY_COPY, and dead letter 41 is as it was
+
+  @INGEST-CALL-001
+  Rule: Only the ingester's own program can hand facts in, and only facts that the ingester declares and that can be sent
+
+    # Proposed title.
+    Whoever could call could move a feed. What can be known to be wrong when it
+    is handed in is refused then, while the source still has the record.
 
   @ingester_delivery
   @C-1301
   Scenario: An ingester records facts only
-    # Decision 14.173: a fact is the kind that crosses a boundary and is
-    # always accepted; an ingester sends no command.
-    Given an ingester declaration whose sends name the command "ChargeCard"
-    When its descriptor is registered
-    Then it is refused with ANGZARR_REASON_UNDECLARED_OUTPUT naming "ChargeCard"
+    Given an ingester's declaration whose sends name the command "ChargeCard"
+    When its code is generated
+    Then that is refused, naming "ChargeCard"
+
+  @ingester_delivery
+  @C-2518
+  Scenario Outline: What cannot be sent is refused as it is handed in
+    When "PaymentFeed" hands in "pi_1" and <what>
+    Then the call fails <answer>
+    And neither is saved, and the feed "payments-0" stands where it stood
+
+    Examples:
+      | what                                          | answer                                                |
+      | a fact of a type that its sends do not list   | INTERNAL with reason ANGZARR_REASON_UNDECLARED_OUTPUT |
+      | a fact that names no root                     | INVALID_ARGUMENT                                      |
+      | a fact with no id of its record               | INVALID_ARGUMENT                                      |
+      | a fact larger than the ingester's store takes | INTERNAL with reason ANGZARR_REASON_WRITE_TOO_LARGE   |
+
+  @ingester_delivery
+  @C-2519
+  Scenario Outline: Nobody but the ingester's own program can hand facts in
+    Given "PaymentFeed" runs in a pod beside its coordinator
+    When <who> asks to hand in a fact
+    Then <outcome>
+
+    Examples:
+      | who                                              | outcome                        |
+      | the ingester's own program                       | it is taken in                 |
+      | a program elsewhere that reaches the pod's ports | it finds no such service there |
