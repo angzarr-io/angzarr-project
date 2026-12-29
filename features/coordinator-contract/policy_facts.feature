@@ -120,7 +120,6 @@ Feature: When an event counts as handled, for the messages a policy answers
   @handler_failure
   @C-2521
   Scenario: Several messages of one answer to streams that are over leave one dead letter, which names each stream
-    # Proposed.
     Given a policy "OrderToInventory" that answers OrderPlaced with a ReserveStock command for "inventory" "inv-7", which was ended, and one for "inventory" "inv-9", which was deleted
     When order "order-1" records OrderPlaced
     Then one dead letter of "OrderToInventory" holds the OrderPlaced event

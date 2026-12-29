@@ -75,8 +75,9 @@ The stream concerned is that of the event's book.
 
 Why it failed is exactly one of two things, and never text (decision 14.37):
 
-- **reason**: a key and its args (a Diagnostic; [diagnostics.md](diagnostics.md)).
-  The logic's own code if it gave one, else angzarr's.
+- **reasons**: a key and its args (a Diagnostic; [diagnostics.md](diagnostics.md)), the
+  logic's own code if it gave one, else angzarr's. It is always a list, even of one. Each
+  entry stands by itself: go by its code, never by its position.
 - **transport**: a transport's own why, a message of the transport's package,
   packed, its key implied by its type (decision 14.107). Core cannot name a
   transport's types, so it holds them as an Any.
@@ -92,7 +93,8 @@ Why it failed is exactly one of two things, and never text (decision 14.37):
 - A target whose stream is over records `ANGZARR_REASON_STREAM_ENDED` or
   `ANGZARR_REASON_STREAM_PURGED`: which of the two it was, and with the arg `stream`
   the target's stream. There is one dead letter for the event and the handler, however many of
-  its messages met such a stream: it names each (`others_over` `[proposed]`; C-2521). It holds no
+  its messages met such a stream: its reasons have one entry for each stream (C-2521). One whose
+  reasons are all of these two keys holds nothing up. It holds no
   copy of a message, which might be about somebody whose data was deleted.
 - An answer outside what the handler declares records the key of the check that it
   failed: `ANGZARR_REASON_UNDECLARED_OUTPUT`,
