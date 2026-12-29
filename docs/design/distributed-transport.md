@@ -19,7 +19,9 @@ planned, is docs/design/cloudevents.md.
 Clients and framework components alike use Handle and HandleSync for
 commands and Record and RecordSync for facts (decision 14.121). Each accepts either provenance, a
 client's or external one and a produced one; there is no framework-only input
-RPC. DeleteStream takes a produced one too. Only a handler's coordinator should
+RPC. DeleteStream takes a produced one too, at the address for commands and facts;
+one without it is an operator's and goes to the admin address
+([admin.md](admin.md) §2.7) `[proposed]`. Only a handler's coordinator should
 set it; angzarr does not check who did.
 
 Who may claim produced provenance is the deployment's to enforce, not the
