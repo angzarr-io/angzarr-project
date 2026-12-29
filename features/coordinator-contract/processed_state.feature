@@ -147,8 +147,8 @@ Feature: Deleting a stream - what goes, what stays, and which build can
   @STORE-DELETE-003
   Rule: Only a delete build can remove events; any other answers that deleting is not enabled and removes nothing
 
-    Code that is not there cannot destroy a record by mistake. A delete that a
-    handler sends in such a build: C-1349.
+    Code that is not there cannot destroy a record by mistake. A program with a
+    handler that declares deletes does not start in such a build: HANDLER-DELETE-003.
 
   @C-1813
   Scenario Outline: A build that cannot delete removes nothing, and a stream that is gone is deleted in every build
