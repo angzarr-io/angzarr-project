@@ -75,7 +75,7 @@ one that is there and does not take an event in `angzarr.outbox.oldest_age` of w
 
 ## 6. Sending from angzarr's own program (MANAGE-MEASURE-007)
 
-A program that embeds angzarr hands in its meter and its listener, and sends where it likes. The coordinator's own program is a host itself, so it reads OpenTelemetry's
+A program that embeds angzarr hands in its meter and its listener, and sends where it likes, unless angzarr's ready-made start starts it, which heeds the same settings as follow here. The coordinator's own program is a host itself, so it reads OpenTelemetry's
 [standard variables](https://opentelemetry.io/docs/specs/otel/protocol/exporter/), under their names and with their meaning:
 
 | Variable | Here |

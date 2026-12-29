@@ -330,7 +330,9 @@ Feature: Traces and measures - where the time of a request went, and in which pr
 
     Whoever runs OpenTelemetry already has these settings, and needs no second
     kind. Most local setups have nobody to receive anything. A
-    program that embeds angzarr hands in where its measures go: MANAGE-TRACE-004.
+    program that embeds angzarr hands in where its measures go
+    (MANAGE-TRACE-004), unless angzarr's ready-made start starts it, which heeds
+    the same settings.
 
   @parked
   @C-2496
