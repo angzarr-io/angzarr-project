@@ -914,9 +914,11 @@ broker is away.
 - **An event that the broker does not take** stops none after it. Its entry stays, and it is sent again: by the running program after
   its pause, else at the next start, with the stream's next event, or by another copy's second look. A handler that is brought 6 before 5 finds the gap,
   reads 5 from the source, and drops 5 when it comes (C-2479). So the broker may hold a stream out of order; a handler never sees it so.
-- **The broker is away** while it cannot be reached, or gives no answer in time. One that refuses an event is there. The adapter's error says which.
+- **The broker is away** while it cannot be reached, or gives no answer in time. One that is full, or refuses an event, is there. The adapter's error says which.
 - **While it is away** a sweep ends after a page of which the broker took nothing `[proposed]`. That saves work, and has nothing to do with the order. A page that a broker refuses whole ends no sweep.
   A new event has its stream swept at once, and lengthens no pause. A start takes up no further streams than the 256 it has in hand until the broker is back.
+- **While it is full**, there but with no room for an event, the stream stops at that event and nothing goes past it: it is taken once there is room. It is tried again after its pause, and with a new event. The queue
+  of one handler may be full alone, so other streams go on, and so does the second look; a start stops only once 256 streams wait for room `[proposed]`.
 - **After a pause** the outbox is asked again what waits. So nothing goes out from memory that another copy has sent, or deleted, meanwhile.
 - **Several copies** send without a lock and without regard to each other. The copy that records an event sends it (C-2478). Two that sweep one stream at the same moment
   both send what waits there.
