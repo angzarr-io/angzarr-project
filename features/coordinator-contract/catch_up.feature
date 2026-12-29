@@ -82,6 +82,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     And it answers OrderPlaced of order "order-1" and of order "order-3" with a command for "inventory", which is stopping, and that of order "order-2" with one for "shipping"
     When the operator asks for "OrderToInventory" to be caught up on every stream it is behind on
     Then the answer reports order "order-2" caught up, and orders "order-1" and "order-3" as waiting for something that is away, each before its event
+    And it says of each of the two that wait that "inventory" is stopping
     And no dead letter is written
     When "inventory" is started again, and the operator asks for the same again
     Then the answer reports orders "order-1" and "order-3" caught up, and nothing of order "order-2"

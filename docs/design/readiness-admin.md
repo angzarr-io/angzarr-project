@@ -157,7 +157,8 @@ Progress and failures are reported here, never through readiness.
   AWAY        something that only some events need is away, such as the
               target of a message (bus-interface.md §2.2): the position
               stays before the event, and no dead letter is written. The
-              next stream is caught up.
+              answer's `reason` says what is away, as a key and args; no
+              other outcome has one. The next stream is caught up.
 ```
 
 **A failure partway** is an event's failure as anywhere
