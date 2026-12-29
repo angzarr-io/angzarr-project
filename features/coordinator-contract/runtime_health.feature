@@ -188,10 +188,10 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   @BUS-RUN-006
   Rule: However many streams wait at a start, the program takes calls, and a new event waits behind no more than 256 of them
 
-    Each handler takes up its own streams, 256 at a time, and the next ones once
-    each of these has had a turn, however that ended: the handler was given what it
-    takes at once, mostly one event. A stream with more to give waits for its next
-    turn behind the others. So a handler that is slow, or whose target is away, holds up no
+    Each handler takes up its own streams, 256 at a time. Once each of these has had
+    a turn, however that ended (the handler was given what it takes at once, mostly
+    one event), those with more to give have their next, and new streams take the
+    places of the others [proposed]. So a handler that is slow, or whose target is away, holds up no
     other. Between streams there is no order. The bound is for a start: after an
     outage in a running program all that waited is taken up again.
 
