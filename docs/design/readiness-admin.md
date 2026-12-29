@@ -211,7 +211,7 @@ word of a message is in one.
 
 ### 6.1 Events that came twice
 
-`angzarr.event.duplicates`, a counter in `{event}` (ruling 729; rule MANAGE-MEASURE-004 `[proposed]`). Its attributes are `handler` and `outcome`:
+`angzarr.event.duplicates`, a counter in `{event}` (ruling 729; rule MANAGE-MEASURE-004). Its attributes are `handler` and `outcome`:
 
 | `outcome` | What happened | Where it is known |
 |---|---|---|

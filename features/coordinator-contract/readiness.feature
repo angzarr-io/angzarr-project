@@ -158,7 +158,6 @@ Feature: Readiness - what an event handler reports: what is suspended, and wheth
       | store    |
       | Postgres |
 
-  # Proposed: the title is with the owner.
   @MANAGE-MEASURE-004
   Rule: For each handler, angzarr reports through OpenTelemetry how many events came to it twice, and whether it skipped them or its work on them was thrown away
 
