@@ -160,6 +160,13 @@ cached state is still appended at the head it was folded to, and a lost
 race re-runs on the new head as below. The cache is the
 implementation's; it is no contract and has no wire.
 
+A deleted stream's state leaves the cache of the program that deletes it with the
+delete. Another copy of the program on the same store is told by nobody: its state of
+the stream goes when a command, a read or a handler there meets the delete. Until then,
+and at the latest until the cache needs the room or the program ends, it stays in that
+copy's memory, also where a command of its own landed just before the delete
+(`@STORE-DELETE-001`, C-2531).
+
 An input with no expected sequence that loses the race at the append is re-run
 on the new head (the kernel owns retries), so its handler decides on current
 state. Re-runs are capped by the race re-run cap (a count of runs, the first
@@ -274,7 +281,8 @@ Angzarr dead-letters no fact a caller sends and keeps no state about one it
 did not record (decision 14.120). A fact an event handler sent is sent again
 a few times, and then its event is dead-lettered ([command-handling.md](command-handling.md)
 §3). One answered
-ANGZARR_REASON_STREAM_ENDED or ANGZARR_REASON_STREAM_PURGED is skipped; one
+ANGZARR_REASON_STREAM_ENDED or ANGZARR_REASON_STREAM_PURGED has its event
+dead-lettered at once, and the handler goes on; one
 rejected as malformed is the handler's bug. The framework deduplicates on the
 fact_id, per addressed stream, before the handler runs, so a resent fact is
 recorded once.

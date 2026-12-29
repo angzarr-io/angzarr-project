@@ -188,7 +188,7 @@ Feature: What a handler sends, and what angzarr adds to it
     And what "OrderClosure" sends because of it is at causation depth 5
 
   @HANDLER-DELETE-002
-  Rule: A handler can have a stream deleted, also the one it answers: the delete goes last, when all else of the answer is answered; a build that cannot delete does not send it, and logs that
+  Rule: A handler can have a stream deleted, also the one it answers: the delete goes last, when all else of the answer is answered
 
     A delete of the stream it answers would otherwise take the rest of that
     answer with it. It is sent directly, as every message is, and nothing is
@@ -209,6 +209,7 @@ Feature: What a handler sends, and what angzarr adds to it
       | the policy "CustomerClosure" | that same customer | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause, and "CustomerClosure" is handed that delete                |
       | the policy "CustomerClosure" | order "order-1"    | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then order "order-1" is deleted, and no other stream is                                                                                              |
       | the policy "CustomerClosure" | order "order-1"    | a CloseAccount command for "billing" | "billing" handles CloseAccount, and the application crashes before the delete is sent; once it is started again, order "order-1" is deleted, and "billing" has handled CloseAccount once |
+      | the policy "CustomerClosure" | that same customer | a delete of order "order-1"          | order "order-1" is deleted, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause, and "CustomerClosure" is handed that delete                    |
 
   @purge_meta_event
   @C-1724
@@ -218,6 +219,21 @@ Feature: What a handler sends, and what angzarr adds to it
     When customer "cust-1" records "ContractExpired"
     Then customer "cust-1" keeps its events, and no dead letter is written
     And once "billing" can be reached, "billing" handles CloseAccount once, and then customer "cust-1" is deleted
+
+  @purge_meta_event
+  @C-2507
+  Scenario Outline: A handler's delete goes though another message of its answer is for a stream that is over
+    # Proposed.
+    Given the application is a delete build
+    And <handler>, which declares that it sends deletes, answers a customer's "ContractExpired" with a delete of order "order-1" and a CloseAccount command for "billing" "acc-1", which was ended
+    When customer "cust-1" records "ContractExpired"
+    Then order "order-1" is deleted
+    And one dead letter holds the "ContractExpired" event, with reason ANGZARR_REASON_STREAM_ENDED naming "billing" "acc-1"
+
+    Examples:
+      | handler                      |
+      | the policy "CustomerClosure" |
+      | the reactor "CustomerCloser" |
 
   @purge_meta_event
   @C-2292
@@ -230,15 +246,6 @@ Feature: What a handler sends, and what angzarr adds to it
     And nothing is dead-lettered
 
   @purge_meta_event
-  @C-1349
-  Scenario: In a build that cannot delete, a delete that a handler sends is logged and not sent
-    Given the application is not a delete build
-    And a policy "CustomerErasure", which declares that it sends deletes, answers an order's "ErasureRequested" with a delete of customer "cust-1"
-    When order "order-1" records "ErasureRequested"
-    Then customer "cust-1" is sent nothing and keeps every event, and the log says that this build does not delete
-    And nothing is dead-lettered, and the position of "CustomerErasure" passes the "ErasureRequested" event
-
-  @purge_meta_event
   @C-1713
   Scenario Outline: A handler is not told what became of the delete it sent
     Given a policy "CustomerClosure" answers a customer's "ContractExpired" with a delete of order "order-1", and <state>
@@ -247,7 +254,32 @@ Feature: What a handler sends, and what angzarr adds to it
     And the business code of "CustomerClosure" is not called about the delete
 
     Examples:
-      | state                                          | outcome                                                                              |
-      | there is no such order                         | the event counts as handled, and nothing is dead-lettered |
-      | the order was deleted before                   | the event counts as handled, and nothing is dead-lettered |
+      | state                                          | outcome                                                                                               |
+      | there is no such order                         | the event counts as handled, and nothing is dead-lettered                                             |
+      | the order was deleted before                   | the event counts as handled, and nothing is dead-lettered                                             |
+      | the order was ended                            | the order is deleted, the event counts as handled, and nothing is dead-lettered                       |
       | the process that holds the order cannot delete | one dead letter holds the "ContractExpired" event, an alert is raised, and the order keeps its events |
+
+  @HANDLER-DELETE-003
+  Rule: A program whose handler declares deletes does not start in a build that cannot delete
+
+    Found at the start, before any event: left until the handler answers with a
+    delete, the event would count as handled and the stream would stay. What such a
+    program could do beside that is given up. A target in another process that
+    cannot delete is found when the delete arrives: C-1713.
+
+  @purge_meta_event
+  @C-1349
+  Scenario Outline: A handler that declares deletes keeps its program from starting in a build that cannot delete
+    Given the application is not a delete build
+    And <handler>, which declares that it sends deletes
+    When its platform starts it
+    Then the start fails, and the platform is told ANGZARR_REASON_DELETES_NOT_ENABLED, naming <named>
+    And no event is handed to a handler, and nothing is written to a store
+
+    Examples:
+      | handler                                                              | named             |
+      | a policy "CustomerClosure"                                           | "CustomerClosure" |
+      | a reactor "CustomerCloser"                                           | "CustomerCloser"  |
+      | a policy "CustomerClosure", which is suspended for every stream      | "CustomerClosure" |
+      | a policy "CustomerClosure" in another process, which its host starts | "CustomerClosure" |

@@ -30,8 +30,8 @@ doc's; this table names them.
   AdminRegistryService    ListAdminRegistrations
 ```
 
-- **The DLQ is the bus's own.** angzarr's own bus lists it and puts dead letters
-  back, `DeadLetterQueueService` ([dead-letters.md](dead-letters.md)); a broker's
+- **The DLQ is the bus's own.** angzarr's own bus lists it, puts dead letters
+  back and throws one out, `DeadLetterQueueService` ([dead-letters.md](dead-letters.md)); a broker's
   is managed with the broker's tools. The admin application forwards a call of it
   like any other here.
 - **To retire a component** that is gone is not built yet.
@@ -260,7 +260,7 @@ application runs. The host is the caller: one that exposes an operation to
 operators (a console of its own, or the transport's admin services served on a
 listener of its own, decisions 14.132 and 14.162) checks who asks (§2.6).
 
-**The DLQ.** The host lists it and puts dead letters back with the same two
+**The DLQ.** The host lists it, puts dead letters back and throws one out with the same three
 operations as `DeadLetterQueueService`'s ([dead-letters.md](dead-letters.md)).
 
 ## 4. The suspension RPCs

@@ -314,8 +314,8 @@ enum AngzarrReason {
     grpc_status: ABORTED
   }];
   // Raised by the DLQ.
-  // ReplayDeadLetters given an id (`id`) that is not on the DLQ, never or no
-  // longer.
+  // ReplayDeadLetters or DiscardDeadLetter given an id (`id`) that is not on
+  // the DLQ, never or no longer.
   // docs/design/reason-keys.md §10.27.
   ANGZARR_REASON_DEAD_LETTER_NOT_FOUND = 35 [(reason) = {
     args: ["id"]
@@ -813,8 +813,8 @@ enum AngzarrReason {
   }];
   // Raised by the coordinator.
   // A delete of a stream (`stream`) that still holds events, asked of a build
-  // that cannot delete: nothing is removed. A caller is answered it; a
-  // handler's delete is not sent, and that is logged under it.
+  // that cannot delete: nothing is removed. A caller is answered it, the
+  // coordinator of a handler in another process too.
   // docs/design/reason-keys.md §10.80; docs/design/bus-interface.md §7.1.
   ANGZARR_REASON_PURGE_NOT_ENABLED = 95 [(reason) = {
     args: ["stream"]
@@ -923,6 +923,14 @@ enum AngzarrReason {
   // docs/design/reason-keys.md §13.25.
   ANGZARR_REASON_FACT_EVENTS_UNDECLARED = 108 [(reason) = {
     args: ["message", "type_name"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by the coordinator, before the program starts.
+  // A policy or a reactor (`component`) declares that it sends deletes, in a
+  // build that cannot delete. docs/design/reason-keys.md §10.96;
+  // docs/design/bus-interface.md §7.1.
+  ANGZARR_REASON_DELETES_NOT_ENABLED = 109 [(reason) = {
+    args: ["component"]
     grpc_status: INTERNAL
   }];
 }

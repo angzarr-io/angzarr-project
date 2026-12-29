@@ -504,7 +504,7 @@ delivery. The bus sends **directly**: it delivers each message to its
 destination's coordinator (Handle or Record), whether that aggregate is in this
 process or another, and has taken it when the destination has accepted or
 refused it. A refusal is handed back and answered inside the step. The
-position passes the event only when every message is taken
+position passes the event only when every message is taken, or is for a stream that is over
 ([policies.md](policies.md) §5; BUS-ORDER-003).
 
 **The messages of one answer have no order.** Each is sent whatever becomes of
@@ -548,6 +548,9 @@ pauses (§2.2). What is classed here is whose failure it is, and which kind.
   that led to it, a transient or a bug by the status the target answered. The dead
   letter holds the event, its reason what the target answered. The position stays
   before the event (§5). So it is for a delete that could not be done.
+- **Of a target whose stream is over**: a bug of the sender. The event is
+  dead-lettered at once, but the position passes it when the other messages of the
+  answer are taken: nothing waits behind it (BUS-STUCK-008).
 - **A trigger that does not decode** (`ANGZARR_REASON_PAYLOAD_UNDECODABLE`) is
   a bug: the same bytes would fail again.
 - **Of the store, business logic or a target, when it is away**: no event
@@ -558,7 +561,7 @@ Every failure is reported in `Served`'s failures. What a dead letter holds is
 
 **What angzarr leaves to operations.** A dead letter and its alert are for the
 systems and people that watch the runtime (command-handling.md §3). angzarr never
-passes an event a handler failed on, and nobody can have it skipped: a stream that
+passes an event a handler failed on, but for a message to a stream that is over, and nobody can have it skipped: a stream that
 is held up goes on once the event is handled, after a replay or a corrected
 release, or once it is deleted. A host may set an age after which a transient's dead letter is put back on
 the bus as an operator would do it; none is set at first `[proposed]`.
@@ -773,8 +776,11 @@ is what §7 calls a purge.
   correlation as the `correlation_id`, so what follows keeps the trigger's, and its
   provenance as `produced`. So the delete names the event as its cause there too, and
   the hops are counted on (C-2313).
-- **In a build that cannot delete** the sender's coordinator holds it back, logs
-  it under `ANGZARR_REASON_PURGE_NOT_ENABLED`, and goes on (C-1349).
+- **In a build that cannot delete** a program with a handler that declares
+  deletes does not start, whatever else it does: it is refused with
+  `ANGZARR_REASON_DELETES_NOT_ENABLED`, which names the handler (HANDLER-DELETE-003,
+  C-1349). So nothing is held back later. A target in another process may still be of
+  such a build: its refusal is the event's failure, as above (C-1713).
 - **Costs, accepted.** Business code can destroy history. The target deletes for
   any sender whose message reaches it, recorded and not judged (decision
   14.191). A chain of deletes ends at the hop limit as any other
