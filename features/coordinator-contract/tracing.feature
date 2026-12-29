@@ -86,7 +86,8 @@ Feature: Traces - where the time of a request went, and in which program
   Rule: No trace is saved with an event: one that is read from the store is handled in the trace of what caused it to be read, the arriving event that showed the gap, or an operator's put-back or backfill; a new trace begins only where nothing with a trace caused it, and the correlation id joins the event to its own request
 
     An event comes with its message, and the trace comes along. What is read
-    later shows in the trace of whatever had to wait for it. A backfill of
+    later shows in the trace of whatever had to wait for it. What a start
+    hands on waited for nobody: each such event begins a trace [proposed]. A backfill of
     very many events is one very large trace, which a tracing system may cut.
 
   @parked
@@ -100,10 +101,11 @@ Feature: Traces - where the time of a request went, and in which program
 
     Examples:
       | why                                                            | since then                                                                                  | cause                                                                         | the trace                                             |
-      | its program crashed right after OrderPlaced was recorded       | the program has started again                                                               | a command under another correlation records OrderConfirmed on order "order-1" | the trace of the command that recorded OrderConfirmed |
+      | its program crashed right after OrderPlaced was recorded       | nothing more was recorded on order "order-1"                                                | its program starts again                                                      | a new trace                                           |
       | it failed on OrderPlaced for good, which left a dead letter    | the policy can handle it now                                                                | an operator puts the dead letter back                                         | the trace of the operator's put-back                  |
       | it was not part of the application yet                         | the application runs with it                                                                | an operator has it brought up to date on order "order-1"                      | the trace of the operator's backfill                  |
       | it answered UNAVAILABLE to every try, which left a dead letter | the policy can handle it now, and its platform has such dead letters put back after an hour | that hour has passed                                                          | a new trace                                           |
+      | it was not part of the application yet                         | the application runs with it                                                                | a command under another correlation records OrderConfirmed on order "order-1" | the trace of the command that recorded OrderConfirmed |
 
   @parked
   @C-2405
