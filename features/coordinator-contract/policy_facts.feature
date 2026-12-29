@@ -10,22 +10,14 @@ Feature: When an event counts as handled, for the messages a policy answers
     And the inventory aggregate declares RecordStockHoldRequest a fact, with the (fact) option
 
   @BUS-ORDER-003
-  Rule: An event counts as handled only when each message the handler sent for it has been accepted or refused by its target; if a target's stream is over, the event leaves a dead letter at once, and the handler goes on with the stream's next event
+  Rule: An event counts as handled only when each message the handler sent for it has been accepted or refused by its target
 
-    # Proposed title.
     Otherwise a later event's message could arrive before an earlier one's. The
     messages of one answer have no order among them: each is sent, whatever
     becomes of the others, and only one that failed is sent again. Only a
     delete goes last (HANDLER-DELETE-002). What depends on something having
-    happened follows the event that records it. A
-    stream that was deleted or ended can never accept: whoever sent a command,
-    a fact or a compensation there has a mistake in it, which a person must
-    hear of. But no later message can arrive too early at a stream that takes
-    none, so nothing has to wait. Only an operator has such an event given
-    again (C-2504). A target that never existed is no mistake that angzarr
-    could see: its first message starts the stream, and its logic decides. A
-    client is told that a stream is over, and nothing goes on the DLQ:
-    AGG-OVER-001.
+    happened follows the event that records it. A message to a stream that is
+    over waits for no answer: BUS-STUCK-008.
 
   @policy_facts @order
   @C-1494
@@ -56,6 +48,54 @@ Feature: When an event counts as handled, for the messages a policy answers
       | away  | other |
       | inv-7 | inv-8 |
       | inv-8 | inv-7 |
+
+  @policy_refusal
+  @C-1488
+  Scenario: A refusal is answered before the event that caused the command counts as handled
+    Given a policy "OrderToInventory" translating from "order" to "inventory" that answers OrderPlaced with a ReserveStock command and the refusal of it with a RecordStockDecline fact for the order
+    And "inventory" "inv-7" refuses ReserveStock, and "order" "order-1" cannot be reached for the fact
+    When order "order-1" records OrderPlaced
+    Then "OrderToInventory"'s position does not pass the OrderPlaced event, and no dead letter is written
+    And once "order" "order-1" can be reached, it records the RecordStockDecline fact once, and the position passes the OrderPlaced event
+
+  @policy_facts
+  @C-1726
+  Scenario: A delete that cannot be done holds its event back, as any message does
+    Given the application is a delete build
+    And a policy "OrderToInventory" answers OrderPlaced with a delete of "inventory" "inv-7", whose process cannot be reached
+    When order "order-1" records OrderPlaced and then OrderConfirmed
+    Then "inventory" "inv-7" keeps its events, "OrderToInventory" is not handed OrderConfirmed, and no dead letter is written
+    And once "inventory" can be reached, "inventory" "inv-7" is deleted, and "OrderToInventory" is then handed OrderConfirmed
+
+  @policy_facts @taken
+  @C-1495
+  Scenario Outline: A handler asked again after a crash has nothing recorded twice, though a corrected one may answer otherwise
+    Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with two RecordStockHoldRequest facts, for "inventory" "inv-7" and "inv-8"
+    And "inventory" "inv-7" recorded its fact, and the policy's coordinator crashed before the one for "inv-8" was sent
+    When the policy, started again, is handed the OrderPlaced event again and answers it with <answer>
+    Then <records>
+    And the policy's position passes the OrderPlaced event
+
+    Examples:
+      | answer                                                                | records                                                                                             |
+      | the same two facts                                                    | "inventory" "inv-7" records nothing more, and "inv-8" records its fact                              |
+      | the same two facts, now the one for "inv-8" first                     | "inventory" "inv-7" records nothing more, and "inv-8" records its fact                              |
+      | two facts of that type, the one for "inv-7" now with another quantity | "inventory" "inv-7" keeps the first quantity and records nothing more, and "inv-8" records its fact |
+      | two facts of that type, now for "inv-9" and "inv-8"                   | "inventory" "inv-9" and "inv-8" record theirs, and what "inv-7" recorded stands                     |
+
+  @BUS-STUCK-008
+  Rule: A message to a stream that is over leaves a dead letter at once, and its sender goes on
+
+    A stream that was deleted or ended can never accept: whoever sent a
+    command, a fact or a compensation there has a mistake in it, which a person
+    must hear of. But a dead letter holds up what follows for the sake of the
+    order, and a stream that takes nothing any more has none to keep. So the
+    handler goes on with the stream's next event, once the other messages of
+    its answer are taken (BUS-ORDER-003). Only an operator has such an event
+    given again (C-2504). A target that never existed is no mistake that
+    angzarr could see: its first message starts the stream, and its logic
+    decides. A client is told that a stream is over, and nothing goes on the
+    DLQ: AGG-OVER-001.
 
   @handler_failure
   @C-1487
@@ -108,37 +148,3 @@ Feature: When an event counts as handled, for the messages a policy answers
     When order "order-1" records OrderPlaced and then OrderConfirmed
     Then "OrderToInventory" is not handed OrderConfirmed
     And once "shipping" can be reached, it handles BookShipment once, one dead letter holds the OrderPlaced event with reason ANGZARR_REASON_STREAM_ENDED, and "OrderToInventory" is handed OrderConfirmed
-
-  @policy_refusal
-  @C-1488
-  Scenario: A refusal is answered before the event that caused the command counts as handled
-    Given a policy "OrderToInventory" translating from "order" to "inventory" that answers OrderPlaced with a ReserveStock command and the refusal of it with a RecordStockDecline fact for the order
-    And "inventory" "inv-7" refuses ReserveStock, and "order" "order-1" cannot be reached for the fact
-    When order "order-1" records OrderPlaced
-    Then "OrderToInventory"'s position does not pass the OrderPlaced event, and no dead letter is written
-    And once "order" "order-1" can be reached, it records the RecordStockDecline fact once, and the position passes the OrderPlaced event
-
-  @policy_facts
-  @C-1726
-  Scenario: A delete that cannot be done holds its event back, as any message does
-    Given the application is a delete build
-    And a policy "OrderToInventory" answers OrderPlaced with a delete of "inventory" "inv-7", whose process cannot be reached
-    When order "order-1" records OrderPlaced and then OrderConfirmed
-    Then "inventory" "inv-7" keeps its events, "OrderToInventory" is not handed OrderConfirmed, and no dead letter is written
-    And once "inventory" can be reached, "inventory" "inv-7" is deleted, and "OrderToInventory" is then handed OrderConfirmed
-
-  @policy_facts @taken
-  @C-1495
-  Scenario Outline: A handler asked again after a crash has nothing recorded twice, though a corrected one may answer otherwise
-    Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with two RecordStockHoldRequest facts, for "inventory" "inv-7" and "inv-8"
-    And "inventory" "inv-7" recorded its fact, and the policy's coordinator crashed before the one for "inv-8" was sent
-    When the policy, started again, is handed the OrderPlaced event again and answers it with <answer>
-    Then <records>
-    And the policy's position passes the OrderPlaced event
-
-    Examples:
-      | answer                                                                | records                                                                                             |
-      | the same two facts                                                    | "inventory" "inv-7" records nothing more, and "inv-8" records its fact                              |
-      | the same two facts, now the one for "inv-8" first                     | "inventory" "inv-7" records nothing more, and "inv-8" records its fact                              |
-      | two facts of that type, the one for "inv-7" now with another quantity | "inventory" "inv-7" keeps the first quantity and records nothing more, and "inv-8" records its fact |
-      | two facts of that type, now for "inv-9" and "inv-8"                   | "inventory" "inv-9" and "inv-8" record theirs, and what "inv-7" recorded stands                     |

@@ -314,8 +314,8 @@ enum AngzarrReason {
     grpc_status: ABORTED
   }];
   // Raised by the DLQ.
-  // ReplayDeadLetters given an id (`id`) that is not on the DLQ, never or no
-  // longer.
+  // ReplayDeadLetters or DiscardDeadLetter given an id (`id`) that is not on
+  // the DLQ, never or no longer.
   // docs/design/reason-keys.md §10.27.
   ANGZARR_REASON_DEAD_LETTER_NOT_FOUND = 35 [(reason) = {
     args: ["id"]

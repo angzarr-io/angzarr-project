@@ -549,7 +549,7 @@ pauses (§2.2). What is classed here is whose failure it is, and which kind.
   before the event (§5). So it is for a delete that could not be done.
 - **Of a target whose stream is over**: a bug of the sender. The event is
   dead-lettered at once, but the position passes it when the other messages of the
-  answer are taken: nothing waits behind it (BUS-ORDER-003).
+  answer are taken: nothing waits behind it (BUS-STUCK-008).
 - **A trigger that does not decode** (`ANGZARR_REASON_PAYLOAD_UNDECODABLE`) is
   a bug: the same bytes would fail again.
 - **Of the store, business logic or a target, when it is away**: no event

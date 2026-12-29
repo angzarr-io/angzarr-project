@@ -13,7 +13,7 @@ stops is [bus-interface.md](bus-interface.md) §6. The message is `types.proto`'
 A dead letter is an event that a handler failed on, a delete or an end of a
 stream among them, or an event for which a message that it sent, a delete among
 them, could not be taken. It stays on the dead letter queue (DLQ) until it is
-handled, and then leaves by itself.
+handled, and then leaves by itself, or until an operator throws it out (§5).
 
 The DLQ belongs to the bus. angzarr's own bus keeps its dead letters with the
 handler's records, in the handler's store, and serves them through
@@ -29,7 +29,7 @@ the position, which stays before the failed event.
 **A message to a stream that is over** (ended or deleted) is the one exception. The
 event is dead-lettered at once, with an alert and no further try, and the position
 passes it, once the other messages of the answer are taken: the handler goes on with
-the stream's next event (`@BUS-ORDER-003`). A dead letter holds up what follows for the
+the stream's next event (`@BUS-STUCK-008`). A dead letter holds up what follows for the
 sake of the order, and a stream that takes nothing any more has none to keep. It holds
 for a command, a fact and a compensation alike. A target that never existed is not
 over: its first message starts it, and its logic decides.
@@ -121,17 +121,18 @@ was caught up on. It leaves in the write that saves the event as handled.
 
 When the stream is deleted, its dead letters go with it (`@STORE-DELETE-001`).
 
-angzarr itself removes a dead letter in these two cases only, and has no call to
-discard one; the tools of whatever holds a DLQ, a broker's for example, may. Do not
-discard one before a release copes with what it holds. The event is still in the
-store, and its stream still waits: the stream's next event, or a start if later events wait
-behind it (C-2468), has the failed one
-given first. angzarr never skips an event for a handler.
+angzarr itself removes a dead letter in these two cases only. An operator can throw one
+out: `DiscardDeadLetter`, one at a time, by its id (`@MANAGE-DISCARD-001`)
+`[proposed]`. The entry and its alert go, and nothing else changes: the event is still in the
+store, and its stream still waits. The stream's next event, or a start if later events wait
+behind it (C-2468), has the failed one given first, and if it fails again it leaves a
+new dead letter. So throwing one out mends nothing: a release that copes with the event
+does. angzarr never skips an event for a handler.
 
 One that a message to a stream that is over left holds nothing up, and nothing but an
 operator has its event given again, neither the stream's next event nor a start
-(C-2505). It stays until it is put back and handled, or the stream of its event is
-deleted.
+(C-2505). It stays until it is put back and handled, an operator throws it out, or the stream of its
+event is deleted. Here throwing it out ends the matter: nothing waits behind it.
 
 ## 6. Listing
 
@@ -180,7 +181,7 @@ and `component_kind`), and stays as it was.
 A request that names nothing is INVALID_ARGUMENT
 `ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID`, arg `field` `which`; an id that is not
 on the DLQ is NOT_FOUND `ANGZARR_REASON_DEAD_LETTER_NOT_FOUND`; and while the store
-that keeps the handler's records is away, both calls answer UNAVAILABLE
+that keeps the handler's records is away, every call answers UNAVAILABLE
 `ANGZARR_REASON_STORE_UNAVAILABLE`.
 
 angzarr also puts dead letters back by itself where the platform asks for it, once
@@ -195,6 +196,6 @@ Their names, and how they are looked up: [readiness-admin.md](readiness-admin.md
 
 ## 9. Who may
 
-Whether an operator may list the DLQ or put dead letters back is the host's to
+Whether an operator may list the DLQ, put dead letters back or throw one out is the host's to
 check ([admin.md](admin.md) §2.6). An embedded application's host calls the same
 operations in process.

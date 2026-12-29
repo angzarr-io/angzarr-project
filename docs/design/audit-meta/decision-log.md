@@ -12275,7 +12275,7 @@ a verdict.** The owner's rulings, 2026-12-25. Amends 14.181 and 14.190.
   C-1210 speak of a projector's.
 
 **14.223 A handler's message to a stream that is over leaves a dead letter, and
-holds nothing up.** The owner's rulings, 2026-12-29 (748 to 750). Replaces what
+holds nothing up.** The owner's rulings, 2026-12-29 (396, 748 to 750, 752). Replaces what
 14.177 and 14.217 had of it: an alert or a log line, and no dead letter.
 - A command, a fact or a compensation that a policy or a reactor sends to an ended or
   a deleted stream is a bug, not a failure that may pass. The event that led to it is
@@ -12288,8 +12288,12 @@ holds nothing up.** The owner's rulings, 2026-12-29 (748 to 750). Replaces what
 - A target that never existed is no such case: its first message starts it, and its
   logic decides. Cost, accepted: a fact with a wrong key starts a new stream unless
   its author checks.
-- Consequences in the spec: rule BUS-ORDER-003; scenarios C-1465, C-1487, C-1713 and
+- Consequences in the spec: rule BUS-STUCK-008, split from BUS-ORDER-003; scenarios C-1465, C-1487, C-1713 and
   C-2451 changed, C-2504 to C-2507 new; `dead-letters.md` §1, §4, §5 and §7,
   `command-handling.md` §3, `policies.md` §2, §4 and §5, `bus-interface.md` §5 and §6,
   `event-receivers.md` §3, `diagnostics.md`, `pipeline.md`, `reason-keys.md` §10.29
   and §10.79, the site's error-recovery, DLQ and fact pages.
+- An operator can throw a dead letter out, one at a time, by its id (396):
+  `DeadLetterQueueService.DiscardDeadLetter` `[proposed]`, rule MANAGE-DISCARD-001,
+  C-2508; C-1029, C-1031 and C-1903 have rows for it. Only the entry and its alert go;
+  a stream that waits still waits.

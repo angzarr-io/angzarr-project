@@ -98,7 +98,7 @@ and a re-run across the change is answered DUPLICATE.
     (BUS-STUCK-002). One to a stream that is over, answered
     ANGZARR_REASON_STREAM_ENDED or ANGZARR_REASON_STREAM_PURGED, has it
     dead-lettered at once too, a command as a fact, but holds nothing up: the
-    policy moves on to the stream's next event (BUS-ORDER-003). It is not
+    policy moves on to the stream's next event (BUS-STUCK-008). It is not
     told: that is no refusal. One
     rejected as
     malformed, as one no handler takes, or as one its destination cannot

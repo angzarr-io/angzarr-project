@@ -166,7 +166,7 @@ caused it stays unhandled meanwhile ([policies.md](policies.md) §5).
                       command, a fact or a compensation, the event that
                       led to it is dead-lettered at once with that
                       reason, an alert is raised, and the sender goes on
-                      with the stream's next event (BUS-ORDER-003;
+                      with the stream's next event (BUS-STUCK-008;
                       dead-letters.md §1).
   The sender's bug    malformed, of a type no handler takes, not
                       decodable, or any other status of the caller's

@@ -530,7 +530,7 @@ enum DeliveryOutcome {
 
 // region dead_letter
 // A dead letter: an event that a handler failed on, on the dead letter queue
-// (DLQ) until it is handled. It then leaves by itself. The handler's later
+// (DLQ) until it is handled. It then leaves by itself; an operator can throw it out. The handler's later
 // events of that stream wait behind it, unless what failed is a message to a
 // stream that is ended or deleted: the reason then names that stream.
 // A command, a fact or a delete that a handler sent is never one: it is sent

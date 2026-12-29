@@ -494,8 +494,9 @@ answer; the caller re-reads and decides again. Never re-run by the coordinator
 
 ### 10.27 `ANGZARR_REASON_DEAD_LETTER_NOT_FOUND`
 
-ReplayDeadLetters given an id (`id`) that is not on the DLQ: there never was one,
-or what it held has been handled ([dead-letters.md](dead-letters.md) §7). NOT_FOUND. Never a dead letter's reason.
+ReplayDeadLetters or DiscardDeadLetter given an id (`id`) that is not on the DLQ: there
+never was one, what it held has been handled, or it was thrown out
+([dead-letters.md](dead-letters.md) §5 and §7). NOT_FOUND. Never a dead letter's reason.
 
 ### 10.28 `ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID`
 
