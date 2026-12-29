@@ -44,7 +44,7 @@ Feature: An ingester - an outside feed's records, recorded as facts
     Given "PaymentFeed" cannot open its own store
     When the coordinator starts
     Then nothing of feed "payments-0" is read
-    And "PaymentFeed" reports degraded with UNAVAILABLE ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED
+    And "PaymentFeed" reports degraded
 
   @ingester_delivery
   @C-1300

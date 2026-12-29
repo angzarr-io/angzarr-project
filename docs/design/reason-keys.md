@@ -875,20 +875,11 @@ unset or not 16 bytes. A resume with neither aggregate nor stream is of the whol
 handler ([admin.md](admin.md) §4). INVALID_ARGUMENT. Never a dead
 letter's reason. Decision 14.167.
 
-### 10.73 `ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED`
-
-An ingester (`component`; on hold, [ingesters.md](ingesters.md) §3) did not
-answer where it is in its feeds (IngesterService.Positions): it cannot open its
-store, or its query failed, its own failure the `cause`. UNAVAILABLE: nothing
-is read of its feeds until it answers, with an alert for each failed ask; the
-miss is never read as "never read", so it never starts a feed again silently.
-Never a dead letter's reason: no event failed.
-
 ### 10.74 `ANGZARR_REASON_POSITION_MOVED`
 
-An ingester (`component`; on hold, [ingesters.md](ingesters.md) §3) found its
+An ingester (`component`; on hold, [ingesters.md](ingesters.md)) found its
 position on a feed (`stream`) not where an ask expected it (`expected`; `actual`
-is its own): another instance moved it, or the ask (an `Advance`) would move it
+is its own): another instance moved it, or the ask would move it
 backwards. FAILED_PRECONDITION. The coordinator reads the position again.
 
 ### 10.77 `ANGZARR_REASON_REACTOR_VERDICT_INVALID`

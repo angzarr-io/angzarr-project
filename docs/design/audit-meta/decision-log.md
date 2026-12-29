@@ -10196,6 +10196,8 @@ recommendation applied.
 
 > **Amended by 14.194 (the owner's rulings, 2026-12-22 and 2026-12-23):** a reactor's outputs are taken by the bus, not saved, unless its host composes a message outbox; its failure settings are PARK and HALT (14.197).
 
+> **Amended (the owner's rulings, 2026-12-29):** the ingester is off hold and its draft is dropped: `IngesterService` with its messages (`component/v1/ingester.proto`) and `ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED` are gone. What takes their place is still to be written; Q8 to Q13 fall with the draft.
+
 **14.174 One delivery mechanism: each event handler declares whether a
 call hands it one event or a book.** The owner's rulings,
 2026-12-18: on 14.173's Q2, once it was found that the kinds were handed

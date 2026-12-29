@@ -1,6 +1,6 @@
 # The handler contract: the component layer, Handle, Record and their answers
 
-**Status:** normative (decisions 14.37, 14.39, 14.40, 14.42, 14.56, 14.75, 14.101, 14.118, 14.119, 14.121, 14.124, 14.163, 14.168, 14.170, 14.174, 14.179, 14.183, 14.187, 14.193). The service is `io.angzarr.component.v1.CommandHandlerService` (`proto/io/angzarr/component/v1/command_handler.proto`), an aggregate's; the other kinds' services and messages sit beside it: `policy.proto` ([policies.md](policies.md)), `projector.proto` ([projectors.md](projectors.md)), `reactor.proto` ([reactors.md](reactors.md)), `ingester.proto` ([ingesters.md](ingesters.md)) and `upcaster.proto` ([upcasting.md](upcasting.md)).
+**Status:** normative (decisions 14.37, 14.39, 14.40, 14.42, 14.56, 14.75, 14.101, 14.118, 14.119, 14.121, 14.124, 14.163, 14.168, 14.170, 14.174, 14.179, 14.183, 14.187, 14.193). The service is `io.angzarr.component.v1.CommandHandlerService` (`proto/io/angzarr/component/v1/command_handler.proto`), an aggregate's; the other kinds' services and messages sit beside it: `policy.proto` ([policies.md](policies.md)), `projector.proto` ([projectors.md](projectors.md)), `reactor.proto` ([reactors.md](reactors.md)) and `upcaster.proto` ([upcasting.md](upcasting.md)).
 
 What each kind of business logic takes and returns, and how the coordinator
 treats an aggregate's answer. The pipeline, the call modes and the status
@@ -45,7 +45,7 @@ direction:
     output's destination root. It has no other field the coordinator
     stamps (a sequence, an id, EventMeta), so there is nothing for the
     coordinator to correct, save one: an output names its destination
-    stream by a Cover (Output.cover, IngestedFact.cover), whose root is
+    stream by a Cover (Output.cover), whose root is
     business code's. The coordinator stamps the aggregate
     the payload type's declaration names, replacing whatever is set; the
     Cover's aggregate is used where no declaration is at hand (decisions

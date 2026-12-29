@@ -125,7 +125,6 @@ ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER = the { $component_kind } "{ $compone
 ANGZARR_REASON_CATCH_UP_SCOPE_UNREAD = "{ $component }" reads no "{ $aggregate }" events: there is nothing of it to catch up
 ANGZARR_REASON_CATCH_UP_REQUEST_INVALID = the request's { $field } is missing or malformed
 ANGZARR_REASON_SUSPENSION_REQUEST_INVALID = the suspension request's { $field } is missing or malformed
-ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED = { $component } keeps its own position and did not say where it is: nothing is handed to it until it does
 ANGZARR_REASON_POSITION_MOVED = { $component } is at { $actual } on { $stream }, not at { $expected } where the ask expected it
 ANGZARR_REASON_REACTOR_VERDICT_INVALID = { $component } answered the verdict { $verdict }: it is neither DELIVER nor SKIP, or a DELIVER came with messages; no effect was run
 ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST = component "{ $component }" answered a { $input_type } with an event after its { $event_type }, which ends the stream and must be the answer's last: a bug in the component
