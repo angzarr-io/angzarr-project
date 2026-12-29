@@ -397,6 +397,11 @@ Every event is named in the past tense for what happened, and carries:
 whole state, and never a private field (a hidden card, a field another
 component has no business reading).
 
+**Never put anything personal in a stream's root**, nor make one from a natural
+key that is personal, an email address for example. Leave it a random UUID, which is
+the default. The root stands in every event for good, in the log and in every trace, in clear, and
+nothing takes it out (`docs/design/identity-and-streams.md` §5.1).
+
 **Why.** Delivery is at least once, so every consumer is handed
 duplicates. A consumer that keeps state applies an event's result only if
 the event's stream sequence is newer than the one it holds: a duplicate
@@ -406,7 +411,8 @@ meaning, and it is what lets a pair of events be judged commuting (§5): a
 blind set of a field never commutes, while an event that says what it
 did can. Anything that leaves the system (CloudEvents, webhooks, Kafka)
 carries resulting state plus a version, through a projector's
-integration-event types, never a raw event.
+integration-event types, never a raw event. Publishing by a projector is
+planned; until it is built, use a reactor.
 
 **How it is held.** By review, not by the generator: the generator cannot
 tell which attributes an event changed. A suggested prompt for an LLM

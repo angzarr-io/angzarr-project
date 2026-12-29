@@ -60,6 +60,8 @@ message Cover {
   string aggregate = 1; // Aggregate name; never contains ':' (the root-derivation separator)
   // The stream's root: caller-chosen (any 16 bytes), derived by
   // compute_root (UUIDv5) or minted (UUIDv7).
+  // WARNING: never put anything personal in it, nor make it from a personal
+  // key. It is in every event for good, and in every log and trace, in clear.
   // docs/design/identity-and-streams.md §5.1.
   UUID root = 2;
   // Edition: the NAME of the timeline the stream belongs to. Unset is the

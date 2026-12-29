@@ -69,6 +69,19 @@ message SubscribeResponse {
     Connected connected = 1; // First, and once
     io.angzarr.v1.EventBook events = 2;
   }
+  // The trace of the command or fact that recorded these events. Unset on
+  // `connected`, and where the sender traces nothing.
+  TraceContext trace = 3;
+}
+
+// A place in a trace, as W3C Trace Context writes it
+// (https://www.w3.org/TR/trace-context/): the two headers' values, unchanged.
+// For a call that carries messages of many traces; any other has the headers.
+// Never stored. One that is not valid counts as none.
+// docs/design/distributed-transport.md §6.
+message TraceContext {
+  string traceparent = 1; // Which trace, and which step of it led here
+  string tracestate = 2; // What tracing systems add for themselves; may be empty
 }
 
 // The subscription is open: what commits from now on is sent. A subscriber that
