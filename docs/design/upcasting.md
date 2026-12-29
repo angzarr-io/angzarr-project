@@ -256,6 +256,6 @@ rpc, coordinator calls it on startup and then routes appropriately").
   types of its rules alone, and then a rule whose code changed leaves it as it was.
   Nothing decides by it. In a pod the image's tag tells two builds apart
   `[proposed]`.
-- Scenarios: C-1112 to C-1118, in a pod C-2510 and C-2511, and a handler's own
+- Scenarios: C-1112 to C-1118, in a pod C-2525 and C-2526, and a handler's own
   C-2522 to C-2524 (`upcasting.feature`);
   a business process describing an upcaster, C-0687 (`component_discovery.feature`).

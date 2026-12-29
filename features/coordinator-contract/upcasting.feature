@@ -54,7 +54,7 @@ Feature: Upcasting - readers and handlers only ever see current shapes
     And once the upcaster can be reached, the first command is accepted when it is sent again
 
   @upcasting @sidecar_down
-  @C-2510
+  @C-2525
   Scenario: A coordinator starts without waiting for its upcaster
     # [proposed] In a pod each part starts by itself, and an upcaster may be the last.
     Given a coordinator whose upcaster has not come up yet, across a network
@@ -64,7 +64,7 @@ Feature: Upcasting - readers and handlers only ever see current shapes
     And once the upcaster is up, a command to an order with an old event is accepted too, with no restart
 
   @upcasting @upcaster_descriptor
-  @C-2511
+  @C-2526
   Scenario Outline: A process in the other's place is refused
     # [proposed] Both sit beside the coordinator, each at an address of its own, so a
     # deployment can mix them up.
