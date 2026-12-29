@@ -112,8 +112,8 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
     drop a repeat itself, but none need: each handler knows the event by its place
     in the stream. An event that the broker did not take stops none after it, so
     a later one may be there first; the handler reads the missing one from its
-    source, and has them in order all the same. A sweep of what waits ends once a
-    broker takes none of 64 events (proposed). A broker that is new to a store is sent what is
+    source, and has them in order all the same. A sweep of what waits ends early once a
+    broker that cannot be reached took none of 64 events (proposed). A broker that is new to a store is sent what is
     recorded from then on. The limit: a copy that had just read an event may
     still send it after another copy deleted its stream. Handlers pass over it, but
     the broker has had what was deleted.
@@ -154,7 +154,6 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
       | Postgres | RabbitMQ  | loses its database |
 
   @delivery_configurations
-  @parked
   @C-2479
   Scenario Outline: An event that the broker does not take stops none after it, and its handlers still have them in order
     Given an application over a store, <store>, whose events go to <event bus>, a broker, and a projector "OrderSummary" in another program
@@ -167,6 +166,10 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
       | store    | event bus |
       | SQLite   | NATS      |
       | SQLite   | RabbitMQ  |
+
+    @parked
+    Examples:
+      | store    | event bus |
       | Postgres | NATS      |
       | Postgres | RabbitMQ  |
 

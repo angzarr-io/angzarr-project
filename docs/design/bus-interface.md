@@ -914,20 +914,23 @@ broker is away.
 - **An event that the broker does not take** stops none after it. Its entry stays, and it is sent again: by the running program after
   its pause, else at the next start, with the stream's next event, or by another copy's second look. A handler that is brought 6 before 5 finds the gap,
   reads 5 from the source, and drops 5 when it comes (C-2479). So the broker may hold a stream out of order; a handler never sees it so.
-- **While the broker is away** a sweep ends after a page of which the broker took nothing `[proposed]`. That saves work, and has nothing to do with the order.
+- **The broker is away** while it cannot be reached, or gives no answer in time. One that refuses an event is there. The adapter's error says which.
+- **While it is away** a sweep ends after a page of which the broker took nothing `[proposed]`. That saves work, and has nothing to do with the order. A page that a broker refuses whole ends no sweep.
+  A new event has its stream swept at once, and lengthens no pause. A start takes up no further streams than the 256 it has in hand until the broker is back.
+- **After a pause** the outbox is asked again what waits. So nothing goes out from memory that another copy has sent, or deleted, meanwhile.
 - **Several copies** send without a lock and without regard to each other. The copy that records an event sends it (C-2478). Two that sweep one stream at the same moment
   both send what waits there.
 - **The second look** (rulings 727, 728). A copy that is gone for good starts no more, and a quiet stream has no next event. So the part that sends to the bus, and it alone, looks at a steady pace,
   every 10 seconds of the host's clock `[proposed]`, which streams have entries for the bus. It takes up a stream only if the lowest event that waits there is the one it saw at the look before: where
   another copy is sending, it is another.
   - **Every stream has its turn**: a look reads 256 streams `[proposed]`. Two looks read the same ones, the next two those behind them, and behind the last it begins anew. So streams that cannot be sent keep it from no other.
-  - **Few repeats, and no guarantee of none.** What this copy is sending, or waits to send again, is left alone. The streams are taken in random order, so that two copies do not go through them side by side. While the broker takes nothing at all, nothing is taken up, and
+  - **Few repeats, and no guarantee of none.** What this copy is sending, or waits to send again, is left alone. The streams are taken in random order, so that two copies do not go through them side by side. While the broker is away, nothing is taken up, and
     what was seen is forgotten: once it is back, whoever waited goes first. There is no lock; each handler skips what comes twice.
 - **Sent again.** The send and the removal are two steps, and a copy that ends between them leaves the entry, so the event goes out again (C-2473).
   [NATS](https://docs.nats.io/learn/jetstream/publishing) drops a repeat within a window; RabbitMQ does not. Every handler
   skips it by its position, so nothing depends on that.
 - **A broker that is new to a store** is sent what is recorded from then on. Handlers read what is older from the source.
-- **The limit after a delete.** A copy that had read "6 waits" before another copy purged the stream may send 6 after the purge event. Handlers skip it, but the
+- **The limit after a delete.** A copy that had read "6 waits" before another copy purged the stream may send 6 after the purge event. So may the copy that purges, if a save of that same moment is told of after the purge `[proposed]`. Handlers skip it, but the
   deleted content was on the broker.
 
 **Moving a component between configurations keeps its place**: its

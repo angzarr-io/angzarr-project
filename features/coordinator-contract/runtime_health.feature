@@ -132,7 +132,6 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
       | the in-process bus | a policy "OrderToInventory" of aggregate "order", beside the store                      | "OrderToInventory" is handed                               |
       | the in-process bus | a reactor "ShipmentBooker" of aggregate "order", beside the store, which has not booked | "ShipmentBooker" is asked for its verdict, and then handed |
 
-    @parked
     Examples:
       | event bus | listener                                   | outcome             |
       | NATS      | that bus, a broker, is itself the listener | that broker is sent |

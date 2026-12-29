@@ -465,7 +465,6 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
       | RabbitMQ  |
 
   @handler_failure
-  @parked
   @C-2466
   Scenario Outline: What was recorded while the broker was away goes out by itself when it is back, if the program runs on
     Given an application whose events go to <event bus>, a broker, which is away, and a projector "OrderSummary" in another program
@@ -480,7 +479,6 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
       | RabbitMQ  |
 
   @handler_failure
-  @parked
   @C-2474
   Scenario Outline: A client is answered though the broker is away
     # What he sent is recorded, and the event goes out later.
