@@ -12285,6 +12285,9 @@ holds nothing up.** The owner's rulings, 2026-12-29 (396, 748 to 750, 752). Repl
 - The handler goes on with the stream's next event. A dead letter holds up what
   follows for the sake of the order, and a stream that is over takes nothing. Every
   other cause holds up the stream as before.
+- There is one dead letter for each event and handler. It names every target that was over
+  (`DeadLetterFailure.others_over` `[proposed]`, C-2521) and holds no copy of a message. It can
+  be put back as any other.
 - A delete still comes through: an ended stream is deleted, a deleted one is done
   already, and every handler is told, also where a dead letter holds its stream.
 - A target that never existed is no such case: its first message starts it, and its
@@ -12296,7 +12299,7 @@ holds nothing up.** The owner's rulings, 2026-12-29 (396, 748 to 750, 752). Repl
   `event-receivers.md` §3, `diagnostics.md`, `pipeline.md`, `reason-keys.md` §10.29
   and §10.79, the site's error-recovery, DLQ and fact pages.
 - An operator can throw a dead letter out, one at a time, by its id (396):
-  `DeadLetterQueueService.DiscardDeadLetter` `[proposed]`, rule MANAGE-DISCARD-001,
+  `DeadLetterQueueService.DiscardDeadLetter` (753), rule MANAGE-DISCARD-001,
   C-2508; C-1029, C-1031 and C-1903 have rows for it. Only the entry and its alert go;
   a stream that waits still waits.
 

@@ -145,7 +145,6 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
   @MANAGE-DISCARD-001
   Rule: An operator can throw out one dead letter: the entry and its alert go, and nothing else changes
 
-    # Proposed title.
     It is an explicit choice, one dead letter at a time. It clears the queue
     and mends nothing: the event stays in its stream, and whatever waited
     behind it goes on waiting until a release copes with the event. Nobody
@@ -155,7 +154,6 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
 
   @C-2508
   Scenario Outline: A dead letter that is thrown out is gone, and what waited goes on waiting
-    # Proposed.
     Given <the dead letter>
     When the operator throws out dead letter 31
     Then dead letter 31 and its alert are gone, order "order-1" is as it was, and nothing is handed to any handler

@@ -91,7 +91,9 @@ Why it failed is exactly one of two things, and never text (decision 14.37):
   letter (`@BUS-AWAY-001`).
 - A target whose stream is over records `ANGZARR_REASON_STREAM_ENDED` or
   `ANGZARR_REASON_STREAM_PURGED`: which of the two it was, and with the arg `stream`
-  the target's stream.
+  the target's stream. There is one dead letter for the event and the handler, however many of
+  its messages met such a stream: it names each (`others_over` `[proposed]`; C-2521). It holds no
+  copy of a message, which might be about somebody whose data was deleted.
 - An answer outside what the handler declares records the key of the check that it
   failed: `ANGZARR_REASON_UNDECLARED_OUTPUT`,
   `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`,
@@ -125,8 +127,8 @@ was caught up on. It leaves in the write that saves the event as handled.
 When the stream is deleted, its dead letters go with it (`@STORE-DELETE-001`).
 
 angzarr itself removes a dead letter in these two cases only. An operator can throw one
-out: `DiscardDeadLetter`, one at a time, by its id (`@MANAGE-DISCARD-001`)
-`[proposed]`. The entry and its alert go, and nothing else changes: the event is still in the
+out: `DiscardDeadLetter`, one at a time, by its id (`@MANAGE-DISCARD-001`).
+The entry and its alert go, and nothing else changes: the event is still in the
 store, and its stream still waits. The stream's next event, or a start if later events wait
 behind it (C-2468), has the failed one given first, and if it fails again it leaves a
 new dead letter. So throwing one out mends nothing: a release that copes with the event
