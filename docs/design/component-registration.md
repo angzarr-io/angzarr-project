@@ -11,7 +11,7 @@ A component is one aggregate, one policy, one projector or one reactor, and a
 business process hosts exactly one. (A projector may react to several input
 aggregates; that is still one component.)
 
-A component's upcasters are part of it, not components of their own: they
+A component's upcasters are helpers of it, not components of their own: they
 run in the component's upcaster sidecar, which serves UpcasterService to
 the component's coordinator and is not a business process (see
 docs/design/upcasting.md; decision 14.39). The sidecar serves

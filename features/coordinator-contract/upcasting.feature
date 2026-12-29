@@ -45,7 +45,6 @@ Feature: Upcasting - readers and handlers only ever see current shapes
       | in a child process | is rebuilt from |
 
   @upcasting @sidecar_down
-  @parked
   @C-0681
   Scenario: While the upcaster is away, only what is old waits
     Given the "order" upcaster cannot be reached, and order "order-2" holds only events of current types

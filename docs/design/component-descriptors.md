@@ -17,7 +17,7 @@ declaration and a descriptor say their kind by the case of their `kind`
 oneof (decision 14.78), and each language derives this tag from it, one
 value per arm. COMPONENT_KIND_UPCASTER is the upcaster arm's, which only
 an upcaster sidecar answers (decision 14.155;
-[upcasting.md](upcasting.md) §8): an upcaster is part of its component,
+[upcasting.md](upcasting.md) §8): an upcaster is a helper of its component,
 with no coordinator of its own, so it registers nothing and has no
 dead letters (its rule bug is its component's;
 [upcasting.md](upcasting.md) §5).

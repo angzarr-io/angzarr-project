@@ -423,7 +423,6 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
       | its child process is set up so that it cannot say how it is                                    |
 
   @readiness
-  @parked
   @C-2305
   Scenario Outline: While its upcaster is away, a handler waits only where an event is in an old form
     Given a projector "OrderSummary" of aggregate "order", whose upcaster runs <upcaster runs> and cannot be reached
@@ -436,7 +435,11 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
     Examples:
       | upcaster runs      |
       | in a child process |
-      | across a network   |
+
+    @parked
+    Examples:
+      | upcaster runs    |
+      | across a network |
 
   @handler_failure
   @C-2457

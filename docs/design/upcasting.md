@@ -8,9 +8,10 @@ io/angzarr/component/v1/upcaster.proto, its messages beside it);
 what follows is core's (decision 14.64). 
 
 UpcasterService: transforms old event versions to current versions.
-An upcaster is PART of the aggregate whose streams it upcasts, never a
+An upcaster is a HELPER of one component, never a
 component of its own: it has no coordinator, and its one caller is that
-component's coordinator. Its kind is COMPONENT_KIND_UPCASTER: it describes
+component's coordinator. A component of any kind may have one, but for an
+ingester, which is given no stored events `[proposed]`. Its kind is COMPONENT_KIND_UPCASTER: it describes
 the rules it upcasts by, and its coordinator routes by them (§8; decision
 14.155).
 
@@ -21,15 +22,30 @@ serving UpcasterService, ComponentService (its descriptor, §8) and gRPC
 health. It is never the business logic itself. Below, "sidecar" is an upcaster
 in either place:
 ```text
-  - in the distributed runtime, a container beside the component's
-    business process and coordinator, its address in the coordinator's
-    configuration;
+  - in the distributed runtime, a second sidecar: a container beside the
+    component's business process and coordinator, in the same pod
+    `[proposed]`;
   - in angzarr-embedded, a child process the host launches as it
     launches a remote aggregate, or a Rust upcaster registered with the
     kernel in-process, called directly under this same contract, its
     descriptor taken from it as from a sidecar.
 ```
 With no sidecar configured, nothing is upcast.
+
+In a pod `[proposed]`:
+
+- **A socket of its own.** The business process and the upcaster each serve at
+  a socket of their own, in a volume that the pod shares, and the coordinator
+  is told both. The two are told apart by place first, then by what each says
+  it is: an upcaster at the business process's socket, and a business process at
+  the upcaster's, is refused `ANGZARR_REASON_DESCRIPTOR_NO_KIND` (§8), and
+  asked again.
+- **The start does not wait for it.** The coordinator is ready once its business
+  process has described itself. An upcaster that has not come yet is one that
+  is away (§5).
+- **A pod is ready only while each of its containers runs.** So Kubernetes sends a
+  pod no calls while its upcaster is started again, although the coordinator
+  could answer most of them. What comes by the bus goes on.
 
 ## 2. Who calls it
 
@@ -42,8 +58,10 @@ rebuild) alike. It sends the sidecar only the payloads its described
 rules take (§8). (Live publishing carries only what was just appended,
 which business code wrote in the current shape; old shapes reach
 subscribers through stored history.) Consumers of another component's
-stream (policies, projectors, reactors) therefore only ever
-see current event shapes and have no upcasters of their own. Stored events
+stream (policies, projectors, reactors) are therefore given events in the shape
+that is current as they are published or read. An upcaster of a consumer's own
+is for the message that waited in a broker while a new release of the consumer
+came `[proposed]`. Stored events
 are never rewritten: upcasting happens on the way out.
 
 ## 3. Commands and facts
@@ -93,7 +111,8 @@ A sidecar that is configured but unreachable, or whose descriptor
 the coordinator does not hold (§8), stalls what needs it and nothing else: a
 payload of a type that the component does not have now waits, and current ones go
 on. The coordinator reports `RUNTIME_CONDITION_UPCASTER_UNAVAILABLE`
-([health.md](health.md) §3) and alerts, and stays ready; a caller and a query that
+([health.md](health.md) §3) and alerts, once for one outage `[proposed]`, and stays
+ready; a caller and a query that
 meet such a payload are answered
 UNAVAILABLE ANGZARR_REASON_UPCASTER_UNAVAILABLE (retryable; args
 component, cause; decision 14.51); an event handler's event waits, with what
@@ -165,7 +184,7 @@ rpc, coordinator calls it on startup and then routes appropriately").
 - **Describe.** The sidecar serves ComponentService beside
   UpcasterService, and answers Describe with a ComponentDescriptor whose
   kind is the upcaster arm (COMPONENT_KIND_UPCASTER), UpcasterDescriptor:
-  the name of the aggregate it belongs to; its own build's rules_version; and its
+  the name of the component it belongs to; its own build's rules_version; and its
   rules.
   Each rule (UpcastRule) is a type it takes (from_type) and the one type it
   makes of it (to_type), each by its fully-qualified name (decision 14.101). What serves the upcaster (the
@@ -198,7 +217,7 @@ rpc, coordinator calls it on startup and then routes appropriately").
     or a chain that comes back to a type it has passed:
     `ANGZARR_REASON_UPCAST_CHAIN_NOT_CURRENT`.
 
-  The component's current types are the aggregate's events, commands and
+  An aggregate's current types are its events, commands and
   facts, as its registered descriptor lists them ([component-descriptors.md](component-descriptors.md) §3).
   A business process that describes itself as an upcaster is refused
   `ANGZARR_REASON_DESCRIPTOR_NO_KIND`: a kind its coordinator does not take
@@ -216,7 +235,7 @@ rpc, coordinator calls it on startup and then routes appropriately").
   bug (§5): nothing of the answer is used.
 - Not a second rpc on UpcasterService: Describe already is the one way a
   coordinator learns what it talks to, with its lifecycle (pulled on
-  connect and reconnect, checked, refused, an alert at every
-  failed call after the first few); an upcaster arm reuses all of it.
-- Scenarios: C-1112 to C-1118 (`upcasting.feature`); a business process
-  describing an upcaster, C-0687 (`component_discovery.feature`).
+  connect and reconnect, checked, refused, asked again); an upcaster arm reuses
+  all of it, but for the alert, which is one for one outage `[proposed]`.
+- Scenarios: C-1112 to C-1118 (`upcasting.feature`);
+  a business process describing an upcaster, C-0687 (`component_discovery.feature`).
