@@ -53,6 +53,31 @@ Feature: Upcasting - readers and handlers only ever see current shapes
     And the "order" coordinator is ready, and an alert is raised
     And once the upcaster can be reached, the first command is accepted when it is sent again
 
+  @upcasting @sidecar_down
+  @C-2510
+  Scenario: A coordinator starts without waiting for its upcaster
+    # [proposed] In a pod each part starts by itself, and an upcaster may be the last.
+    Given a coordinator whose upcaster has not come up yet, across a network
+    When the coordinator starts, and its business logic says what it is
+    Then the coordinator is ready, and says that its upcaster is away
+    And a command to an order whose events are all current is accepted
+    And once the upcaster is up, a command to an order with an old event is accepted too, with no restart
+
+  @upcasting @upcaster_descriptor
+  @C-2511
+  Scenario Outline: A process in the other's place is refused
+    # [proposed] Both sit beside the coordinator, each at an address of its own, so a
+    # deployment can mix them up.
+    Given a coordinator across a network from its business logic and its upcaster, and <process> at the address of <the other>
+    When the coordinator starts
+    Then what is there is refused, for reason ANGZARR_REASON_DESCRIPTOR_NO_KIND, and an alert is raised
+    And the coordinator is <readiness>
+
+    Examples:
+      | process            | the other          | readiness |
+      | the upcaster       | the business logic | not ready |
+      | the business logic | the upcaster       | ready     |
+
   @upcasting @upcast_keying
   @C-0819
   Scenario: A stream's pages are answered keyed by sequence, never by position

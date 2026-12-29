@@ -237,5 +237,5 @@ rpc, coordinator calls it on startup and then routes appropriately").
   coordinator learns what it talks to, with its lifecycle (pulled on
   connect and reconnect, checked, refused, asked again); an upcaster arm reuses
   all of it, but for the alert, which is one for one outage `[proposed]`.
-- Scenarios: C-1112 to C-1118 (`upcasting.feature`);
+- Scenarios: C-1112 to C-1118, and in a pod C-2510 and C-2511 (`upcasting.feature`);
   a business process describing an upcaster, C-0687 (`component_discovery.feature`).
