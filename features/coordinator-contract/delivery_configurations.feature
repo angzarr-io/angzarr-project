@@ -307,6 +307,22 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
 
   @delivery_configurations
   @parked
+  @C-2503
+  Scenario Outline: A message that names another format than its event does is taken for a damaged one
+    # Proposed.
+    Given a projector "OrderSummary" of aggregate "order", fed over <event bus>, a broker
+    And order "order-1" holds an OrderPlaced event, and the broker's copy of it names another format than the event itself
+    When the broker delivers it
+    Then "OrderSummary" is handed nothing, and the broker is asked to deliver the event again
+    And once order "order-1" records another event, "OrderSummary" is handed the OrderPlaced event as it is stored, and then the other
+
+    Examples:
+      | event bus |
+      | NATS      |
+      | RabbitMQ  |
+
+  @delivery_configurations
+  @parked
   @C-2377
   Scenario Outline: What was stored in one format is still read after the platform changes to another
     Given order "order-1" holds events that <store> keeps in <format>, <named>
