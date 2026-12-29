@@ -12283,8 +12283,8 @@ holds nothing up.** The owner's rulings, 2026-12-29 (396, 748 to 750, 752). Repl
 - The handler goes on with the stream's next event. A dead letter holds up what
   follows for the sake of the order, and a stream that is over takes nothing. Every
   other cause holds up the stream as before.
-- There is one dead letter for each event and handler. It names every target that was over
-  (`DeadLetterFailure.others_over` `[proposed]`, C-2521) and holds no copy of a message. It can
+- There is one dead letter for each event and handler. Its reasons are always a list
+  (`DeadLetterFailure.reasons`, 754), with one entry for each target that was over (C-2521), and it holds no copy of a message. It can
   be put back as any other.
 - A delete still comes through: an ended stream is deleted, a deleted one is done
   already, and every handler is told, also where a dead letter holds its stream.
