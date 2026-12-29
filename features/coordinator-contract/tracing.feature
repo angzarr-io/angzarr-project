@@ -246,7 +246,6 @@ Feature: Traces and measures - where the time of a request went, and in which pr
       | the work of "OrderToInventory" on OrderPlaced | 3 seconds | it is handled | duration of an event  | the policy "OrderToInventory" and handled |
       | one try of "OrderToInventory" on OrderPlaced  | 1 second  | it fails      | duration of an event  | the policy "OrderToInventory" and failed  |
 
-  # Proposed: the title is with the owner.
   @MANAGE-MEASURE-005
   Rule: angzarr reports through OpenTelemetry how late each handler is, and whether anything that the program needs is away or was lost meanwhile: its store, its broker or its business logic
 
@@ -288,7 +287,6 @@ Feature: Traces and measures - where the time of a request went, and in which pr
       | the connection to its broker, NATS, drops     | the broker is not connected, and was lost once | the connection stands again | that one loss |
       | the connection to its broker, RabbitMQ, drops | the broker is not connected, and was lost once | the connection stands again | that one loss |
 
-  # Proposed: the title is with the owner.
   @MANAGE-MEASURE-006
   Rule: Where a command, a fact, an event or the store failed, the measures say why, and how long the store takes, so that an operator can tell the database from the business logic
 
@@ -327,7 +325,6 @@ Feature: Traces and measures - where the time of a request went, and in which pr
       | Postgres | and the server takes no connection      | a write that failed, with the refused connection as the cause                 |
       | Postgres | while all connections stay in use       | a write that failed, since no connection was free, and all connections in use |
 
-  # Proposed: the title is with the owner.
   @MANAGE-MEASURE-007
   Rule: angzarr's own program sends its measures and traces to where OpenTelemetry's standard settings say, under the name of its component; without them it sends nothing, and it never waits for who receives them
 

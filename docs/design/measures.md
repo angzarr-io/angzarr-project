@@ -25,7 +25,7 @@ of them. A series is made only for what the attributes below name.
 | `angzarr.causation_depth` | histogram | `aggregate` | how far a chain of reactions has come |
 | `angzarr.relaunch_failed` | counter | `component`, `error.type` | children launched again that did not come up |
 
-`error.type` is a failure's code, wherever a measure has it, as in a trace's step; it is there only if something failed. So `angzarr.relaunch_failed` has it and no `reason` `[proposed]`.
+`error.type` is a failure's code, wherever a measure has it, as in a trace's step; it is there only if something failed. So `angzarr.relaunch_failed` has it and no `reason`.
 
 ## 2. Is it late (MANAGE-MEASURE-005)
 
@@ -45,7 +45,7 @@ of them. A series is made only for what the attributes below name.
 - **`angzarr.bus.connected`** is 0 until the first connection stands. In process there is no broker, and no series. Who holds the connection reports it: angzarr's own program, or
   the host for one that it brings.
 - **`angzarr.bus.disconnects`** counts a connection that stood and was lost, not each try to make it again. It shows one that comes and goes between two collections. A feed's loss counts here too;
-  there is no measure of failed serves beside it `[proposed]`.
+  there is no measure of failed serves beside it.
 - **`angzarr.component.lost`** has five reasons:
 
 | `reason` | |
