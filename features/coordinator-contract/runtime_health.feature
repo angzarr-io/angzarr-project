@@ -66,6 +66,60 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     Then its liveness, its readiness and its overall status are serving
     And its runtime readiness reports the upcaster unavailable
 
+  @C-2560
+  Scenario Outline: Business logic that hangs in a process of its own is given no work until it answers again
+    # [proposed] Nothing else would say so: its connection stays open, and every
+    # command would run out its time. The question, and how often it may go
+    # unanswered, are those that a child is asked (docs/design/child-protocol.md,
+    # section 8).
+    Given a coordinator, ready, whose business logic runs in a process that something else started
+    When that process <fails>, for as many health checks in a row as the failure threshold says
+    Then the coordinator is not ready, and still alive, and an alert is raised
+    And a command for its aggregate is answered "try again", without reaching the process
+    When the process answers that it is well
+    Then the coordinator is ready, and a command is handled by that same process
+
+    Examples:
+      | fails                                |
+      | does not answer its health check     |
+      | answers that only a restart helps it |
+
+  @C-2561
+  Scenario Outline: Whoever runs a process that hangs is told so, and restarts it
+    # [proposed] angzarr stops no process that something else runs. Kubernetes asks
+    # the coordinator, with the liveness probe of the process's own container.
+    Given a coordinator beside <process>, which something else started
+    When the coordinator is asked whether that process hangs, and the process <state>
+    Then it says <answer>
+
+    Examples:
+      | process            | state                                                        | answer |
+      | the business logic | answers its health checks                                    | no     |
+      | the business logic | has not come up yet, or has ended                            | no     |
+      | the business logic | failed as many health checks in a row as the threshold says  | yes    |
+      | the business logic | takes connections from its start on, and has never answered  | yes    |
+      | the upcaster       | answers its health checks                                    | no     |
+      | the upcaster       | has not come up yet, or has ended                            | no     |
+      | the upcaster       | failed as many health checks in a row as the threshold says  | yes    |
+
+  @C-2562
+  Scenario: Business logic that takes long over one command does not hang
+    # [proposed] Only the health check says that it hangs. A restart would lose the
+    # work, and the next try would be cut off again.
+    Given a coordinator, ready, whose business logic runs in a process that something else started
+    When one command keeps that logic busy for longer than as many health checks as the failure threshold says
+    Then the process answers each of these checks
+    And the coordinator is ready, and says that the process does not hang
+
+  @C-2563
+  Scenario: An upcaster that hangs is an upcaster that is away
+    # [proposed]
+    Given a coordinator, ready, whose upcaster runs in a process that something else started
+    When that process does not answer as many health checks in a row as the failure threshold says
+    Then the coordinator is ready, and says that its upcaster is away, and one alert is raised
+    When the process answers that it is well
+    Then the upcaster is asked again, with no restart
+
   # C-1200 (the runtime's own readiness, asked for and watched) is retired: no
   # call watches a readiness. It is asked for: C-1186.
 

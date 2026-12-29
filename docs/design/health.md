@@ -119,7 +119,7 @@ while what a crash cut off is given again (BUS-RUN-006), so its cost does not gr
   stays SERVING through a drain.
 - Every probe call has a deadline ("a deadline should be set on the
   rpc", doc/health-checking.md): a Kubernetes probe's
-  `timeoutSeconds`, a supervisor's own (§8).
+  `timeoutSeconds`, a supervisor's own (§7).
 - With no load balancer in front (one local daemon), readiness
   NOT_SERVING is still an outage for its callers; it avoids only the
   restart loop.
@@ -141,7 +141,7 @@ condition, and not what a startup probe waits for.
 and `""` with it, before the runtime refuses a call, so gRPC clients and proxies
 that watch health stop routing to it; then what is in flight and queued finishes
 within the time the host gives. What is left is given at the next start (bus-interface.md §2.1). Liveness stays SERVING through the drain
-(a supervisor ignores it during a stop it started, §8) and goes NOT_SERVING as
+(a supervisor ignores it during a stop it started, §7) and goes NOT_SERVING as
 the server stops. Kubernetes already counts a terminating pod's endpoints not
 ready ("Terminating endpoints always have their `ready` status as `false`", [Pod
 Lifecycle:
@@ -382,3 +382,32 @@ on a child that keeps failing to come back.
 Each end of a child and each new launch is logged. After as many restarts as the host allows, or where a
 child is set up wrongly ([child-protocol.md](child-protocol.md) §2), none is launched again: that is alerted once, with the component and why (C-2501), since it does not come
 back without a person.
+
+## 8. A process that something else runs `[proposed]`
+
+A coordinator in a pod attaches to its business logic, and to its upcaster, which
+Kubernetes starts, stops and restarts. It asks each the question that a host asks
+its child, with the same interval, deadline and failure threshold
+([child-protocol.md](child-protocol.md) §8), and nothing else says that a
+process hangs: one call that takes long does not (C-2562).
+
+- **While it hangs, it is given no work** (C-2560). The coordinator holds
+  `UNREGISTERED` for the business logic, so it is not ready, or
+  `UPCASTER_UNAVAILABLE` for the upcaster, which drains nothing (C-2563), and alerts
+  once. At the first check that the process answers, all is as before.
+- **The restart is the platform's** (C-2561). The coordinator says which process
+  hangs, by two more names on the health service of its management port:
+  `angzarr-component-liveness` and `angzarr-upcaster-liveness`. Each is NOT_SERVING
+  while that process hangs and SERVING otherwise, so also before it has come up and
+  once it has ended: whoever runs it sees that by itself. The two are no part of `""`.
+- **The deployer's rule.** The `livenessProbe` of the business logic's container
+  names `angzarr-component-liveness` at the coordinator's management port, which all
+  containers of a pod share; the upcaster's names `angzarr-upcaster-liveness`. A
+  developer who holds the process with a debugger takes the probe off.
+- **The cost.** The answer is as good as the coordinator that gives it: one that is
+  gone for longer than the probe waits has Kubernetes restart the business logic
+  too, which had no work meanwhile.
+
+Not chosen: that the process answers a probe itself. It listens on a Unix socket,
+which Kubernetes cannot ask; a port of its own, or a command in its image, would be
+one more thing that every author, in every language, has to get right.
