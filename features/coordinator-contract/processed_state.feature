@@ -67,8 +67,9 @@ Feature: Deleting a stream - what goes, what stays, and which build can
     And no handler of order "order-1" is handed anything
 
   @C-2531
-  Scenario Outline: What the application remembers of a stream goes with it
-    # Proposed.
+  Scenario Outline: The state that an application remembers of a stream goes with it, and that in another copy of the program once that copy meets the delete
+    # Proposed. Nobody tells the other copy: until something there meets the delete, it
+    # keeps the state, a command of its own that landed just before the delete among it.
     Given an application that keeps the state of its streams in memory, that of order "order-1" too
     When <who> deletes order "order-1"
     Then <what is met> finds that it was deleted, and nothing of order "order-1" is left in memory
@@ -77,6 +78,7 @@ Feature: Deleting a stream - what goes, what stays, and which build can
       | who                                      | what is met                   |
       | the application                          | whoever reads the order       |
       | another copy of the program on the store | the next command to the order |
+      | another copy of the program on the store | the next read of the order    |
       | another copy of the program on the store | a handler told of the delete  |
 
   @C-1811

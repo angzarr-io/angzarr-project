@@ -263,7 +263,6 @@ Feature: What a handler sends, and what angzarr adds to it
   @HANDLER-DELETE-003
   Rule: A program whose handler declares deletes does not start in a build that cannot delete
 
-    # Proposed.
     Found at the start, before any event: left until the handler answers with a
     delete, the event would count as handled and the stream would stay. What such a
     program could do beside that is given up. A target in another process that

@@ -130,7 +130,9 @@ out: `DiscardDeadLetter`, one at a time, by its id (`@MANAGE-DISCARD-001`).
 The entry and its alert go, and nothing else changes: the event is still in the
 store, and its stream still waits. The stream's next event, or a start if later events wait
 behind it (C-2468), has the failed one given first, and if it fails again it leaves a
-new dead letter. So throwing one out mends nothing: a release that copes with the event
+new dead letter. One that its handler went on past is given to nobody again: put back
+and failing again after somebody threw it out or its event was handled, it leaves no new
+one, and who put it back is told that there is none. So throwing one out mends nothing: a release that copes with the event
 does. angzarr never skips an event for a handler.
 
 One that a message to a stream that is over left holds nothing up, and nothing but an
