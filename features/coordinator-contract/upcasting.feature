@@ -81,7 +81,7 @@ Feature: Upcasting - readers and handlers only ever see current shapes
   @upcasting
   @C-2522
   Scenario Outline: An event that waited in a broker over a release of its handler is not passed over
-    # [proposed] It was current as it was published. A handler says of an event that it
+    # It was current as it was published. A handler says of an event that it
     # does not know that it has nothing to do, so nobody would hear of the loss.
     Given <handler> across a network, following "order", whose next release knows OrderPlaced and no longer OrderPlacedV1
     And an OrderPlacedV1 event that waits for it in the broker as that release takes its place, with an upcaster of its own that upcasts OrderPlacedV1 to OrderPlaced

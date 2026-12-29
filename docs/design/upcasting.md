@@ -10,8 +10,8 @@ what follows is core's (decision 14.64).
 UpcasterService: transforms old event versions to current versions.
 An upcaster is a HELPER of one component, never a
 component of its own: it has no coordinator, and its one caller is that
-component's coordinator. A component of any kind may have one, but for an
-ingester, which is given no stored events `[proposed]`. Its kind is COMPONENT_KIND_UPCASTER: it describes
+component's coordinator. A component of any kind may have one, but for an ingester
+`[proposed]`, which is given no stored events. Its kind is COMPONENT_KIND_UPCASTER: it describes
 the rules it upcasts by, and its coordinator routes by them (§8; decision
 14.155).
 
@@ -62,7 +62,7 @@ stream (policies, projectors, reactors) are therefore given events in the shape
 that is current as they are published or read. Stored events
 are never rewritten: upcasting happens on the way out.
 
-**A consumer's own upcaster** `[proposed]` is for the message that waited in a
+**A consumer's own upcaster** is for the message that waited in a
 broker while a new release of the consumer came: it was current as it was
 published, and is old as it arrives. A handler names no types that it handles,
 and answers an event that it does not know with nothing, so without one such an
@@ -242,8 +242,9 @@ rpc, coordinator calls it on startup and then routes appropriately").
   14.41) a rule casts from (the owner: "so coordinator only uses it when
   it's valuable"). Every other page passes through as stored, and every other
   input as sent, without a call: a read whose pages are all current calls
-  nothing. A stream carries only the pages routed to the sidecar, and their
-  answers are matched back by key (§6), so the book keeps its order.
+  nothing. Nor is such a page decoded and encoded on the way: its payload is
+  the stored bytes, for whoever reads it. A stream carries only the pages routed
+  to the sidecar, and their answers are matched back by key (§6), so the book keeps its order.
 - **The answer.** Each payload the sidecar answers for a page or a lone
   payload of type T is of a type T's chain ends in: a current type
   reached from T through the rules. Any other type, T itself among them, is a rule
