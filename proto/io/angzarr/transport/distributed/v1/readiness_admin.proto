@@ -105,6 +105,10 @@ message StreamCatchUp {
   // catch-up found behind when it started (1 of 1 for a named stream).
   uint64 done = 6;
   uint64 total = 7;
+  // What is away, and why the event waits for it. Set with
+  // CATCH_UP_OUTCOME_AWAY and with no other: a dead letter says why its event
+  // failed, and a suspension says why it is there.
+  io.angzarr.v1.Diagnostic reason = 8;
 }
 
 // ----- Service ----------------------------------------------------------
