@@ -12323,9 +12323,10 @@ file, as the file goes before the default.** The owner's rulings, 2026-12-26 and
   `ANGZARR_RETRY_MAX_RETRIES`, and `dir` of the component `player` is
   `ANGZARR_COMPONENT_PLAYER_DIR`. No list of names is kept beside the settings.
 - A value that a setting cannot take keeps the application from starting; the error
-  names the variable, and not what it held. So do two components whose names would
-  give one variable. A variable that names no setting is only warned of: Kubernetes
-  adds such by itself.
+  names the variable, and not what it held, also where the fault is found only when
+  the setting is used. So do two components whose names give the same variables
+  throughout; where only some are the same, one that is set does `[proposed]`. A
+  variable that names no setting is only warned of: Kubernetes adds such by itself.
 - An empty variable counts as not set. A variable adds no component and removes none.
 - angzarr's libraries read no environment: the author's `main` hands it over.
 - Cost, accepted: names are long, and a misspelt one is found only in a warning.
