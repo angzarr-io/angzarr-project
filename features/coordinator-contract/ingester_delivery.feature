@@ -14,7 +14,6 @@ Feature: An ingester - an outside feed's records, recorded as facts
   @INGEST-TAKE-001
   Rule: What an ingester hands in is confirmed once it is saved, together with the place in its feed, whatever its aggregate does meanwhile
 
-    # Proposed title.
     A source may forget what was confirmed to it. So a target that is away, or
     a fact that cannot be recorded, stops no source. The buffer is limited by
     the ingester's database alone: when that takes nothing more, nothing is
@@ -58,7 +57,6 @@ Feature: An ingester - an outside feed's records, recorded as facts
   @INGEST-FEED-001
   Rule: An ingester goes on after the last record that was confirmed to it, and a record that is handed in twice is recorded once
 
-    # Proposed title.
     angzarr keeps where each feed stands, and the ingester asks before it reads.
     Where nobody can say, nothing is read: that is never taken for a feed that
     was never read. A crash or a slow answer can bring a record twice; its
@@ -112,7 +110,6 @@ Feature: An ingester - an outside feed's records, recorded as facts
   @INGEST-SEND-001
   Rule: The facts of one feed are recorded in the feed's order, and nothing of a fact stays with the ingester once its aggregate has recorded it
 
-    # Proposed title.
     angzarr keeps no history of what came in: the aggregate's stream is the
     record. What a file or a database server still holds of removed content:
     STORE-DELETE-002. A source that keeps its own place has no order of its own,
@@ -142,7 +139,6 @@ Feature: An ingester - an outside feed's records, recorded as facts
   @INGEST-STUCK-001
   Rule: A fact that its aggregate cannot record leaves a dead letter, and what follows in its feed waits until the aggregate can record it; taking in goes on
 
-    # Proposed title.
     The source was told that the record is done, so the dead letter is the only
     copy: it cannot be thrown out. The fact stays as it was handed in, so a
     release of the aggregate mends it, and one of the ingester does not. How
@@ -181,7 +177,6 @@ Feature: An ingester - an outside feed's records, recorded as facts
   @INGEST-CALL-001
   Rule: Only the ingester's own program can hand facts in, and only facts that the ingester declares and that can be sent
 
-    # Proposed title.
     Whoever could call could move a feed. What can be known to be wrong when it
     is handed in is refused then, while the source still has the record.
 

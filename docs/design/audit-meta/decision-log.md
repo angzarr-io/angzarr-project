@@ -12304,7 +12304,7 @@ holds nothing up.** The owner's rulings, 2026-12-29 (396, 748 to 750, 752). Repl
   a stream that waits still waits.
 
 **14.224 The ingester hands its facts in, and its coordinator buffers them.** The
-owner's rulings, 2026-12-29 (744, 747 to 750, 752). Closes the ingester's half of 14.173,
+owner's rulings, 2026-12-29 (744, 747 to 750, 752, 753). Closes the ingester's half of 14.173,
 whose Q8 to Q13 fall with its draft.
 - The program opens the source and calls its coordinator with the fact, the record's
   own id and the place in the feed. The coordinator saves them in one write in the ingester's
@@ -12312,7 +12312,7 @@ whose Q8 to Q13 fall with its draft.
   coordinator, and no command bus.
 - It is a buffer and no record: a fact is removed once its aggregate has answered.
 - A target that is away stops no taking in. A bad fact holds the sending of its feed, and
-  taking in goes on `[proposed]`; its dead letter cannot be thrown out `[proposed]`, since it
+  taking in goes on; its dead letter cannot be thrown out, since it
   is the only copy (333). One to a stream that is over leaves a dead letter at once, and the
   feed goes on.
 - Accepted costs: each fact is written twice; a bad one is known only after the source was

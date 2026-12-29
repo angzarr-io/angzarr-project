@@ -1010,10 +1010,10 @@ the events are read instead. Every library reads `protobuf` and `json`, so it is
 with a format of the platform's own, or a library that does not have `json` yet
 ([distributed-transport.md](distributed-transport.md) §4). C-2376, C-2380.
 
-### 10.95 `ANGZARR_REASON_DEAD_LETTER_ONLY_COPY`
+### 10.95 `ANGZARR_REASON_DEAD_LETTER_ONLY_COPY` `[proposed]`
 
 DiscardDeadLetter of a dead letter (`id`) with a fact of an ingester (`component`) that
-later facts wait behind `[proposed]`: it is the only copy, and throwing it out would pass
+later facts wait behind: it is the only copy, and throwing it out would pass
 over it. FAILED_PRECONDITION; a release of its aggregate that can record it frees it
 ([ingesters.md](ingesters.md) §5). Never a dead letter's reason.
 

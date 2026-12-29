@@ -115,7 +115,8 @@ back. Such a dead letter cannot be thrown out: it is the only copy (C-2520). So 
 that an aggregate can take, and check in the ingester what can be checked there.
 
 **A target stream that is over** (ended or deleted) leaves a dead letter at once, and the feed
-goes on (BUS-STUCK-008). No release brings the stream back. Read the fact in its dead letter,
+goes on (BUS-STUCK-008). No release brings the stream back: put back, it ends the same way. Its dead letter
+holds the fact, unlike a handler's, which names the target and holds the event alone. Read the fact in its dead letter,
 do what has to be done, and throw it out: then nothing of it is left.
 
 **A target stream that does not exist** is started by the fact, and the aggregate's logic
