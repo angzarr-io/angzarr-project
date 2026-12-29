@@ -215,8 +215,8 @@ answered or reported instead, each by decision:
   commits is reported to the caller beside the others' results, UNAVAILABLE
   ANGZARR_REASON_SYNC_HANDLER_FAILED, and the caller may retry; the key is never a dead letter's reason
   (decision 14.105);
-- a broker that is away is reported at each failed try (an alert, an error log
-  and the metric `angzarr.publish_failed`), never dead-lettered: the events are
+- a broker that is away is reported at each failed try (an alert
+  and an error log), never dead-lettered: the events are
   in the store (decision 14.158;
   [cross-process-delivery.md](cross-process-delivery.md) §3);
 - a store that is away has the bus wait, and is never counted as the

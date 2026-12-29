@@ -222,4 +222,5 @@ Feature: Readiness - what an event handler reports: what is suspended, and wheth
       | handler                      | handler runs       | event bus          | trouble                       |
       | the projector "OrderArchive" | in another process | the in-process bus | cannot be made for a while    |
       | the projector "OrderSummary" | beside the store   | NATS               | cannot be made for a while    |
+      | the projector "OrderSummary" | beside the store   | RabbitMQ           | cannot be made for a while    |
       | the projector "OrderArchive" | in another process | the in-process bus | is refused for its credential |

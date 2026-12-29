@@ -187,6 +187,8 @@ Its HTTP path is `POST /v1/admin/readiness/{component}:catch-up`.
 
 ## 6. What waits and what has failed, as measures
 
+All measures in one table: [measures.md](measures.md).
+
 Two pairs of gauges for each handler (rulings 725 and 726), beside `angzarr.handler.suspended`. The attribute is `handler`; no stream, id or
 word of a message is in one.
 
@@ -194,8 +196,8 @@ word of a message is in one.
 |---|---|---|
 | `angzarr.outbox.entries` | `{entry}` | how many events wait for the handler in the outbox: work still to be done, which happens by itself |
 | `angzarr.outbox.oldest_age` | `s` | how long ago the oldest of them was recorded; 0 if none waits |
-| `angzarr.dead_letters.entries` `[proposed]` | `{entry}` | how many dead letters the handler has: what has failed and needs someone |
-| `angzarr.dead_letters.oldest_age` `[proposed]` | `s` | how long ago the oldest of them was written; 0 if there is none |
+| `angzarr.dead_letters.entries` | `{entry}` | how many dead letters the handler has: what has failed and needs someone |
+| `angzarr.dead_letters.oldest_age` | `s` | how long ago the oldest of them was written; 0 if there is none |
 
 - **Two pairs, never one sum**, and never one measure with an attribute that tells them apart. An event is in one of them only: the write
   that makes the dead letter also takes away the event's entry in the outbox (STORE-KEEP-002). What waits behind it stays in the

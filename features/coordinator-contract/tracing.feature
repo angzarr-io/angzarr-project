@@ -1,9 +1,10 @@
-Feature: Traces - where the time of a request went, and in which program
+Feature: Traces and measures - where the time of a request went, and in which program
   An operator sees that a request is slow, or that something did not follow,
   and can tell which step took the time: the business logic, the store, a
   wait for the stream, or the target of a message. A trace, as OpenTelemetry
   and W3C Trace Context have the word, is the steps of one request, each
-  under the step that led to it. It is a tool for finding faults. What caused
+  under the step that led to it. A measure shows what a single request does
+  not: whether all of them are slow, late or failing. Both are tools for finding faults. What caused
   what is in the events, by cause and correlation, whether anybody traces or
   not. See docs/design/distributed-transport.md section 6.
 
@@ -244,3 +245,125 @@ Feature: Traces - where the time of a request went, and in which program
       | the PlaceOrder command                        | 1 second  | is refused    | duration of a command | "order", PlaceOrder and refused           |
       | the work of "OrderToInventory" on OrderPlaced | 3 seconds | it is handled | duration of an event  | the policy "OrderToInventory" and handled |
       | one try of "OrderToInventory" on OrderPlaced  | 1 second  | it fails      | duration of an event  | the policy "OrderToInventory" and failed  |
+
+  @MANAGE-MEASURE-005
+  Rule: angzarr reports through OpenTelemetry how late each handler is, and whether anything that the program needs is away or was lost meanwhile: its store, its broker or its business logic
+
+    An operator sees at a glance whether it is late or broken, and since when. What
+    an alert said once may have been missed. Late is counted from when an event
+    was recorded until it was handled. What sends events to a broker is no
+    handler here, or it would hide how late the application's own handlers
+    are (proposed). See docs/design/measures.md.
+
+  @C-2492
+  Scenario Outline: The measures say how long after its recording an event was handled
+    Given <handler> of aggregate "order", and an event of order "order-1" that <waited>
+    When <handler> has handled it, and the measures are read
+    Then they hold one event for <handler> that was handled <late> after its recording
+    And of a try that failed before, they hold no such time
+
+    Examples:
+      | handler                       | waited                                                           | late        |
+      | the projector "OrderSummary"  | was handled at the second try, a second after its recording      | a second    |
+      | the policy "OrderToInventory" | waited ten minutes, "inventory" being away                       | ten minutes |
+      | the projector "OrderSummary"  | was on the DLQ for two hours, until its dead letter was put back | two hours   |
+
+  @parked
+  @C-2502
+  Scenario: An event passed over for its type is not counted among those that a handler handled
+    # Not built: nothing tells the coordinator which types a handler follows,
+    # neither its description nor its answer, so it cannot tell such an event
+    # from a handled one (proposed). See docs/design/measures.md section 2.
+    Given a projector "OrderSummary" of aggregate "order" that follows OrderPlaced alone
+    When order "order-1" records an event of another type, and the measures are read
+    Then they hold no time from its recording for "OrderSummary"
+
+  @C-2493
+  Scenario Outline: The measures say what is away, and what was lost meanwhile
+    Given a started application whose measures say that nothing is away
+    When <what happens>, and the measures are read
+    Then they say that <they say>
+    When <it is over>, and the measures are read
+    Then they say that nothing is away, and still count <what was lost>
+
+    Examples:
+      | what happens                                                                    | they say                                                                       | it is over                                        | what was lost |
+      | the disk of its store, SQLite, is full                                          | the store cannot be written                                                    | the disk has room again and a write has succeeded | nothing       |
+      | the child process of the business logic of "order" crashes and does not come up | the business logic of a component is not there, and that of "order" ended once | a child process came up                           | that one end  |
+
+    @parked
+    Examples:
+      | what happens                                  | they say                                       | it is over                  | what was lost |
+      | the connection to its broker, NATS, drops     | the broker is not connected, and was lost once | the connection stands again | that one loss |
+      | the connection to its broker, RabbitMQ, drops | the broker is not connected, and was lost once | the connection stands again | that one loss |
+
+  @MANAGE-MEASURE-006
+  Rule: Where a command, a fact, an event or the store failed, the measures say why, and how long the store takes, so that an operator can tell the database from the business logic
+
+    "Failed" alone sends an operator to the logs of every program. The cause
+    is a code, never a text, so there are few of them. Which stream it was is
+    in the trace and the log.
+
+  @C-2494
+  Scenario Outline: The measures tell the causes of a failure apart
+    Given a projector "OrderSummary" of aggregate "order"
+    When <what happens> as it is given an event, and the measures are read
+    Then they hold <one try> of "OrderSummary", with <the cause>
+
+    Examples:
+      | what happens                                            | one try         | the cause             |
+      | its business logic crashes                              | one that failed | a crash               |
+      | its business logic does not answer in time              | one that failed | the time limit        |
+      | its business logic says that it cannot handle this one  | one that failed | the code that it gave |
+      | its business logic in a child process cannot be reached | one that waits  | what is away          |
+
+  @C-2495
+  Scenario Outline: The measures say how long the store took, and why it failed
+    Given an application whose store is <store>
+    When a client sends order "order-1" a command, <the store does>, and the measures are read
+    Then they hold <a write>, apart from the time of the business logic
+
+    Examples:
+      | store  | the store does                           | a write                                              |
+      | SQLite | and the write takes two seconds          | a write of two seconds                               |
+      | SQLite | whose write fails since the disk is full | a write that failed, with the full disk as the cause |
+
+    @parked
+    Examples:
+      | store    | the store does                          | a write                                                                       |
+      | Postgres | and the server is silent past the limit | a write that failed, with a silent server as the cause                        |
+      | Postgres | and the server takes no connection      | a write that failed, with the refused connection as the cause                 |
+      | Postgres | while all connections stay in use       | a write that failed, since no connection was free, and all connections in use |
+
+  @MANAGE-MEASURE-007
+  Rule: angzarr's own program sends its measures and traces to where OpenTelemetry's standard settings say, under the name of its component; without them it sends nothing, and it never waits for who receives them
+
+    Whoever runs OpenTelemetry already has these settings, and needs no second
+    kind. Most local setups have nobody to receive anything. A
+    program that embeds angzarr hands in where its measures go
+    (MANAGE-TRACE-004), unless angzarr's ready-made start starts it, which heeds
+    the same settings. A program that sends says so in its log as it starts, and
+    where to, without a password (proposed): it may have the settings from a
+    shell where they were meant for another.
+
+  @parked
+  @C-2496
+  Scenario Outline: What angzarr's own program sends is where the settings say
+    Given the coordinator of aggregate "order" in a program of its own, and <settings>
+    When order "order-1" is sent a PlaceOrder command
+    Then the client is told that it is accepted, as fast as without any settings
+    And <what is received>
+
+    Examples:
+      | settings                                               | what is received                                                                                |
+      | none of the standard settings for sending is given     | nothing is sent, and no connection is tried                                                     |
+      | they name a collector                                  | it receives the measures and the trace of the command, from a service with the component's name |
+      | they name a collector and another name for the service | it receives them from a service with that name                                                  |
+      | they name a collector that is away                     | a warning is in the log, no alert is raised, and the coordinator is ready                       |
+
+  @parked
+  @C-2497
+  Scenario: A password in the settings is told to nobody but the collector
+    Given the coordinator of aggregate "order" in a program of its own, set to send to a collector with a password in a header
+    When the collector refuses it, and the coordinator logs that
+    Then the password is in no line of its log, in no error and in no measure

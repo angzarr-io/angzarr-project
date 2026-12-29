@@ -360,8 +360,8 @@ Meanwhile:
   other serve go on, and the broker coming back, not a drain or a
   restart, is what mends it;
 - each failure is reported, never discarded: to the host's report
-  callback, as an error log, and counted in the metric
-  `angzarr.serve_failed` (attributes `subscription` and `reason`).
+  callback and as an error log; the loss of a broker's connection is counted in
+  `angzarr.bus.disconnects` ([measures.md](measures.md) §3).
 
 ## 7. Children
 
@@ -376,5 +376,9 @@ its start limit, it exits first, or its description is refused) is
 stopped, and another is launched after the restart backoff's delay,
 the component's calls failing retryably meanwhile. Each such failure is
 logged and counted in the metric `angzarr.relaunch_failed` (attributes
-`component` and `reason`, the failure's code), for an alert rule to fire
+`component` and `error.type`, the failure's code), for an alert rule to fire
 on a child that keeps failing to come back.
+
+Each end of a child and each new launch is logged. After as many restarts as the host allows, or where a
+child is set up wrongly ([child-protocol.md](child-protocol.md) §2), none is launched again: that is alerted once, with the component and why (C-2501), since it does not come
+back without a person.
