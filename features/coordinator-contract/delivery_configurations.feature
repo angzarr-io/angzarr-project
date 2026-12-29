@@ -103,11 +103,9 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
       | RabbitMQ  |
 
   @BUS-FEED-007
-  Rule: Two running copies of a program never send one event to a broker side by side; one whose sending could not be saved is sent again, and each handler skips it
+  Rule: Every event reaches the broker at least once, by itself, even if the copy of the program that recorded it has ended while another runs; each handler handles it once, and in order
 
-    (The first half of this title is no longer so, and is open with the owner.)
-    Every event reaches the broker, whichever copy recorded it, and no copy waits
-    for another. So one may be sent twice: by two copies at the same moment, or
+    No copy waits for another. So one may be sent twice: by two copies at the same moment, or
     again if a copy ended before it had saved that the broker has it. A broker may
     drop a repeat itself, but none need: each handler knows the event by its place
     in the stream. An event that the broker did not take stops none after it, so
