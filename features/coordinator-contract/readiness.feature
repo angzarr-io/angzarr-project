@@ -158,6 +158,50 @@ Feature: Readiness - what an event handler reports: what is suspended, and wheth
       | store    |
       | Postgres |
 
+  # Proposed: the title is with the owner.
+  @MANAGE-MEASURE-004
+  Rule: For each handler, angzarr reports through OpenTelemetry how many events came to it twice, and whether it skipped them or its work on them was thrown away
+
+    Nothing is wrong with the odd one: a broker or a sender may repeat an
+    event, and the handler knows it by its place in the stream. Many say that
+    events are sent twice for nothing, or that copies of the handler get in each
+    other's way. One that was skipped cost nearly nothing. If the work was
+    thrown away, another copy was first and the handler's logic ran twice. An
+    event that a broker brings only after the handler had read it from its source
+    is skipped as well, and counts: the two cannot be told apart. What a broker drops itself
+    is not seen here. An event that is given again because it failed, or
+    since an operator asks, did not come twice.
+
+  @readiness
+  @parked
+  @C-2488
+  Scenario Outline: The measures say how many events came to a handler twice, and what became of them
+    Given the projectors "OrderSummary" and "OrderTotals" of aggregate "order", fed over <event bus>, a broker, two copies of each
+    When <what happens>, and the measures are read
+    Then those of the copies together report 1 event for "OrderSummary" that came twice and was <outcome>, and none for "OrderTotals"
+    And no root, id or word of a message is in them
+
+    Examples:
+      | event bus | what happens                                                          | outcome     |
+      | NATS      | "OrderSummary" is brought an event that it has already handled        | skipped     |
+      | NATS      | both copies of "OrderSummary" work on the same event, and both finish | thrown away |
+      | RabbitMQ  | "OrderSummary" is brought an event that it has already handled        | skipped     |
+      | RabbitMQ  | both copies of "OrderSummary" work on the same event, and both finish | thrown away |
+
+  @readiness
+  @C-2489
+  Scenario Outline: An event that is given again for a reason did not come twice
+    Given <handler> of aggregate "order"
+    When <what happens>, and the measures are read
+    Then they report no event that came twice for <handler>
+
+    Examples:
+      | handler                       | what happens                                                                        |
+      | the projector "OrderSummary"  | it fails on an event in a way that can pass, and handles it at the second try       |
+      | the projector "OrderSummary"  | a dead letter of it is put back, and it handles the event                           |
+      | the projector "OrderSummary"  | an operator asks for it to be caught up while events of the same order are recorded |
+      | the policy "OrderToInventory" | an event is recorded that is older than its start time                              |
+
   @BUS-RUN-003
   Rule: When a handler's connection to another process fails, angzarr makes it again until it succeeds, whatever the cause
 

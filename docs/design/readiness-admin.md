@@ -208,3 +208,21 @@ word of a message is in one.
 - **Not counted:** a handler that is no longer in the program; and what was recorded before a handler was added, which has no entry (§5).
 - **Telling causes apart:** old entries of a handler that is suspended, or that has dead letters, wait for an operator. Neither, and something is away or
   the handler is slow: the alerts say which.
+
+### 6.1 Events that came twice
+
+`angzarr.event.duplicates`, a counter in `{event}` (ruling 729; rule MANAGE-MEASURE-004 `[proposed]`). Its attributes are `handler` and `outcome`:
+
+| `outcome` | What happened | Where it is known |
+|---|---|---|
+| `skipped` | an event was brought to the handler, by a broker or from another program, though the handler was past it, or while the same event waited here already. The logic did not run for it | in the hub, as a turn reads the position: a message for an event below it counts; of several for one event of the turn, all but one |
+| `discarded` | the logic ran, and the result was thrown away: another copy had saved the event first | where the write is refused since the position moved, and the position is now past the event |
+
+- **One message counts once.** After a `discarded` the message is answered "done" in the next turn, below the position. That is not a `skipped` as well.
+- **Not counted:** what the hub joins of its own program's commits, which are notices and no messages; a catch-up or a replay; a try of an event that failed or
+  whose target was away; an event before the start time; a message that is told "again later"; events that a purge event stands in for; and a write refused though the position is not past
+  the event, after which it is handled again.
+- **How to read it.** A sender's repeat shows once for each handler that follows the aggregate, in the program of the handler. A broker's own repeats are among them, after an answer
+  that was lost for one, and so is an event that the handler had read from its source before it was brought. So the figure is the most that senders can have repeated and that reached a
+  handler. NATS drops a repeat within its window before it comes here; RabbitMQ does not, and shows them all.
+- Unlike the gauges above it is counted as it happens. So over copies it is added up, not the highest taken.
