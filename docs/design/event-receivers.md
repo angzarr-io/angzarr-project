@@ -252,7 +252,7 @@ locked, but that a reactor's copy records its start before it acts. The conditio
 between them (BUS-ORDER-004).
 
 That needs one position store that all of them reach. Behind a broker, that gives each event to one of
-them. Beside the aggregate, on a database server, the copy that saved the event handles it, and
+them. Beside the aggregate, on a shared database, the copy that saved the event handles it, and
 another only what that one left ([bus-interface.md](bus-interface.md) §2.4). A SQLite file is shared by processes of one machine at most,
 never between pods. Copies cannot share events over another coordinator's gRPC
 stream: every subscriber there is sent all of them.

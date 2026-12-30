@@ -76,12 +76,12 @@ Feature: Handler suspension - what holds a handler back until an operator resume
       | suspends "OrderSummary" at aggregate "payment"              | FAILED_PRECONDITION | ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD |
 
   @MANAGE-RESUME-001
-  Rule: A handler that angzarr suspended goes on only when an operator resumes it; it then takes up what it missed on a stream, in order, when that stream next has an event, the program next starts, or an operator asks for it
+  Rule: A handler that angzarr suspended goes on only when an operator resumes it; it then takes up what it missed on a stream, in order, when that stream next has an event, the program next starts, or an operator asks for it, or sooner on a shared database
 
     angzarr cannot know whether the cause is gone. The resume itself hands over
     nothing. While the handler is suspended, what it has yet to handle stays noted
-    (BUS-RUN-005), so the first start after the resume gives it. On a database server a
-    copy that stands looks for what waits, and so finds it without a start: C-2597. A failed event
+    (BUS-RUN-005), so the first start after the resume gives it, or on a
+    shared database the look of a copy that stands: C-2597. A failed event
     that is a dead letter with nothing behind it is not among this: neither the resume nor a
     start brings it, as if there had been no suspension (C-1478). When it suspends a handler:
     BUS-STUCK-006.
@@ -162,17 +162,17 @@ Feature: Handler suspension - what holds a handler back until an operator resume
   @handler_suspension
   @C-2597
   Scenario: With several copies, what waited during a suspension comes by itself after the resume
-    Given two copies of an application over one store, a database server, with the projector "OrderSummary" of aggregate "order", which angzarr suspended
+    Given two copies of an application over one shared database, with the projector "OrderSummary" of aggregate "order", which angzarr suspended
     And order "order-2" recorded OrderPlaced while it was suspended
     When an operator resumes "OrderSummary", no copy is started, and no order records anything more
     Then "OrderSummary" is handed OrderPlaced of order "order-2", once
 
   @BUS-STUCK-004
-  Rule: A person can suspend a handler on one stream, or on all streams of one kind of aggregate; it is given nothing from there until it is resumed, even after a restart, and then everything that waited comes, in order, at each stream's next event or the program's next start; a caller waiting for it is told at once
+  Rule: A person can suspend a handler on one stream, or on all streams of one kind of aggregate; it is given nothing from there until it is resumed, even after a restart, and then everything that waited comes, in order, at each stream's next event or the program's next start, or sooner on a shared database; a caller waiting for it is told at once
 
     Only an operator may stop more than one stream, and stopping must lose nothing.
     That a caller is told is shown by C-1458, what a start brings after a
-    resume by C-2475, and what comes without one on a database server by C-2597.
+    resume by C-2475, and what comes without one on a shared database by C-2597.
 
   @handler_suspension
   @parked

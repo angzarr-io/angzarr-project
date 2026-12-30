@@ -416,12 +416,12 @@ removes or adds, and what an import takes, is written once for every store.
 so one write covers the position and the entries. That store belongs to one program and its copies. Two different programs on one
 store are not supported: the one that records an event makes entries for its own hearers, and no start tells a handler of the other. A SQLite file has one copy at a time: a second would take up at its start what the first is
 at work on. Only one of them saves it (STORE-KEEP-003), but a reactor may act twice, since it records no start there. A store says of itself whether other copies
-may use it (`Store::is_shared` `[proposed]`): a database server does, a file does not.
+may use it (`Store::is_shared` `[proposed]`): a shared database, a server's, does, a file does not.
 
 **When it is read** (BUS-RUN-005): when the program starts, and with a save, that stream's. A sweep that is tried again after its pause (§2.2, §8) goes on from there. The handlers
 are woken by what the save answers, with the events' content from memory, and by no commit notice beside it (ruling 737). And where another copy may have left something, by the second look: for the bus (§8), and, on a store that other copies use, for each of the program's own handlers.
 
-**The second look for a handler** (ruling 788). A copy that is gone for good starts no more, and a quiet stream has no next event. So on a database server each copy looks every 10 seconds for what waits for each of its
+**The second look for a handler** (ruling 788). A copy that is gone for good starts no more, and a quiet stream has no next event. So on a shared database each copy looks every 10 seconds for what waits for each of its
 handlers, by the look of §8: 256 streams at a time, each looked at twice, taken up if the lowest event that waits is the same both times. What a copy left is so handled some 20 seconds later, and 20 more for each 256 streams ahead of it. On a store that no other copy uses there is no look and no timer.
 
 - **A dead letter** that holds its stream is not tried by the look, nor is what waits behind it. Once an operator has thrown it out, the stream is taken up.
@@ -499,7 +499,7 @@ failed event, and a stream is behind for no other reason than its position.
   at this program's next start or second look if its entry is still in the outbox (§2.4), or at an
   operator's catch-up (readiness-admin.md §5), an accepted cost
   (decision 14.206). So over the in-process bus one process has a store's
-  handlers, and the others send it their commands; copies of a program on a database server
+  handlers, and the others send it their commands; copies of a program on a shared database
   each have them, and what one saves it handles itself unless it is gone. Over a broker: the message
   (§9), which goes to one of the handler's copies.
 - **Several copies of a handler compete** for its events (competing consumers;

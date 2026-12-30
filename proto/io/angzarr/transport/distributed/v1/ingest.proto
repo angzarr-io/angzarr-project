@@ -60,6 +60,6 @@ message IngestRequest {
 message IngestResponse {
   // For each fact, in the order of the request: APPLIED, it was taken in now, or
   // DUPLICATE, the ingester has taken in a fact with its id before, of whatever type, or
-  // earlier in this request. `[proposed]`
+  // earlier in this request.
   repeated io.angzarr.v1.DeliveryOutcome outcomes = 1;
 }

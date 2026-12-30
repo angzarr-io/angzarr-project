@@ -189,7 +189,7 @@ Feature: A refused command comes back to the handler that sent it
   @parked
   @C-2381
   Scenario Outline: A command whose refusal one copy of a policy compensated is not sent again by another copy
-    # The same holds for copies that no broker feeds, over one database server (BUS-RUN-005).
+    # The same holds for copies that no broker feeds, over one shared database (BUS-RUN-005).
     Given two copies of a policy "BuyInToWallet", competing for its events over <event bus>, that answer BuyInStarted with a HoldFunds command
     And the first copy was given the BuyInStarted event, wallet "p-1" refused its HoldFunds with InsufficientFunds, and the buy-in recorded the compensation, a RecordHoldDecline fact
     And the first copy <then>, and wallet "p-1" has since recorded a deposit that would cover the hold

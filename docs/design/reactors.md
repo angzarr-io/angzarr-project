@@ -315,7 +315,7 @@ A reactor that is declared idempotent records none. Nor does one that no broker
 feeds in a program that is alone on its store: it has one copy ([event-receivers.md](event-receivers.md) §4.1). One that a broker feeds, or whose
 store other copies may use ([bus-interface.md](bus-interface.md) §2.4), records it however the event came, by an operator's catch-up too.
 Without a broker, the stream of a start that holds is left for a pause, which is no try and no alert. The cost: a small write before
-the verdict, and after a copy's death its event waits until the start has run out, for a program that runs as one copy on a database server too, since it cannot know that.
+the verdict, and after a copy's death its event waits until the start has run out, for a program that runs as one copy on a shared database too, since it cannot know that.
 
 **When an effect may still run twice.** The key (§2) is for these:
 

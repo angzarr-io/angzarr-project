@@ -12325,9 +12325,9 @@ whose Q8 to Q13 fall with its draft. Amended by 14.234: the program's side.
   well). Its database keeps the fact_id of each fact, written with it, and never the
   content. A repeat is confirmed and not sent, whichever stream it names, and `IngestResponse.outcomes` says
   so of each fact, in `DeliveryOutcome`'s words. `[proposed]`: 30 days, the host's to set, for
-  ever included; per ingester and not per feed; an operator who throws out a fact's dead letter
-  has its id forgotten; an id names one fact whatever its type, as it does for an aggregate: were
-  the type a part of it, two facts of two types with one id would both be confirmed, and the second be lost
+  ever included; an operator who throws out a fact's dead letter has its id forgotten.
+- An id names one fact among all that an ingester hands in, whatever its type and whichever feed it
+  comes from (the owner, 791), as it does for an aggregate: were the type a part of it, two facts of two types with one id would both be confirmed, and the second be lost
   in the stream that they share. C-2590 to C-2595.
 
 **14.225 A program whose handler declares deletes does not start in a build that
@@ -12536,4 +12536,5 @@ owner's ruling, 2026-12-30 (788). Amends 14.206 for a store that other copies us
 - Accepted: what waits behind 256 others waits 20 seconds longer; logic slower than some 20
   seconds is run by the second copy too; twice the tries and alerts while a target is away.
 - Consequences in the spec: `bus-interface.md` §2.4, `reactors.md` §6, `policies.md` §5,
-  `event-receivers.md` §1.2 and §4.1; C-2596, C-2597 and C-2598 new.
+  `event-receivers.md` §1.2 and §4.1; C-2596, C-2597 and C-2598 new;
+  the titles of BUS-RUN-005, BUS-STUCK-004, MANAGE-RESUME-001 and HANDLER-DELETE-001 (792).

@@ -110,7 +110,7 @@ Feature: A reactor asks before it acts
     that, and after a copy's death, the event waits for a while. A copy that was held up for longer than that, and then goes on, may
     act a second time, so the outside is given the same key with every try. A
     reactor that no broker feeds, in a program that is alone on its store, has one copy,
-    and waits for none. On a database server other copies may come to its event at a look
+    and waits for none. On a shared database other copies may come to its event at a look
     (BUS-RUN-005), so there it is as behind a broker, for a single copy too: C-2598.
     What is saved of two copies' work: BUS-ORDER-004.
 
@@ -250,7 +250,7 @@ Feature: A reactor asks before it acts
   @reactor_delivery
   @C-2598
   Scenario Outline: Of two copies that no broker feeds, one makes the booking that a third left
-    Given two copies of an application over one store, a database server, with "ShipmentBooker" beside its aggregate
+    Given two copies of an application over one shared database, with "ShipmentBooker" beside its aggregate
     And a third had recorded the order's "OrderPlaced", and was gone for good before it did anything more
     When both come to the event, and the first to ask <first>
     Then the shipment is booked once
