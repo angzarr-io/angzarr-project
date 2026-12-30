@@ -50,7 +50,7 @@ event until they are told that the event is done. Over the in-process bus, a han
 the events over gRPC by the process that owns the store. A scenario that moves
 from one kind to another calls the second `<new store>`, `<new event bus>`,
 and so on. A database server is a store that several processes reach over the
-network, PostgreSQL first. It is not built yet, so its rows are parked.
+network, PostgreSQL first. It is built; its rows are parked until the suite is run on it.
 
 **When a scenario has a column.** When another kind would need the scenario
 checked for its own nature: what it keeps, how it fails, crashes and comes

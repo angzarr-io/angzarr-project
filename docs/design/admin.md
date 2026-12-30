@@ -226,11 +226,11 @@ statuses ([health.md](health.md) §1), and
 - **Health is served here too**, so the admin application, and through it
   a console, reads the same `angzarr-liveness` and `angzarr-readiness` a
   probe reads.
-- **Not here: a handler's delete.** `[proposed]` A `DeleteStream` that an event
+- **Not here: a handler's delete** (decision 14.232). A `DeleteStream` that an event
   handler's answer asks for goes where its commands go, to the address for
   callers, and only one that names the handler and the event that led to it
   (`produced`) is taken there. Any other is refused with a reason that names the
-  admin address, and `EndStream` is not taken there at all. So where streams can
+  admin address `[proposed]`, and `EndStream` is not taken there at all. So where streams can
   be deleted, whoever may send an aggregate commands can delete them too.
 
 ### 2.8 The admin application's failures

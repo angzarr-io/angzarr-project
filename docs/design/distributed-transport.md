@@ -21,7 +21,7 @@ commands and Record and RecordSync for facts (decision 14.121). Each accepts eit
 client's or external one and a produced one; there is no framework-only input
 RPC. DeleteStream takes a produced one too, at the address for commands and facts;
 one without it is an operator's and goes to the admin address
-([admin.md](admin.md) §2.7) `[proposed]`. Only a handler's coordinator should
+([admin.md](admin.md) §2.7; decision 14.232). Only a handler's coordinator should
 set it; angzarr does not check who did.
 
 Who may claim produced provenance is the deployment's to enforce, not the
@@ -258,7 +258,7 @@ stream's next event, or at a backfill.
 
 ## 6. The trace that goes beside a message
 
-Not built yet. One trace follows a request from program to program
+One trace follows a request from program to program
 (MANAGE-TRACE-001, `tracing.feature`, C-2400 to C-2413). What an operator sees of it is
 Management's, in angzarr's design pages. Here stands what goes over the wire.
 

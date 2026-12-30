@@ -12300,3 +12300,48 @@ holds nothing up.** The owner's rulings, 2026-12-29 (396, 748 to 750, 752). Repl
   `DeadLetterQueueService.DiscardDeadLetter` (753), rule MANAGE-DISCARD-001,
   C-2508; C-1029, C-1031 and C-1903 have rows for it. Only the entry and its alert go;
   a stream that waits still waits.
+
+**14.229 A broker carries events alone.** The owner's ruling, 2026-12-29 (742),
+which ends the command bus.
+- Events go over one interface to a broker, NATS's JetStream or RabbitMQ. Whatever
+  wants an answer goes by gRPC, everywhere: commands, facts, deletes and questions.
+- The command bus over plain NATS goes once its last user has left it. Until then
+  `distributed-transport.md` §4.1 and C-2300 to C-2304 stand. Nothing new is built on it.
+- Refused: both, one job each. It was the easy choice, and RabbitMQ has no counterpart
+  to it, so an application's broker would have decided how its commands travel.
+- Cost, accepted: a program without an address cannot be called. It follows events, and
+  sends by gRPC.
+
+**14.230 A broker's message says the format of its business message in a header.** The
+owner's ruling, 2026-12-29 (743), which has 612 and 620 built for brokers.
+- One header for NATS and RabbitMQ alike, `angzarr-format` `[proposed]`. A message that
+  names none is protobuf.
+- A header that disagrees with the event is a damaged message: nobody is handed it, and
+  the broker is asked for it again `[proposed]`.
+- Consequences in the spec: `distributed-transport.md` §4; C-1483 has a row for it,
+  C-2503 is new.
+
+**14.231 An upcaster is a second sidecar, any component may have one, and none is asked for
+nothing.** The owner's rulings, 2026-12-29 (745, 769).
+- A pod has up to three containers: business logic, coordinator, upcaster. The
+  upcaster stays a helper without a coordinator, and belongs to one component.
+- A component of any kind may have one. A handler's is for the events that waited in a
+  broker while its new release came, which it would else pass over without a word.
+- An event whose type no rule takes is not sent to an upcaster, nor decoded and encoded
+  for one, on any path: a command's history, a read, a publishing, a handing to a handler.
+- Refused: aggregates alone.
+- Consequences in the spec: rule PLATFORM-UPCAST-001; `upcasting.md` §1, §2 and §8;
+  C-2522 to C-2526. An ingester has none `[proposed]`.
+
+**14.232 A handler's delete goes where its commands go, and the coordinator that deletes is an
+image of its own.** The owner's rulings, 2026-12-29 (755, 759). Replaces the half of the
+ruling of 320 that put it at the admin address.
+- Between programs a handler's `DeleteStream` is taken at the address for commands and
+  facts, and only where it names the handler and the event that led to it. That sorts
+  calls and protects nothing: a caller can write the field. An operator's stays at the
+  admin address.
+- The coordinator comes as two images. The ordinary one cannot delete; the other is picked
+  by one line in the chart, with a warning beside it.
+- Cost, accepted: with that image, whoever may send an aggregate commands can delete its
+  streams too, so the warning names both ports. Two images are built, tested and published.
+- Consequences in the spec: `distributed-transport.md` §1, `admin.md` §2.7.

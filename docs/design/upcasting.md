@@ -24,7 +24,7 @@ in either place:
 ```text
   - in the distributed runtime, a second sidecar: a container beside the
     component's business process and coordinator, in the same pod
-    `[proposed]`;
+    (decision 14.231);
   - in angzarr-embedded, a child process the host launches as it
     launches a remote aggregate, or a Rust upcaster registered with the
     kernel in-process, called directly under this same contract, its

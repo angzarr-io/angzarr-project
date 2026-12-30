@@ -19,7 +19,7 @@ of running it, each component on tasks of its own which the host supplies
 - **in process**: the store's own commits hand the bus their events. It needs no
   broker.
 - **over a broker**: NATS (JetStream), in one process or across several
-  (decisions 14.134 and 14.135). Not built now.
+  (decisions 14.134 and 14.135), or RabbitMQ.
 
 They differ by one host configuration call, the transport it names. Handlers,
 their registration and what they may assume are the same in both: a call

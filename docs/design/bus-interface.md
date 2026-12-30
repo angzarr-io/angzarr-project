@@ -831,8 +831,8 @@ its answer depends on which (§16.8):
                   while it was away is delivered when it returns.
 ```
 
-Not built now: events over a broker, NATS included, and a handler in another
-process. Commands and facts to an aggregate in another process are
+RabbitMQ is a broker between them as NATS is (§14): a queue for each component. Commands
+and facts to an aggregate in another process are
 [distributed-transport.md](distributed-transport.md) §4's.
 
 So there are two configurations of a runtime: in process, and over a
