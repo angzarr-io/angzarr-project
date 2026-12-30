@@ -1,6 +1,6 @@
 # Ingesters: an outside feed's records, recorded as facts
 
-**Status:** normative (decisions 14.224 and 14.234); its pod is not built yet. The service is `io.angzarr.transport.distributed.v1.IngestService` (`transport/distributed/v1/ingest.proto`) `[proposed]`; the declaration is `IngesterDecl` (`options.proto`), the descriptor `IngesterDescriptor` (`types.proto`). The behaviour is `ingester_delivery.feature`.
+**Status:** normative (decisions 14.224, 14.234 and 14.235). The service is `io.angzarr.transport.distributed.v1.IngestService` (`transport/distributed/v1/ingest.proto`) `[proposed]`; the declaration is `IngesterDecl` (`options.proto`), the descriptor `IngesterDescriptor` (`types.proto`). The behaviour is `ingester_delivery.feature`.
 
 AN INGESTER IS THE INBOUND MIRROR OF A PROJECTOR. A projector folds
 angzarr's events into outside output; an ingester turns an outside feed's
@@ -160,7 +160,8 @@ than its database takes (`ANGZARR_REASON_WRITE_TOO_LARGE`). Each is the ingester
 feed goes on once a release of the ingester has mended it.
 
 It is called over a socket in the pod's shared volume, whose path the program finds in
-`ANGZARR_COORDINATOR_SOCKET` `[proposed]`. No port offers the service.
+`ANGZARR_COORDINATOR_SOCKET` `[proposed]`. No port offers the service, so nobody outside the
+pod can move a feed (C-2519).
 
 ## 5. A fact that is not recorded
 
@@ -204,7 +205,41 @@ and the stream was deleted meanwhile, the fact is sent once more and ends here t
 **A target stream that does not exist** is started by the fact, and the aggregate's logic
 decides. A fact with a wrong key starts a new stream, unless the aggregate checks for it.
 
-## 6. What "removed" means
+## 6. In a pod of its own
+
+An ingester's pod is its author's program beside a coordinator, with a database, as every
+component's is. The program calls through the same generated client as in one program with its
+aggregates; only where the client gets its connection differs `[proposed]`:
+
+```text
+  outside source ←reads— program ——Ingest, over a socket in the pod——→ coordinator ——Record→ aggregates' pods
+                            └——Describe and gRPC health, over a second socket←———┘
+```
+
+- **The program says that it is an ingester.** It serves its descriptor and gRPC health on the
+  socket that every component's program has (`ANGZARR_SOCKET`), and nothing else. That is how the
+  coordinator learns its kind and its sends; nobody writes them down a second time.
+- **A call may come before the coordinator knows that.** It waits for as long as its caller does.
+- **It needs no broker.** Nothing is published and nothing handled there. Its facts go by gRPC, as
+  a handler's do.
+- **A program that hangs is noticed as every other's** ([health.md](health.md) §8), by its health.
+  **That says that the program answers, not that it reads.** A program that waits for its source for
+  ever, or whose reading task ended while the program went on, looks well. angzarr cannot tell that
+  from a source with nothing new. So let the program end when one of its tasks does, give the calls of its source a
+  time limit, and watch the source's own lag.
+- **After a stop has begun** a call fails, UNAVAILABLE, and nothing of it is saved. What was taken in
+  before is still sent for as long as the stop has time; the rest stays in the buffer, and one line at
+  WARN says so.
+- **Two copies for a moment, in a release,** are safe. The older one's leftovers are sent by the
+  newer, which looks at the buffer whether it was just started or not (§2). If both read one feed, the
+  slower one hears `ANGZARR_REASON_POSITION_MOVED`: its program asks for the feed again, or ends and is
+  started again, and nothing is recorded twice.
+- **Two copies for good** help a source that calls, as a webhook does. A feed that is read by place gains nothing by
+  them: one reads, and the other fails again and again. Keep one copy of it.
+- **While the program is away** what it handed in goes on being sent. A coordinator that was itself
+  started anew sends nothing until its program has once said what it is.
+
+## 7. What "removed" means
 
 angzarr keeps no history of what an ingester took in, but the ids of the last days (§3). Once its
 aggregate has recorded a fact, no query finds it in the buffer. On the disk that takes longer:
