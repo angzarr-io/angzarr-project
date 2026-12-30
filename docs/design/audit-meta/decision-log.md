@@ -12436,3 +12436,22 @@ ruling of 320 that put it at the admin address.
 - Cost, accepted: with that image, whoever may send an aggregate commands can delete its
   streams too, so the warning names both ports. Two images are built, tested and published.
 - Consequences in the spec: `distributed-transport.md` §1, `admin.md` §2.7.
+
+**14.233 `[proposed]` A handler fed by a broker looks for a compensation only where there may be
+one.** Refines the rule of `policies.md` §5 that it always looks.
+- Before a compensation is sent, the handler notes it in its own store, beside its position,
+  on condition that the position still stands; the write that moves the position clears it.
+  Note and position are read together just before each try of a command. If the position
+  moved, the copy drops its work: the other's write took the note with it. The source is
+  asked if the note is there, or if the event was read at the source.
+- Why: a look before each command asked the source once for every command, and held a new
+  event's command back while the source was away.
+- Not "handed the event before", saved at the start of each event: it costs a write for each event, and
+  the refusal is the rare case.
+- Cost, accepted: one local read for each try of a command, one local write for each refusal
+  that is compensated.
+- Known limits, accepted: two copies whose command and refusal cross; a compensation that
+  lands after the event was handled again; a source stream deleted meanwhile; a store that
+  lost the note, by a restore, an export and import, or an upgrade from a release without it.
+- Consequences in the spec: `policies.md` §5, `event-receivers.md` §1 and §4.1. No scenario changes:
+  C-2252, C-2299 and C-2381 say what holds, not how it is known.

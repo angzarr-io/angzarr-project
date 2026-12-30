@@ -20,7 +20,8 @@ nothing of a failure: the dead letter does (§5).
 
 The store is the receiver's own: a policy's and a reactor's positions are written in the step's one write (step 6, §2), a
 projector's after its answer, in its coordinator's store (decision 14.97). An
-export carries the positions and an import restores them.
+export carries the positions and an import restores them, without a policy's or a
+reactor's note that it compensates ([policies.md](policies.md) §5).
 
 **A position is checked against nothing** (decision 14.202). It refers to a
 stream; the stream may be in another store. So
@@ -278,17 +279,21 @@ What can happen twice, or late, and what an author does about it:
 | Reactor declared idempotent | act again outside, beside the first | said that this does no harm; passes on the key |
 
 **A refused command** leaves no trace at its target, and a copy cannot know that
-another was handed the event before. So for a handler fed by a broker the
-coordinator always looks in the event's stream for the compensation before it sends
-a command, also for an event that it read from the store, and does not send one that was compensated (HANDLER-REFUSED-002). The cost is one
-read at the source aggregate for each command sent.
+another was handed the event before. So a handler fed by a broker notes in its own store
+that it compensates, before it sends the compensation, on condition that its position still
+stands at the event. Just before each try of a command, the coordinator reads that
+note and the position together. If the position has moved, another copy is done with the event, and
+this one drops the rest of it. Where there is a note, or where the event was read at its aggregate, it looks in the
+event's stream for the compensation, and does not send a command that was compensated
+(HANDLER-REFUSED-002; [policies.md](policies.md) §5; decision 14.233). An event that came
+with its message, for the first time, costs no call to its aggregate.
 
 **Known limits.**
 
-- **Two copies on one event.** The second copy may look before the compensation of the first is
-  saved, and send the command afterwards, however much later. If the target has come to accept
-  by then what it refused the first copy, both stand, as with a late copy of a command
-  ([policies.md](policies.md) §5; C-1492).
+- **Two copies on one event.** The command of the second may be on its way while the first is
+  refused and compensates, or be accepted between the first's refusal and its note. If the
+  target has come to accept what it refused, both stand, as with a late copy of a command
+  ([policies.md](policies.md) §5, which names the other gaps; C-1492).
 - **Tries are counted in each copy.** Two copies may so try a failing event more
   often between them than one would.
 
