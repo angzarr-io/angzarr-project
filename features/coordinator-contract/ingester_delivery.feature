@@ -3,8 +3,8 @@ Feature: An ingester - an outside feed's records, recorded as facts
   facts, each with the record's own id. Its coordinator keeps them in a buffer
   until their aggregates have recorded them, and keeps where the feed stands.
   Some sources, such as a webhook's sender, keep their own place. A fact to a
-  stream that is over: C-2509. The scenarios of its generated code and of its
-  pod are parked until these are built. See docs/design/ingesters.md.
+  stream that is over: C-2509. The scenario of its pod is parked until that is
+  built. See docs/design/ingesters.md.
 
   Background:
     Given an ingester "PaymentFeed" that turns each settled payment of the feed "payments-0" into the fact PaymentSettled for aggregate "payment"
@@ -37,14 +37,14 @@ Feature: An ingester - an outside feed's records, recorded as facts
   Scenario Outline: When the ingester's database takes nothing more, nothing is confirmed
     Given an ingester whose source is <source>, and whose store, <store>, takes nothing more
     When payment "pi_3" is handed in
-    Then it is not confirmed, <who tries again>, and an alert is raised that the store cannot be written
-    And once the store takes writes again, "pi_3" is recorded once
+    Then it is not confirmed, the ingester is told so, and an alert is raised that the store cannot be written
+    And once the store takes writes again, and the source has handed "pi_3" over once more, it is recorded once
 
     Examples:
-      | source                         | store      | who tries again                                                              |
-      | a feed whose place angzarr has | SQLite     | and it is handed in again by itself                                          |
-      | a feed whose place angzarr has | PostgreSQL | and it is handed in again by itself                                          |
-      | a webhook                      | SQLite     | and the ingester is told so, that the webhook's sender may send it once more |
+      | source                         | store      |
+      | a feed whose place angzarr has | SQLite     |
+      | a feed whose place angzarr has | PostgreSQL |
+      | a webhook                      | SQLite     |
 
   @ingester_delivery
   @C-2512
@@ -135,7 +135,7 @@ Feature: An ingester - an outside feed's records, recorded as facts
   Scenario: Of two copies that read the same feed, one takes in each record
     Given the payments "pi_1" and "pi_2" were confirmed, and two copies of "PaymentFeed" run during a release
     When the first has handed in "pi_3", and the second hands in "pi_3" as well
-    Then the second is refused with reason ANGZARR_REASON_POSITION_MOVED, and goes on after "pi_3"
+    Then the second is refused with reason ANGZARR_REASON_POSITION_MOVED, and finds the feed after "pi_3" once it asks again
     And PaymentSettled is recorded once for "pi_3"
 
   @ingester_delivery
@@ -226,7 +226,6 @@ Feature: An ingester - an outside feed's records, recorded as facts
     Whoever could call could move a feed. What can be known to be wrong when it
     is handed in is refused then, while the source still has the record.
 
-  @parked
   @ingester_delivery
   @C-1301
   Scenario: An ingester records facts only
@@ -245,7 +244,7 @@ Feature: An ingester - an outside feed's records, recorded as facts
       | what                                          | answer                                                |
       | a fact of a type that its sends do not list   | INTERNAL with reason ANGZARR_REASON_UNDECLARED_OUTPUT |
       | a fact that names no root                     | INVALID_ARGUMENT                                      |
-      | a fact with no id of its record               | INVALID_ARGUMENT                                      |
+      | a fact with no id, nor marked parts of one    | INVALID_ARGUMENT                                      |
       | a fact larger than the ingester's store takes | INTERNAL with reason ANGZARR_REASON_WRITE_TOO_LARGE   |
 
   @parked

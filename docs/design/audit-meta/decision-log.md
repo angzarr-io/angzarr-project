@@ -12305,7 +12305,7 @@ holds nothing up.** The owner's rulings, 2026-12-29 (396, 748 to 750, 752). Repl
 
 **14.224 The ingester hands its facts in, and its coordinator buffers them.** The
 owner's rulings, 2026-12-29 (744, 747 to 750, 752, 753). Closes the ingester's half of 14.173,
-whose Q8 to Q13 fall with its draft.
+whose Q8 to Q13 fall with its draft. Amended by 14.234: the program's side.
 - The program opens the source and calls its coordinator with the fact, the record's
   own id and the place in the feed. The coordinator saves them in one write in the ingester's
   own database, confirms, and sends on by gRPC in the feed's order. Not a pull by the
@@ -12328,3 +12328,23 @@ whose Q8 to Q13 fall with its draft.
   ever included; per ingester and not per feed; an operator who throws out a fact's dead letter
   has its id forgotten; the type is part of what is known, or half of a transfer would be lost
   that is two facts of two types from one record. C-2590 to C-2594.
+
+**14.234 The ingester's program is its author's own, and calls by a generated client.** The
+owner's ruling, 2026-12-29 (784). Amends 14.224.
+- angzarr calls nothing of an ingester and gives its program no form. The generator makes a
+  client from the declaration, with one function for each fact, in the form of the aggregates'
+  client. Not one function of the author's that angzarr calls: a web server and many tasks at
+  once do not fit in it.
+- The place that a feed moves on to is said before the fact, so that a feed's call is the
+  same as any other's. It is saved with the fact.
+- The id is as in the aggregates' client (307, 308): required, unless the fact's type marks
+  the parts of one.
+- One fact in one save, by the client; the service takes several, so that the client may too one
+  day without a change to the wire. Accepted cost: a long file is taken in more slowly, and
+  the first of two facts from one record does not keep the feed's order.
+- `send` answers with `DeliveryOutcome` whether the fact was taken in or was known (785); both
+  are Ok. An answer that does not say it of each fact is an error `[proposed]`. The client
+  keeps no list of its own: a restart would lose it, and copies would not share it.
+- Whoever runs the program starts it again after an error, and nothing tries a feed again by
+  itself.
+- Consequences in the spec: `ingesters.md` §1 to §3; C-2511, C-2513 and C-2518 reworded.
