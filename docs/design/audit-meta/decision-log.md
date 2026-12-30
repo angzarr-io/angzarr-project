@@ -12301,6 +12301,42 @@ holds nothing up.** The owner's rulings, 2026-12-29 (396, 748 to 750, 752). Repl
   C-2508; C-1029, C-1031 and C-1903 have rows for it. Only the entry and its alert go;
   a stream that waits still waits.
 
+**14.225 A program whose handler declares deletes does not start in a build that
+cannot delete.** The owner's rulings, 2026-12-29 (762, 764). Replaces a delete that
+such a build does not send, with a line in the log.
+- It is found at the start, before any event: the start is refused with
+  `ANGZARR_REASON_DELETES_NOT_ENABLED`, which names the handler. Not a dead letter for
+  each such event: a program that can never do what it declares is wrong from the start.
+- Cost, accepted: such a program does not run in an ordinary build at all, though all
+  else in it would work.
+- A target in another process that cannot delete is found only when the delete
+  arrives: the event leaves a dead letter (C-1713).
+- Consequences in the spec: HANDLER-DELETE-002 keeps what goes last, HANDLER-DELETE-003
+  is new, C-1349 changed; `bus-interface.md` §7.1, `reason-keys.md` §10.96.
+
+**14.226 Each setting may be given by an environment variable, which goes before the
+file, as the file goes before the default.** The owner's rulings, 2026-12-26 and
+2026-12-29 (548, 766, 767, 771), after the twelve-factor app
+(<https://12factor.net/config>).
+- No file is needed; in a pod there is none.
+- A variable's name is made from the setting's key: `retry.max_retries` is
+  `ANGZARR_RETRY_MAX_RETRIES`, and `dir` of the component `player` is
+  `ANGZARR_COMPONENT_PLAYER_DIR`. No list of names is kept beside the settings.
+- A value that a setting cannot take keeps the application from starting; the error
+  names the variable, and not what it held, also where the fault is found only when
+  the setting is used. So do two components whose names give the same variables
+  throughout; where only some are the same, one that is set does `[proposed]`. A
+  variable that names no setting is only warned of: Kubernetes adds such by itself.
+- An empty variable counts as not set. A variable adds no component and removes none.
+- angzarr's libraries read no environment: the author's `main` hands it over.
+- Cost, accepted: names are long, and a misspelt one is found only in a warning.
+- `[proposed]`: a list is written as in the file, in one line; a relative path counts
+  from the file's folder, also where there is no file; a child process does not inherit
+  the variables that its parent took a setting from; what the author says in code goes
+  before both.
+- Consequences in the spec: `configuration.feature` is new (PLATFORM-CONFIG-001 and
+  -002, C-2540 to C-2543).
+
 **14.227 An event book is a cover and pages, and a policy and a projector
 get the events of one delivery in one gRPC stream.** The owner's rulings of
 2026-12-29. What he was not shown is marked `[proposed]`. Amends 14.202,
