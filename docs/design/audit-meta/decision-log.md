@@ -12548,4 +12548,4 @@ owner's ruling, 2026-12-30 (788). Amends 14.206 for a store that other copies us
   its aggregate has left.
 - Accepted: somebody in a hurry can lose a payment for good.
 - Consequences in the spec: `ingesters.md` §5, `dead-letters.md` §5, `reason-keys.md` §10.97; C-2599 new;
-  the titles of INGEST-STUCK-001 and MANAGE-DISCARD-001 `[proposed]`.
+  the title of INGEST-STUCK-001 `[proposed]`, and that of MANAGE-DISCARD-001, in the owner's words (843).

@@ -143,13 +143,15 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
     And one new dead letter of "OrderBoard" holds the OrderConfirmed event of that order, and OrderShipped is not given to it
 
   @MANAGE-DISCARD-001
-  Rule: An operator can throw out one dead letter: the entry and its alert go, and nothing else changes; a fact that its feed waits for is lost with it, and only if he says so
+  Rule: An operator may throw out a dead letter
 
-    It is an explicit choice, one dead letter at a time. It clears the queue
-    and mends nothing: the event stays in its stream, and whatever waited
-    behind it goes on waiting until a release copes with the event. Nobody
-    can have a handler pass over an event (BUS-STUCK-001). An ingester's fact is
-    in no stream yet and is lost with it: C-2520, C-2595 and C-2599. Where nothing
+    The entry and its alert go, and nothing else changes. It is an explicit
+    choice, one dead letter at a time. It clears the queue and mends nothing:
+    the event stays in its stream, and whatever waited behind it goes on
+    waiting until a release copes with the event. Nobody can have a
+    handler pass over an event (BUS-STUCK-001). An ingester's fact is in no
+    stream yet and is lost with it: C-2595. One that its feed waits for is lost
+    only if the operator says so: C-2520 and C-2599. Where nothing
     waits behind it (BUS-STUCK-008), only the notice is gone. The measures
     then count it no longer (MANAGE-MEASURE-001).
 

@@ -180,7 +180,8 @@ Feature: An ingester - an outside feed's records, recorded as facts
       | PostgreSQL | no table of that store                                                              |
 
   @INGEST-STUCK-001
-  Rule: A fact that its aggregate cannot record leaves a dead letter, and what follows in its feed waits until the aggregate can record it or an operator gives it up; taking in goes on
+  # The title is [proposed].
+  Rule: A fact that its aggregate cannot record leaves a dead letter, and what follows in its feed waits until the aggregate can record it or an operator throws it out; taking in goes on
 
     The source was told that the record is done, so the dead letter is the only
     copy: while its feed waits for it, it is thrown out only by an operator who
