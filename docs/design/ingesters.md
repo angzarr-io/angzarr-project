@@ -1,6 +1,6 @@
 # Ingesters: an outside feed's records, recorded as facts
 
-**Status:** normative, not built yet (decision 14.224). The service is `io.angzarr.transport.distributed.v1.IngestService` (`transport/distributed/v1/ingest.proto`) `[proposed]`; the declaration is `IngesterDecl` (`options.proto`), the descriptor `IngesterDescriptor` (`types.proto`). The behaviour is `ingester_delivery.feature`.
+**Status:** normative (decisions 14.224 and 14.234); its pod is not built yet. The service is `io.angzarr.transport.distributed.v1.IngestService` (`transport/distributed/v1/ingest.proto`) `[proposed]`; the declaration is `IngesterDecl` (`options.proto`), the descriptor `IngesterDescriptor` (`types.proto`). The behaviour is `ingester_delivery.feature`.
 
 AN INGESTER IS THE INBOUND MIRROR OF A PROJECTOR. A projector folds
 angzarr's events into outside output; an ingester turns an outside feed's
@@ -40,6 +40,13 @@ declaration; a command
 in them fails generation. Its descriptor (IngesterDescriptor) copies its
 sends ([component-descriptors.md](component-descriptors.md) §3).
 
+**angzarr calls nothing of an ingester.** Its author writes any program: a web server, the
+reader of a queue, one task or many. The program hands its facts in by a client that is
+generated from the declaration, in the form of an aggregate's client: a function for each
+fact in its sends, and none for any other message. The client opens no connection, and never
+sends again by itself. What starts the program again after an error is its author's, or
+Kubernetes' in a pod.
+
 ## 2. The buffer
 
 The ingester's program opens the source, reads it, and turns each record into a fact. It
@@ -62,13 +69,14 @@ as any message does (BUS-AWAY-001), and taking in goes on.
 and nothing slows the source down: a target that is away for long fills the disk. Watch
 `angzarr.outbox.entries` and `angzarr.outbox.oldest_age` under the ingester's name
 ([measures.md](measures.md)). When the database takes nothing more, `Ingest` answers
-UNAVAILABLE, nothing is confirmed, and the source keeps the record. The library tries a feed
-with a place again, with growing pauses; without one the program is told, and a webhook
-answers 503. The facts already in the buffer go on being sent, but removing them needs a
+UNAVAILABLE, nothing is confirmed, and the source keeps the record. The program is told, and
+does what its source needs: it reads a feed again from its place, and a webhook answers 503. The facts already in the buffer go on being sent, but removing them needs a
 little room too: make some.
 
-**Several records in one call** share one write. That is worth having for a burst from a file
-or a topic.
+**Several facts in one call** share one write. The generated client hands in one fact at a
+time: a record that becomes two facts sends the first with no feed and the last with the feed,
+so that after a crash between them both come again, and are recorded once. The first does not
+keep the feed's order.
 
 ## 3. The place in a feed
 
@@ -77,17 +85,59 @@ place is the source's own (an offset, a page token), and angzarr only keeps it. 
 be told, nothing is read: a feed is never started anew by mistake.
 
 A call says where its sender believes that the feed stands. If it stands elsewhere, another
-copy of the program was first, as in a release: `ANGZARR_REASON_POSITION_MOVED`, nothing is
-saved, and the library asks again.
+copy of the program was first, as in a release, or another task of it by mistake:
+`ANGZARR_REASON_POSITION_MOVED`, nothing is saved, and the program asks for the feed again. So
+one task reads a feed. After any other error too the program asks again: a call that was given
+up may have been saved. A place that lies before the present one is not refused, for angzarr
+cannot compare places: the records after it come again, and are recorded once.
 
 A source that keeps its own place, as a webhook's sender does, names no feed. It has no
 order of its own, so the facts for one stream keep the order in which they came, and those
 for different streams do not wait for each other.
 
-**A record may come twice**, after a crash or a slow answer. Its fact has the record's own id
-([identity-and-streams.md](identity-and-streams.md) §6.4), and its aggregate records it once.
-The id must be unique among all that is sent to one stream: a source whose ids may meet
-another's puts a prefix before them.
+**What a feed is called in the ingester's database.** A feed is a line of numbered facts there,
+and its number goes on when it is empty. Its key has the form of a stream's, with the ingester's
+name in place of an aggregate's and a root of its own `[proposed]`:
+
+```text
+  a feed:                     compute_root(ingester, "feed:{feed}")
+  no feed, one line for each
+  target stream:              compute_root(ingester, "stream:{aggregate}:{root}")
+```
+
+`compute_root` is the derivation of [identity-and-streams.md](identity-and-streams.md) §3.1: a
+UUIDv5 under `ANGZARR_ROOT_NAMESPACE`. `{feed}` is the name as the program gives it, and `{root}`
+the target's as canonical text. A store that is exported and brought into another finds each feed
+under the same key. The line is no stream: it has no events, no handler follows it, and no
+operator's call reaches it by that key. So no aggregate may have an ingester's name:
+`ANGZARR_REASON_DUPLICATE_COMPONENT` at the start.
+
+**A record may come twice**, after a crash or a slow answer, or because its source says it again.
+Its fact has the record's own id ([identity-and-streams.md](identity-and-streams.md) §6.4), and
+the ingester's database keeps the ids of the facts that were taken in, each with the fact's type
+`[proposed]` and written with its fact. A fact whose type and id are there is confirmed, its
+feed's place moves on, and it is neither saved nor sent, whichever stream or feed it now names. `IngestResponse` says for each fact whether it
+was taken in or known, and the generated client's `send` answers it; the source may forget the
+record either way. So one record that is told again for another stream is still recorded once,
+which no aggregate can see to: each knows only its own streams.
+
+- **An id must be unique among all facts of one type that an ingester hands in**, all its feeds
+  together `[proposed]`. A source whose ids may meet another's puts a prefix before them.
+- **WARNING: two facts of ONE type from one record need two ids.** With one id the second is
+  taken for a repeat: it is answered DUPLICATE and never recorded. A transfer that gives two
+  `RecordMoneyMoved`, one for each account, gives them "tr_7:from" and "tr_7:to". Facts of two
+  types, a `RecordDebited` and a `RecordCredited`, may share "tr_7". An id made of the fact's
+  marked parts has the stream and the type in it, so facts for two streams have two.
+- A fact whose type marks the parts of its id may go without one, as any fact may: two for one
+  stream that are alike in those fields count as one.
+- **Ids are kept for 30 days** by the host's clock `[proposed]`, or as long as the host sets,
+  for ever included. Older ones go a few at a time, in the writes that take facts in, so an
+  ingester that takes nothing in keeps its last ones longer. After that a repeat is sent again,
+  and its aggregate still knows it if it names the same stream.
+- **What is kept is the type's name and the `fact_id`** (§3.3 there), 16 bytes made of the
+  outside id, never the content and never the id's own text. It is personal data all the same where the outside id
+  names a person: who knows the outside id can find out that it came. It stays for those days
+  after the stream was deleted.
 
 ## 4. What the coordinator sets and checks
 
@@ -117,15 +167,16 @@ that an aggregate can take, and check in the ingester what can be checked there.
 **A target stream that is over** (ended or deleted) leaves a dead letter at once, and the feed
 goes on (BUS-STUCK-008). No release brings the stream back: put back, it ends the same way. Its dead letter
 holds the fact, unlike a handler's, which names the target and holds the event alone. Read the fact in its dead letter,
-do what has to be done, and throw it out: then nothing of it is left.
+do what has to be done, and throw it out: then nothing of it is left, its id included
+`[proposed]`, so that the source may send the record again, corrected.
 
 **A target stream that does not exist** is started by the fact, and the aggregate's logic
 decides. A fact with a wrong key starts a new stream, unless the aggregate checks for it.
 
 ## 6. What "removed" means
 
-angzarr keeps no history of what an ingester took in. Once its aggregate has recorded a fact,
-no query finds it in the buffer. On the disk that takes longer:
+angzarr keeps no history of what an ingester took in, but the ids of the last days (§3). Once its
+aggregate has recorded a fact, no query finds it in the buffer. On the disk that takes longer:
 
 - SQLite overwrites the bytes, but its log may still hold them until it is written over or the
   store is closed.
@@ -138,8 +189,10 @@ and measures hold types, ids and codes, and no content.
 
 **Accepted costs.** Each fact is written twice, in the buffer and in its aggregate's store. One
 feed sends one fact at a time. That a fact is bad is known only after the source was told that
-it is done. A database that is put back from an old backup has its feeds at old places: the
-records after them come again, and are recorded once.
+it is done. An id takes a row for its days, whether or not its record ever comes again. A
+database that is put back from an old backup has its feeds at old places, and does not know the
+ids that came later: the records after them come again, and are recorded once by the stream
+that they name.
 
 Prior art: Propulsion's ingester ("gather/consume data/events from
 outside the Bounded Context"), Event Modeling's translation pattern

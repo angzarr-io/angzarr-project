@@ -876,21 +876,12 @@ unset or not 16 bytes. A resume with neither aggregate nor stream is of the whol
 handler ([admin.md](admin.md) §4). INVALID_ARGUMENT. Never a dead
 letter's reason. Decision 14.167.
 
-### 10.73 `ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED`
-
-An ingester (`component`; on hold, [ingesters.md](ingesters.md) §3) did not
-answer where it is in its feeds (IngesterService.Positions): it cannot open its
-store, or its query failed, its own failure the `cause`. UNAVAILABLE: nothing
-is read of its feeds until it answers, with an alert for each failed ask; the
-miss is never read as "never read", so it never starts a feed again silently.
-Never a dead letter's reason: no event failed.
-
 ### 10.74 `ANGZARR_REASON_POSITION_MOVED`
 
-An ingester (`component`; on hold, [ingesters.md](ingesters.md) §3) found its
-position on a feed (`stream`) not where an ask expected it (`expected`; `actual`
-is its own): another instance moved it, or the ask (an `Advance`) would move it
-backwards. FAILED_PRECONDITION. The coordinator reads the position again.
+An ingester (`component`) handed in facts and believed the feed (`stream`) to stand at one
+place (`expected`), and it stands at another (`actual`): another copy of it was first, as in
+a release. FAILED_PRECONDITION. Nothing is saved; its library asks where the feed stands and
+goes on from there ([ingesters.md](ingesters.md) §3).
 
 ### 10.77 `ANGZARR_REASON_REACTOR_VERDICT_INVALID`
 
@@ -1027,6 +1018,13 @@ with a format of the platform's own, or a library that does not have `json` yet
 declares could not be made. INTERNAL, a misconfiguration, found before the program
 starts (HANDLER-DELETE-003, C-1349). Not ANGZARR_REASON_DELETE_NOT_ENABLED (§10.80),
 which answers a delete of one stream.
+
+### 10.97 `ANGZARR_REASON_DEAD_LETTER_ONLY_COPY` `[proposed]`
+
+DiscardDeadLetter of a dead letter (`id`) with a fact of an ingester (`component`) that
+later facts wait behind: it is the only copy, and throwing it out would pass
+over it. FAILED_PRECONDITION; a release of its aggregate that can record it frees it
+([ingesters.md](ingesters.md) §5). Never a dead letter's reason.
 
 ## 11. The local-process transport's keys
 

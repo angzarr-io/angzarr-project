@@ -88,7 +88,7 @@ state's type_name), never a type URL
   set, its coordinator answers the verdict DELIVER itself, in place of
   ReactorService.Verdict, and never calls it
   ([reactors.md](reactors.md) §3).
-- **Ingester** (on hold, not normative; decision 14.173; [ingesters.md](ingesters.md)): woken by
+- **Ingester** (decision 14.224; [ingesters.md](ingesters.md)): woken by
   an outside feed, so it has no sources. Its sends are the facts it may
   record, facts only, each fact's aggregate stamped by the coordinator
   from its type's declaration.

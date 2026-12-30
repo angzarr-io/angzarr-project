@@ -1,11 +1,10 @@
-@parked
 Feature: An ingester - an outside feed's records, recorded as facts
-  Not built yet, so every scenario here is parked until the code is there
-  (decision 14.224). An ingester turns the records of an outside feed into
+  An ingester (decision 14.224) turns the records of an outside feed into
   facts, each with the record's own id. Its coordinator keeps them in a buffer
   until their aggregates have recorded them, and keeps where the feed stands.
   Some sources, such as a webhook's sender, keep their own place. A fact to a
-  stream that is over: C-2509. See docs/design/ingesters.md.
+  stream that is over: C-2509. The scenario of its pod is parked until that is
+  built. See docs/design/ingesters.md.
 
   Background:
     Given an ingester "PaymentFeed" that turns each settled payment of the feed "payments-0" into the fact PaymentSettled for aggregate "payment"
@@ -38,14 +37,14 @@ Feature: An ingester - an outside feed's records, recorded as facts
   Scenario Outline: When the ingester's database takes nothing more, nothing is confirmed
     Given an ingester whose source is <source>, and whose store, <store>, takes nothing more
     When payment "pi_3" is handed in
-    Then it is not confirmed, <who tries again>, and an alert is raised that the store cannot be written
-    And once the store takes writes again, "pi_3" is recorded once
+    Then it is not confirmed, the ingester is told so, and an alert is raised that the store cannot be written
+    And once the store takes writes again, and the source has handed "pi_3" over once more, it is recorded once
 
     Examples:
-      | source                         | store      | who tries again                                                              |
-      | a feed whose place angzarr has | SQLite     | and it is handed in again by itself                                          |
-      | a feed whose place angzarr has | PostgreSQL | and it is handed in again by itself                                          |
-      | a webhook                      | SQLite     | and the ingester is told so, that the webhook's sender may send it once more |
+      | source                         | store      |
+      | a feed whose place angzarr has | SQLite     |
+      | a feed whose place angzarr has | PostgreSQL |
+      | a webhook                      | SQLite     |
 
   @ingester_delivery
   @C-2512
@@ -59,8 +58,10 @@ Feature: An ingester - an outside feed's records, recorded as facts
 
     angzarr keeps where each feed stands, and the ingester asks before it reads.
     Where nobody can say, nothing is read: that is never taken for a feed that
-    was never read. A crash or a slow answer can bring a record twice; its
-    aggregate knows it by the record's own id.
+    was never read. A crash or a slow answer can bring a record twice, and a
+    source may tell one again for another stream. The ingester keeps the ids of
+    the last days' records, and never their content; after that the aggregate
+    still knows the record in the stream that has it.
 
   @ingester_delivery
   @C-1297
@@ -85,6 +86,43 @@ Feature: An ingester - an outside feed's records, recorded as facts
       | a feed whose place angzarr has | after "pi_4" was recorded, and before it was removed from the buffer |
 
   @ingester_delivery
+  @C-2590
+  Scenario Outline: A record that its source tells again later is not recorded again
+    Given an ingester whose source is <source>
+    And the payment "pi_4" was recorded for account "acc-1"
+    When its source hands over "pi_4" again, for account <account>, together with the new payment "pi_5"
+    Then "PaymentFeed" is told that "pi_4" was there already and "pi_5" was taken in
+    And only "pi_5" is recorded
+
+    Examples:
+      | source                         | account |
+      | a feed whose place angzarr has | "acc-1" |
+      | a feed whose place angzarr has | "acc-2" |
+      | a webhook                      | "acc-2" |
+
+  @ingester_delivery
+  @C-2591
+  Scenario: Of two calls that hand in one record at the same moment, one takes it in
+    Given an ingester whose source is a webhook, and two copies of it
+    When both are handed the payment "pi_5" at the same moment
+    Then one says that "pi_5" was taken in and the other that it was there already, and it is recorded once
+
+  @ingester_delivery
+  @C-2594
+  Scenario: Two facts of two types from one record are both recorded
+    Given a transfer "tr_7" that gives one fact that an account was debited and one that another was credited, both with the id "tr_7"
+    When "PaymentFeed" hands them in together
+    Then both are recorded, each in its own account's stream
+
+  @ingester_delivery
+  @C-2592
+  Scenario: A record is known for as long as its ingester keeps ids
+    Given an ingester whose source is a webhook, and which keeps ids for 30 days
+    And the payment "pi_4" was recorded for account "acc-1"
+    When 31 days later the payment "pi_5" is handed in, and after it "pi_4" again for account "acc-1"
+    Then the ingester's store no longer knew "pi_4", and "payment" has recorded it once
+
+  @ingester_delivery
   @C-1299
   Scenario: While nobody can say where a feed stands, nothing of it is read
     Given the store of "PaymentFeed" cannot be reached
@@ -97,7 +135,7 @@ Feature: An ingester - an outside feed's records, recorded as facts
   Scenario: Of two copies that read the same feed, one takes in each record
     Given the payments "pi_1" and "pi_2" were confirmed, and two copies of "PaymentFeed" run during a release
     When the first has handed in "pi_3", and the second hands in "pi_3" as well
-    Then the second is refused with reason ANGZARR_REASON_POSITION_MOVED, and goes on after "pi_3"
+    Then the second is refused with reason ANGZARR_REASON_POSITION_MOVED, and finds the feed after "pi_3" once it asks again
     And PaymentSettled is recorded once for "pi_3"
 
   @ingester_delivery
@@ -174,6 +212,14 @@ Feature: An ingester - an outside feed's records, recorded as facts
     When the operator throws out dead letter 41
     Then the call fails FAILED_PRECONDITION with reason ANGZARR_REASON_DEAD_LETTER_ONLY_COPY, and dead letter 41 is as it was
 
+  @ingester_delivery
+  @C-2593
+  Scenario: A record whose dead letter was thrown out may be handed in again
+    Given the fact of "pi_3" was for an account's stream that was ended, and is in a dead letter of "PaymentFeed"
+    When the operator throws the dead letter out
+    And the source hands over "pi_3" again, corrected, for another account
+    Then "pi_3" is recorded for that account
+
   @INGEST-CALL-001
   Rule: Only the ingester's own program can hand facts in, and only facts that the ingester declares and that can be sent
 
@@ -198,9 +244,10 @@ Feature: An ingester - an outside feed's records, recorded as facts
       | what                                          | answer                                                |
       | a fact of a type that its sends do not list   | INTERNAL with reason ANGZARR_REASON_UNDECLARED_OUTPUT |
       | a fact that names no root                     | INVALID_ARGUMENT                                      |
-      | a fact with no id of its record               | INVALID_ARGUMENT                                      |
+      | a fact with no id, nor marked parts of one    | INVALID_ARGUMENT                                      |
       | a fact larger than the ingester's store takes | INTERNAL with reason ANGZARR_REASON_WRITE_TOO_LARGE   |
 
+  @parked
   @ingester_delivery
   @C-2519
   Scenario Outline: Nobody but the ingester's own program can hand facts in
