@@ -136,9 +136,14 @@ behind it (C-2468), has the failed one given first, and if it fails again it lea
 new dead letter. One that its handler went on past is given to nobody again: put back
 and failing again after somebody threw it out or its event was handled, it leaves no new
 one, and who put it back is told that there is none. So throwing one out mends nothing: a release that copes with the event
-does. angzarr never skips an event for a handler. A dead letter with an ingester's fact that
-later facts wait behind cannot be thrown out: it is the only copy. FAILED_PRECONDITION
-`ANGZARR_REASON_DEAD_LETTER_ONLY_COPY` (C-2520).
+does. angzarr never skips an event for a handler.
+
+An ingester's fact is in no store but this. While its feed waits for it, its dead letter
+cannot be thrown out: FAILED_PRECONDITION
+`ANGZARR_REASON_DEAD_LETTER_ONLY_COPY` (C-2520). To get past one that will never be recorded, end or
+delete the stream that it is for, put the dead letter back, and throw it out. Of a source without a feed it is thrown
+out at once: the fact is given up, and what waits behind it for its stream goes on (C-2595). Both, and what to do
+when the aggregate is gone: [ingesters.md](ingesters.md) §5.
 
 One that a message to a stream that is over left holds nothing up, and nothing but an
 operator has its event given again, neither the stream's next event nor a start

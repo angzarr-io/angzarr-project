@@ -765,7 +765,7 @@ enum AngzarrReason {
   }];
   // Raised by the DLQ. [proposed]
   // DiscardDeadLetter given a dead letter (`id`) with a fact that an ingester
-  // (`component`) took in, and that later facts wait behind: it is the only
+  // (`component`) took in, and that its feed waits for: it is the only
   // copy, and throwing it out would pass over it. docs/design/reason-keys.md
   // §10.97.
   ANGZARR_REASON_DEAD_LETTER_ONLY_COPY = 90 [(reason) = {

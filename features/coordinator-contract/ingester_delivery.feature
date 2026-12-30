@@ -109,10 +109,16 @@ Feature: An ingester - an outside feed's records, recorded as facts
 
   @ingester_delivery
   @C-2594
-  Scenario: Two facts of two types from one record are both recorded
-    Given a transfer "tr_7" that gives one fact that an account was debited and one that another was credited, both with the id "tr_7"
-    When "PaymentFeed" hands them in together
-    Then both are recorded, each in its own account's stream
+  Scenario Outline: Two facts from one record need two ids, whatever their types
+    Given a transfer "tr_7" that gives one fact that account "acc-1" was debited and one that account <credited> was credited
+    When "PaymentFeed" hands them in one after the other, both with the id "tr_7"
+    Then it is told that the first was taken in and the second was there already, and only the debit is recorded
+    And once it hands the credit in with an id of its own, that is recorded too
+
+    Examples:
+      | credited |
+      | "acc-1"  |
+      | "acc-2"  |
 
   @ingester_delivery
   @C-2592
@@ -178,7 +184,9 @@ Feature: An ingester - an outside feed's records, recorded as facts
   Rule: A fact that its aggregate cannot record leaves a dead letter, and what follows in its feed waits until the aggregate can record it; taking in goes on
 
     The source was told that the record is done, so the dead letter is the only
-    copy: it cannot be thrown out. The fact stays as it was handed in, so a
+    copy: while its feed waits for it, it cannot be thrown out. Where the source
+    keeps its own place, no feed waits, and an operator may give the fact up.
+    The fact stays as it was handed in, so a
     release of the aggregate mends it, and one of the ingester does not. How
     often a failure is tried: BUS-STUCK-002. A stream that is over holds
     nothing up: BUS-STUCK-008.
@@ -211,6 +219,14 @@ Feature: An ingester - an outside feed's records, recorded as facts
     Given dead letter 41 of "PaymentFeed" holds the fact of "pi_3", on which aggregate "payment" fails, and the fact of "pi_4" waits behind it
     When the operator throws out dead letter 41
     Then the call fails FAILED_PRECONDITION with reason ANGZARR_REASON_DEAD_LETTER_ONLY_COPY, and dead letter 41 is as it was
+
+  @ingester_delivery
+  @C-2595
+  Scenario: Without a feed, a fact that cannot be recorded may be thrown out
+    Given an ingester whose source is a webhook, and dead letter 41 of "PaymentFeed" holds the fact of "pi_1", on which aggregate "payment" fails, and payment "pi_2" of the same account waits behind it
+    When the operator throws out dead letter 41
+    Then "pi_1" is in no dead letter and is never recorded, and "pi_2" is recorded
+    And "pi_1" may be handed in again
 
   @ingester_delivery
   @C-2593

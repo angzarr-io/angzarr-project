@@ -936,8 +936,8 @@ in every build.
 
 ### 10.84 `ANGZARR_REASON_WRITE_TOO_LARGE`
 
-A step's write to `stream` that is larger than the store takes, made of what a
-component (`component`) answered; `cause` is the store's own code
+A write to `stream` that is larger than the store takes, made of what a
+component (`component`) answered or, an ingester, handed in; `cause` is the store's own code
 ([health.md](health.md) §5; decision 14.189). INTERNAL, bug, fatal: the same
 write is refused every time, so it is never retried and nothing of it lands.
 An aggregate's is answered to its caller; a message an event handler sent leaves
@@ -1022,8 +1022,9 @@ which answers a delete of one stream.
 ### 10.97 `ANGZARR_REASON_DEAD_LETTER_ONLY_COPY` `[proposed]`
 
 DiscardDeadLetter of a dead letter (`id`) with a fact of an ingester (`component`) that
-later facts wait behind: it is the only copy, and throwing it out would pass
-over it. FAILED_PRECONDITION; a release of its aggregate that can record it frees it
+its feed waits for: it is the only copy, and throwing it out would pass
+over it. FAILED_PRECONDITION. A release of its aggregate that can record it frees it; so do three steps: end or
+delete the stream that it is for, put the dead letter back, throw it out
 ([ingesters.md](ingesters.md) §5). Never a dead letter's reason.
 
 ## 11. The local-process transport's keys

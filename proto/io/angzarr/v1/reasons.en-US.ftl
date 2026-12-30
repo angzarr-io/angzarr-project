@@ -62,7 +62,7 @@ ANGZARR_REASON_STREAM_ENDED = { $stream } was ended: it keeps its events and tak
 ## Raised by the DLQ.
 
 ANGZARR_REASON_DEAD_LETTER_NOT_FOUND = there is no dead letter { $id }
-ANGZARR_REASON_DEAD_LETTER_ONLY_COPY = dead letter { $id } holds the only copy of a fact of "{ $component }", and later ones wait behind it: release an aggregate that can record it
+ANGZARR_REASON_DEAD_LETTER_ONLY_COPY = dead letter { $id } holds the only copy of a fact of "{ $component }", and its feed waits for it: release an aggregate that can record it. If none ever will, end or delete the stream that the fact is for, put the dead letter back, then throw it out
 ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID = the request's { $field } is missing or does not parse
 ANGZARR_REASON_NOT_ITS_STREAM = a { $input_type } keyed "{ $key }" names another stream than { $stream }: send it to the stream its key names
 ANGZARR_REASON_UNDECLARED_EVENT = component "{ $component }" answered a { $input_type } with a { $event_type }, which it does not declare: a bug in the component
@@ -131,7 +131,7 @@ ANGZARR_REASON_REACTOR_VERDICT_INVALID = { $component } answered the verdict { $
 ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST = component "{ $component }" answered a { $input_type } with an event after its { $event_type }, which ends the stream and must be the answer's last: a bug in the component
 ANGZARR_REASON_STREAM_DELETED = { $stream } was deleted: its root takes no input again; a new life is a new root
 ANGZARR_REASON_DELETE_NOT_ENABLED = deleting is not enabled in this build: { $stream } keeps its events
-ANGZARR_REASON_WRITE_TOO_LARGE = what { $component } answered for { $stream } is larger than the store takes: a bug in the component; nothing was written
+ANGZARR_REASON_WRITE_TOO_LARGE = what { $component } gave for { $stream } is larger than the store takes: a bug in the component; nothing was written
 ANGZARR_REASON_AGGREGATE_NO_STORE = aggregate "{ $aggregate }" was given no store: hand one in for it
 ANGZARR_REASON_STORE_CONTENT_UNPLACED = the store holds tables that this release has no place for ({ $tables }): it was left as it was
 ANGZARR_REASON_STORE_UPDATE_NEEDED = the store was written by an earlier release and has to be updated first: run the update, then start again

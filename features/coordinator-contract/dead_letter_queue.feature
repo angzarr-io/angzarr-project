@@ -148,7 +148,8 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
     It is an explicit choice, one dead letter at a time. It clears the queue
     and mends nothing: the event stays in its stream, and whatever waited
     behind it goes on waiting until a release copes with the event. Nobody
-    can have a handler pass over an event (BUS-STUCK-001). Where nothing
+    can have a handler pass over an event (BUS-STUCK-001). An ingester's fact is
+    in no stream yet: C-2520 and C-2595. Where nothing
     waits behind it (BUS-STUCK-008), only the notice is gone. The measures
     then count it no longer (MANAGE-MEASURE-001).
 
