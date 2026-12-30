@@ -91,7 +91,8 @@ Feature: When an event counts as handled, for the messages a policy answers
     must hear of. But a dead letter holds up what follows for the sake of the
     order, and a stream that takes nothing any more has none to keep. So the
     handler goes on with the stream's next event, once the other messages of
-    its answer are taken (BUS-ORDER-003). Only an operator has such an event
+    its answer are taken (BUS-ORDER-003), and an ingester with its feed's next
+    fact. Only an operator has such an event
     given again (C-2504). A target that never existed is no mistake that
     angzarr could see: its first message starts the stream, and its logic
     decides. A client is told that a stream is over, and nothing goes on the
@@ -156,3 +157,18 @@ Feature: When an event counts as handled, for the messages a policy answers
     When order "order-1" records OrderPlaced and then OrderConfirmed
     Then "OrderToInventory" is not handed OrderConfirmed
     And once "shipping" can be reached, it handles BookShipment once, one dead letter holds the OrderPlaced event with reason ANGZARR_REASON_STREAM_ENDED, and "OrderToInventory" is handed OrderConfirmed
+
+  @parked
+  @C-2509
+  Scenario Outline: An ingester's fact to a stream that is over leaves a dead letter at once, and its feed goes on
+    # Proposed. Parked: ingesters are not built yet (ingester_delivery.feature).
+    Given an ingester "StockFeed" that has taken in a fact for "inventory" "inv-7", which was <over>, and after it one for "inventory" "inv-8"
+    When the facts are sent
+    Then the first is sent once, and one dead letter of "StockFeed" holds that fact with its stream, with reason <reason>, and an alert is raised once
+    And "inventory" "inv-8" records the second
+    And an operator who throws that dead letter out has removed the last copy of the fact
+
+    Examples:
+      | over    | reason                       |
+      | ended   | ANGZARR_REASON_STREAM_ENDED  |
+      | deleted | ANGZARR_REASON_STREAM_PURGED |

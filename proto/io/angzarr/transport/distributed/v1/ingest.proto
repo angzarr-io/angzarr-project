@@ -57,4 +57,9 @@ message IngestRequest {
 }
 
 // All of it is saved: the source may forget it.
-message IngestResponse {}
+message IngestResponse {
+  // For each fact, in the order of the request: APPLIED, it was taken in now, or
+  // DUPLICATE, the ingester has taken in a fact of its type with its id before, or
+  // earlier in this request. `[proposed]`
+  repeated io.angzarr.v1.DeliveryOutcome outcomes = 1;
+}

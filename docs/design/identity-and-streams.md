@@ -502,7 +502,9 @@ format. Where it is given, the fact's fact_id is derived from it (§3.3), so red
 one external_id to one stream are deduplicated; a redelivery with a
 different payload is NOT detected (it is answered DUPLICATE with the first
 delivery's events). external_id must be unique across all sources that
-address one stream; prefix it with the source when two might collide.
+address one stream; prefix it with the source when two might collide. What an
+ingester hands in must have ids unique among all of its type that it hands in
+([ingesters.md](ingesters.md) §3).
 
 Its description is a human-readable origin (e.g. "Stripe webhook"):
 audit only, not part of the derivation.
@@ -520,7 +522,9 @@ dead-lettered and alerted.
 
 ## 7. Deduplication
 
-Deduplication is by id, ON THE EVENTS. There is no separate key store.
+Deduplication is by id, ON THE EVENTS. There is no separate key store. (An ingester's
+coordinator keeps the ids of what it took in for some days, before any stream
+is asked: [ingesters.md](ingesters.md) §3.)
 "Already applied?" means: the addressed stream (the book's cover) already
 holds events whose EventMeta.causation's id (its command or fact arm) is this
 input's. Every backend keeps an
