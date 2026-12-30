@@ -175,7 +175,7 @@ event as soon as that is handled, goes on with the next dead letter, and may end
 cancelled meanwhile. If one of the later events fails, it is a dead letter of its own,
 and the first still counts as handled (C-2310). What the handler has handled already is not
 given to it again. What a stop or a crash cuts off is given
-at the next start, or with the stream's next event, as always (BUS-RUN-005).
+at the next start, with the stream's next event, or by another copy, as always (BUS-RUN-005).
 
 The call answers each dead letter as it ends:
 

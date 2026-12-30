@@ -68,7 +68,7 @@ coordinator's, the same for a policy and a reactor, local or remote
 ### 1.2 What a stop or a crash cut off
 
 Each event has an entry in the outbox for each receiver in the program, until that one has handled it or has it as a dead letter
-([bus-interface.md](bus-interface.md) §2.4). So what a stop or a crash cut off is given again by itself, at the next start or with the stream's next event
+([bus-interface.md](bus-interface.md) §2.4). So what a stop or a crash cut off is given again by itself, at the next start, with the stream's next event, or, on a store that other copies use, by one that stands
 (BUS-RUN-005), of a deleted or an ended stream too (C-1548). No stream is searched for
 it (BUS-RUN-001). A receiver fed by a broker is brought what the broker still holds.
 
@@ -251,8 +251,9 @@ pattern). No stream belongs to a copy, and no copy knows of another. Nothing is
 locked, but that a reactor's copy records its start before it acts. The condition above, the position still what the copy read, decides
 between them (BUS-ORDER-004).
 
-That needs a broker, which gives each event to one of them, and one position
-store that all of them reach. A SQLite file is shared by processes of one machine at most,
+That needs one position store that all of them reach. Behind a broker, that gives each event to one of
+them. Beside the aggregate, on a shared database, the copy that saved the event handles it, and
+another only what that one left ([bus-interface.md](bus-interface.md) §2.4). A SQLite file is shared by processes of one machine at most,
 never between pods. Copies cannot share events over another coordinator's gRPC
 stream: every subscriber there is sent all of them.
 
@@ -266,7 +267,7 @@ stream: every subscriber there is sent all of them.
   and in order; what the slower copy still does for 5 may happen after
   the other has done 6.
 - **A copy that ends** leaves the events that it had not finished to the others: the
-  broker brings them again.
+  broker brings them again, and where there is none, their second look finds them.
 
 What can happen twice, or late, and what an author does about it:
 
@@ -279,7 +280,7 @@ What can happen twice, or late, and what an author does about it:
 | Reactor declared idempotent | act again outside, beside the first | said that this does no harm; passes on the key |
 
 **A refused command** leaves no trace at its target, and a copy cannot know that
-another was handed the event before. So a handler fed by a broker notes in its own store
+another was handed the event before. So a handler fed by a broker, or whose store other copies use, notes in its own store
 that it compensates, before it sends the compensation, on condition that its position still
 stands at the event. Just before each try of a command, the coordinator reads that
 note and the position together. If the position has moved, another copy is done with the event, and

@@ -283,18 +283,19 @@ the command's (§4). If it is there, the command counts as answered: it is not
 sent, and the callback is not called. If not, nobody has acted on a refusal,
 and the command is sent.
 
-When it looks depends on what feeds the handler:
+When it looks depends on who else may have been given the event:
 
-- **The in-process bus**: an event that came with its message, and was not handed over
-  before, looks up nothing.
-- **A broker** (decision 14.233): the trigger's stream is at the coordinator of its
+- **Nobody**, in a program that is alone on its store: an event that came with its message, and
+  was not handed over before, looks up nothing.
+- **Another copy**, behind a broker (decision 14.233) or on a store that other copies use
+  (decision 14.236). Behind a broker the trigger's stream is at the coordinator of its
   aggregate, so a look is a call there. It looks where a compensation may be:
   - the policy NOTED, for this event, that it compensates. The coordinator writes
     that note in the policy's own store after the callback answered and before it sends the
     compensation, on condition that the position still stands at the event, and the write that moves
     the position clears it. Note and position are read in one read, just before each try
     of a command;
-  - the event was READ at that coordinator, and did not come with its message: for a
+  - the event was READ where its stream is, and did not come with its message: for a
     gap, or because an operator put it back. The one it would ask has just answered.
 
   An event that came with its message, with no note, looks up nothing: its commands go out

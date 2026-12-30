@@ -126,7 +126,7 @@ record either way. So one record that is told again for another stream is still 
 which no aggregate can see to: each knows only its own streams.
 
 - **An id names one fact, among all that an ingester hands in: all its types and all its feeds
-  together** `[proposed]`. The likeliest mistake is two feeds that both count from 1: the second
+  together**. The likeliest mistake is two feeds that both count from 1: the second
   one's records are taken for repeats and never recorded. Put the feed's name before the number, "nl:1" and "de:1".
 - **WARNING: two facts from one record need two ids, whatever their types.** With one id the second is
   taken for a repeat: it is answered DUPLICATE and never recorded. A transfer that gives a
