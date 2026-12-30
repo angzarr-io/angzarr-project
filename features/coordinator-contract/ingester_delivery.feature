@@ -3,8 +3,7 @@ Feature: An ingester - an outside feed's records, recorded as facts
   facts, each with the record's own id. Its coordinator keeps them in a buffer
   until their aggregates have recorded them, and keeps where the feed stands.
   Some sources, such as a webhook's sender, keep their own place. A fact to a
-  stream that is over: C-2509. The scenario of its pod is parked until that is
-  built. See docs/design/ingesters.md.
+  stream that is over: C-2509. See docs/design/ingesters.md.
 
   Background:
     Given an ingester "PaymentFeed" that turns each settled payment of the feed "payments-0" into the fact PaymentSettled for aggregate "payment"
@@ -263,7 +262,6 @@ Feature: An ingester - an outside feed's records, recorded as facts
       | a fact with no id, nor marked parts of one    | INVALID_ARGUMENT                                      |
       | a fact larger than the ingester's store takes | INTERNAL with reason ANGZARR_REASON_WRITE_TOO_LARGE   |
 
-  @parked
   @ingester_delivery
   @C-2519
   Scenario Outline: Nobody but the ingester's own program can hand facts in

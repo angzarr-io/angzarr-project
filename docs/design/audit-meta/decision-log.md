@@ -12504,3 +12504,18 @@ owner's ruling, 2026-12-29 (784). Amends 14.224.
 - Whoever runs the program starts it again after an error, and nothing tries a feed again by
   itself.
 - Consequences in the spec: `ingesters.md` §1 to §3; C-2511, C-2513 and C-2518 reworded.
+
+**14.235 An ingester's pod is its author's program beside a coordinator.** `[proposed]` Follows
+14.224 and 14.234.
+- The program serves its descriptor and gRPC health on the socket that every component's has,
+  and calls `IngestService` on a second one, `ANGZARR_COORDINATOR_SOCKET`. Not one socket for both: each
+  is made by whoever answers on it, and a coordinator is started before the program.
+- The coordinator learns from the descriptor that its component is an ingester. Not from a
+  setting or the chart, which would say it a second time and could say something else.
+- Its socket is there before that, and a call waits. Refused, a program that is well would end and be
+  started again, each time after a longer pause.
+- It needs no broker. A coordinator that was given neither a broker nor that socket says so at
+  once; with the socket alone, it says so once its program is not an ingester.
+- Accepted: health says that the program answers, not that it reads its source. Kubernetes has no
+  better answer, and a report of the program's own would be one more thing to write and to trust.
+- Consequences in the spec: `ingesters.md` §4 and §6; C-2519 is no longer parked.
