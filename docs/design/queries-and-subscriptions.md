@@ -129,7 +129,8 @@ and no store-wide position.
 connection nothing. It is named by its own sequence `[proposed]`: its page holds
 that and nothing else, in its place among the others, and the connection stays: that
 one stream has more than can be shown, and every other goes on. Every subscriber accepts such
-a page, and does not take it for an event of a type it does not know. An event receiver takes it as word of the event, reads the stream from
+a page, and does not take it for an event of a type it does not know. A follower of an older release than the
+program it follows does not know such a page and passes it over without a word, so upgrade a follower no later than that program. An event receiver takes it as word of the event, reads the stream from
 its position, and fails on that stream alone if the read fails ([bus-interface.md](bus-interface.md) §16.10). A store that cannot be read at
 all ends the call.
 

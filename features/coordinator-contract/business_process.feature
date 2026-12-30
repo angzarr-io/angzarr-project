@@ -144,36 +144,40 @@ Feature: Business logic in another process - given each thing in a call of its o
   @parked
   @C-2571
   Scenario Outline: What a handler missed and the event that came reach its logic in one call; a reactor has a call for each
-    Given <handler> of aggregate "order", its business logic running across a network, has handled order "order-1" up to sequence 4
+    Given <handler> of aggregate "order", its business logic running <logic runs>, has handled order "order-1" up to sequence 4
     When the event at sequence 7 of order "order-1" comes
     Then its logic is given the events at sequences 5, 6 and 7 in <calls>, each only when the one before it is handled
     When the event at sequence 8 of order "order-1" comes next
     Then its logic is given that event alone in a call, and no event is read from the store
 
     Examples:
-      | handler                       | calls           |
-      | the projector "OrderSummary"  | one call        |
-      | the policy "OrderToInventory" | one call        |
-      | the reactor "ShipmentBooker"  | a call for each |
+      | handler                       | logic runs         | calls           |
+      | the projector "OrderSummary"  | in a child process | one call        |
+      | the policy "OrderToInventory" | in a child process | one call        |
+      | the projector "OrderSummary"  | across a network   | one call        |
+      | the policy "OrderToInventory" | across a network   | one call        |
+      | the reactor "ShipmentBooker"  | across a network   | a call for each |
 
   @parked
   @C-2572
   Scenario Outline: A call of several events that breaks off goes on after the last one handled
-    Given <handler> of aggregate "order", its business logic running across a network, is given the events of order "order-1" at sequences 5, 6 and 7 in one call, and nothing else is open there
+    Given <handler> of aggregate "order", its business logic running <logic runs>, is given the events of order "order-1" at sequences 5, 6 and 7 in one call, and nothing else is open there
     When the call breaks off <when>
     Then <tries>, and the event at sequence 5 is not given again
     And once the logic can be reached it is given the events at sequences <again>, in one call
 
     Examples:
-      | handler                       | when                                       | tries                                             | again   |
-      | the projector "OrderSummary"  | after 5 was handled, before 6 was answered | that is one failed try of the event at sequence 6 | 6 and 7 |
-      | the policy "OrderToInventory" | after 5 was handled, before 6 was answered | that is one failed try of the event at sequence 6 | 6 and 7 |
-      | the projector "OrderSummary"  | after 5 was handled, before 6 was sent     | no event loses a try                              | 6 and 7 |
+      | handler                       | logic runs         | when                                       | tries                                             | again   |
+      | the projector "OrderSummary"  | in a child process | after 5 was handled, before 6 was answered | that is one failed try of the event at sequence 6 | 6 and 7 |
+      | the policy "OrderToInventory" | in a child process | after 5 was handled, before 6 was answered | that is one failed try of the event at sequence 6 | 6 and 7 |
+      | the projector "OrderSummary"  | across a network   | after 5 was handled, before 6 was answered | that is one failed try of the event at sequence 6 | 6 and 7 |
+      | the policy "OrderToInventory" | across a network   | after 5 was handled, before 6 was answered | that is one failed try of the event at sequence 6 | 6 and 7 |
+      | the projector "OrderSummary"  | across a network   | after 5 was handled, before 6 was sent     | no event loses a try                              | 6 and 7 |
 
   @parked
   @C-2573
   Scenario Outline: A failure on one event of a call leaves those before it handled and holds back those after it
-    Given <handler> of aggregate "order", its business logic running across a network, is given the events of order "order-1" at sequences 5, 6 and 7 in one call
+    Given <handler> of aggregate "order", its business logic running <logic runs>, is given the events of order "order-1" at sequences 5, 6 and 7 in one call
     When its logic handles the event at sequence 5, and fails permanently on the one at sequence 6
     Then one dead letter holds the event at sequence 6, and names no other
     And the position of <handler> is past sequence 5, and it is not given the event at sequence 7
@@ -181,9 +185,11 @@ Feature: Business logic in another process - given each thing in a call of its o
     Then <handler> is given the event at sequence 6 first
 
     Examples:
-      | handler                       |
-      | the projector "OrderSummary"  |
-      | the policy "OrderToInventory" |
+      | handler                       | logic runs         |
+      | the projector "OrderSummary"  | in a child process |
+      | the policy "OrderToInventory" | in a child process |
+      | the projector "OrderSummary"  | across a network   |
+      | the policy "OrderToInventory" | across a network   |
 
   @parked
   @C-2574

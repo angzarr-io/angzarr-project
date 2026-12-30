@@ -390,8 +390,11 @@ function takes one event in both.
 - **One at a time.** The next event is sent only once the last one is handled: it is answered,
   each message of the answer has been answered by its target, and the position is
   recorded. Nothing is sent ahead. The cost: one trip to the logic and back for each event, as with a call for each.
-- **An answer names its event** by that event's own sequence. It must be the one sent last, and there is one
-  for each event. Anything else is the logic's bug, and the event in hand fails for it.
+- **An answer names its event** by that event's own sequence. It must be the one sent last. An answer that
+  names another is the logic's bug, and the event in hand fails for it.
+- **An answer too many**, one that comes while no event waits for one, is the logic's bug too, but no
+  event fails for it: an event that is handled cannot fail afterwards. Nothing counts as handled by it. The
+  coordinator logs it as a warning and closes the stream, and the next event goes in a new one.
 - **Before each event** the coordinator reads the position and the suspension again
   ([event-receivers.md](event-receivers.md) §2). Suspended, or with another copy ahead, it closes its side and sends
   no more. If the stream was deleted, its `StreamDeleted` is the next event, and the last.
@@ -408,6 +411,7 @@ function takes one event in both.
 | the logic closes with OK too early | it fails, as the logic's bug | stand | the same |
 | the stream breaks: a crash | one try, if nothing else was open at that logic; else none, and it is given again alone (BUS-STUCK-007) | stand; one whose position was not recorded is given again | no try: they were not sent |
 | the stream breaks with every event answered | there is none, so nothing loses a try | the same | the same |
+| an answer too many comes | there is none, so nothing fails | stand | the next one is sent, in a new stream |
 | the coordinator gives up at the time limit | it fails, as a failure that may pass | stand | not sent while it is not handled |
 | an output of the answer fails | the event is answered and not handled: it fails as in [policies.md](policies.md) §5, and the coordinator closes its side | stand | not sent while it is not handled |
 | an output goes to a stream that is over | the event is on the DLQ and the position passes it (BUS-STUCK-008) | stand | the next one is sent |
@@ -419,3 +423,7 @@ function takes one event in both.
 - **What counts as open** at a logic, for BUS-STUCK-007, is an event that was sent and is not
   answered, or a refusal of its command. A stream that waits between two events holds nothing open. So at most
   one event of a stream can lose a try.
+
+**Upgrade both sides together.** The coordinator and the business logic beside it are released as one, and before
+1.0 neither understands an older form of the other. In a mixed pair the events of policies and projectors turn into
+dead letters instead of being handled. Once both are of one release, put these back.
