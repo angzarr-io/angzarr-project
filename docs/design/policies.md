@@ -305,7 +305,7 @@ If that read finds that the position has moved, or the note is refused for that,
 copy has handled the event: this one drops the rest of it, sends neither the command nor a
 compensation, and leaves no dead letter ([event-receivers.md](event-receivers.md) §4.1).
 
-Four gaps remain. In each the target accepts what it refused before, and the command and
+Three gaps remain. In each the target accepts what it refused before, and the command and
 its compensation both stand, as with a late copy (C-1492):
 
 - **Between copies.** Two of them work on the same event. Either the second has read, and
@@ -315,8 +315,6 @@ its compensation both stand, as with a late copy (C-1492):
   long as the callback takes.
 - **A compensation that lands late.** No answer to it came, the event is handled again, and
   the look finds nothing yet. The command is sent, and then the compensation is recorded.
-- **The trigger's stream was deleted** after the compensation, which went with it, and the
-  trigger's message comes before the delete's.
 - **A store that lost the note.** The policy's store was restored from an older copy, or
   moved by an export and an import, which do not carry the note, while a compensation was
   out; or a release that keeps no note compensated just before an upgrade. If the event then
