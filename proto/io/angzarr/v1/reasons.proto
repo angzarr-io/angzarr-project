@@ -765,11 +765,12 @@ enum AngzarrReason {
   }];
   // Raised by the DLQ. [proposed]
   // DiscardDeadLetter given a dead letter (`id`) with a fact that an ingester
-  // (`component`) took in, and that its feed waits for: it is the only
-  // copy, and throwing it out would pass over it. docs/design/reason-keys.md
-  // §10.97.
+  // (`component`) took in, and that its feed waits for: it is the only copy, and
+  // the caller did not say `lose_only_copy`. What would be lost: the fact's type
+  // (`fact_type`), the stream that it is for (`stream`) and its id (`fact_id`).
+  // docs/design/reason-keys.md §10.97.
   ANGZARR_REASON_DEAD_LETTER_ONLY_COPY = 90 [(reason) = {
-    args: ["id", "component"]
+    args: ["id", "component", "fact_type", "stream", "fact_id"]
     grpc_status: FAILED_PRECONDITION
   }];
   // Raised by an ingester's coordinator.

@@ -174,20 +174,23 @@ meanwhile. The fact is given again before the feed's next one, or when an operat
 back. So write facts
 that an aggregate can take, and check in the ingester what can be checked there.
 
-**A fact that no release will ever record.** Its dead letter is the only copy.
+**A fact that no release will ever record.** Its dead letter is the only copy. An operator can throw it out, and then the fact is lost for good.
 
-- **Without a feed** an operator throws the dead letter out (C-2595). The fact is given up, those behind it for its stream go
-  on `[proposed]`, and nothing of it is left, its id included. A try of the fact that is under way in the same program is
+- **Without a feed** the call is enough (C-2595). Those behind it for its stream go
+  on `[proposed]`, and nothing of the fact is left, its id included. A try of the fact that is under way in the same program is
   waited for: once the fact is recorded, the operator is told that there is no such dead letter, and its id
   stays known. Look first whether it was recorded already: another copy may be sending it just then, or have stopped
   after the aggregate recorded it. Handed in again, it would be recorded twice for another
   stream, and for the same one, corrected, it would be dropped without a word.
 - **While its feed waits for it**, `DiscardDeadLetter` is refused,
-  `ANGZARR_REASON_DEAD_LETTER_ONLY_COPY` (C-2520). Three steps get past it: end or delete the
-  stream that the fact is for; put the dead letter back, which leaves it as one for a stream that is over, and the feed goes
-  on; throw it out. The price is that stream.
-- **Where its aggregate has left the program** those steps fail too, for nobody can end its
-  stream. Bring the aggregate back first. A start says so: one line at WARN for each aggregate that
+  `ANGZARR_REASON_DEAD_LETTER_ONLY_COPY`, and names the fact's type, stream and id (C-2520). The same call with
+  `lose_only_copy` throws it out, and the feed goes on (C-2599) `[proposed]`. **Warning: read the fact first, and note it
+  elsewhere.** It may be a payment, and nothing brings it back: the feed's place is past it, so its source is not asked for
+  it again. All else is as without a feed: a try that is under way is waited for; look first whether another copy recorded it; and
+  if the source does hand the record in again, it is taken as new.
+- **Each time a fact is lost so**, with a feed or without, one line at WARN says it: the operator's call, the ingester, the feed, the fact's type,
+  stream and id, and never its content (C-2599) `[proposed]`.
+- **Where its aggregate has left the program** it can be thrown out all the same. A start says what waits: one line at WARN for each aggregate that
   facts wait for and that is neither in the program nor known to be elsewhere, or takes them no
   more, with its name and how many wait `[proposed]`. The start is not refused.
 

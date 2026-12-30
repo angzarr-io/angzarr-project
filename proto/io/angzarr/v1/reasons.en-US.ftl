@@ -62,7 +62,7 @@ ANGZARR_REASON_STREAM_ENDED = { $stream } was ended: it keeps its events and tak
 ## Raised by the DLQ.
 
 ANGZARR_REASON_DEAD_LETTER_NOT_FOUND = there is no dead letter { $id }
-ANGZARR_REASON_DEAD_LETTER_ONLY_COPY = dead letter { $id } holds the only copy of a fact of "{ $component }", and its feed waits for it: release an aggregate that can record it. If none ever will, end or delete the stream that the fact is for, put the dead letter back, then throw it out
+ANGZARR_REASON_DEAD_LETTER_ONLY_COPY = dead letter { $id } holds the only copy of the fact { $fact_type } with the id { $fact_id } for { $stream }, which "{ $component }" took in, and its feed waits for it: release an aggregate that can record it, and put it back. To lose the fact for good and have the feed go on, throw it out again with lose_only_copy
 ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID = the request's { $field } is missing or does not parse
 ANGZARR_REASON_NOT_ITS_STREAM = a { $input_type } keyed "{ $key }" names another stream than { $stream }: send it to the stream its key names
 ANGZARR_REASON_UNDECLARED_EVENT = component "{ $component }" answered a { $input_type } with a { $event_type }, which it does not declare: a bug in the component

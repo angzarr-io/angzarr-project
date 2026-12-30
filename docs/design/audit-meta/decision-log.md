@@ -12538,3 +12538,14 @@ owner's ruling, 2026-12-30 (788). Amends 14.206 for a store that other copies us
 - Consequences in the spec: `bus-interface.md` §2.4, `reactors.md` §6, `policies.md` §5,
   `event-receivers.md` §1.2 and §4.1; C-2596, C-2597 and C-2598 new;
   the titles of BUS-RUN-005, BUS-STUCK-004, MANAGE-RESUME-001 and HANDLER-DELETE-001 (792).
+
+**14.237 The only copy of a fact is thrown out only by who says so.** The owner's ruling,
+2026-12-30 (821). Amends 753.
+- `DiscardDeadLetter` of a fact that its feed waits for stays refused by default. The refusal
+  names the fact's type, stream and id. With `lose_only_copy` `[proposed]` the fact goes with its dead letter, and the feed goes on.
+- One line at WARN for each fact so lost, never with its content.
+- Not three steps over the end or the delete of its stream: they cost the stream, and fail where there is none yet, or
+  its aggregate has left.
+- Accepted: somebody in a hurry can lose a payment for good.
+- Consequences in the spec: `ingesters.md` §5, `dead-letters.md` §5, `reason-keys.md` §10.97; C-2599 new;
+  the titles of INGEST-STUCK-001 and MANAGE-DISCARD-001 `[proposed]`.
