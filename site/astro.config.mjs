@@ -36,6 +36,7 @@ export default defineConfig({
 		starlight({
 			title: '⍼ Angzarr',
 			description: 'Polyglot Event Sourcing & CQRS Framework',
+			components: { Banner: './src/components/Banner.astro' },
 			head: [
 				{
 					tag: 'script',
