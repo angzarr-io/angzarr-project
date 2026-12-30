@@ -73,6 +73,9 @@ UNAVAILABLE, nothing is confirmed, and the source keeps the record. The program 
 does what its source needs: it reads a feed again from its place, and a webhook answers 503. The facts already in the buffer go on being sent, but removing them needs a
 little room too: make some.
 
+**Another copy takes over what a copy that is gone had taken in.** One that starts does so at once.
+One that already runs looks at 256 lines in 20 seconds: 3,000 target streams take about four minutes, and 100,000 over two hours.
+
 **Several facts in one call** share one write. The generated client hands in one fact at a
 time: a record that becomes two facts sends the first with no feed and the last with the feed,
 so that after a crash between them both come again, and are recorded once. The first does not
@@ -87,8 +90,9 @@ be told, nothing is read: a feed is never started anew by mistake.
 A call says where its sender believes that the feed stands. If it stands elsewhere, another
 copy of the program was first, as in a release, or another task of it by mistake:
 `ANGZARR_REASON_POSITION_MOVED`, nothing is saved, and the program asks for the feed again. So
-one task reads a feed. After any other error too the program asks again: a call that was given
-up may have been saved. A place that lies before the present one is not refused, for angzarr
+one task reads a feed. After any other error too the program asks again. **A call that was given up**
+when its time was over may have been saved, or may still be: without a feed, the program sends it
+again with the same id, and hears DUPLICATE if it was. A place that lies before the present one is not refused, for angzarr
 cannot compare places: the records after it come again, and are recorded once.
 
 A source that keeps its own place, as a webhook's sender does, names no feed. It has no
@@ -114,27 +118,32 @@ operator's call reaches it by that key. So no aggregate may have an ingester's n
 
 **A record may come twice**, after a crash or a slow answer, or because its source says it again.
 Its fact has the record's own id ([identity-and-streams.md](identity-and-streams.md) §6.4), and
-the ingester's database keeps the ids of the facts that were taken in, each with the fact's type
-`[proposed]` and written with its fact. A fact whose type and id are there is confirmed, its
-feed's place moves on, and it is neither saved nor sent, whichever stream or feed it now names. `IngestResponse` says for each fact whether it
+the ingester's database keeps the ids of the facts that were taken in, each written with its fact.
+A fact whose id is there is confirmed, its
+feed's place moves on, and it is neither saved nor sent, whichever type, stream or feed it now has. `IngestResponse` says for each fact whether it
 was taken in or known, and the generated client's `send` answers it; the source may forget the
 record either way. So one record that is told again for another stream is still recorded once,
 which no aggregate can see to: each knows only its own streams.
 
-- **An id must be unique among all facts of one type that an ingester hands in**, all its feeds
-  together `[proposed]`. A source whose ids may meet another's puts a prefix before them.
-- **WARNING: two facts of ONE type from one record need two ids.** With one id the second is
-  taken for a repeat: it is answered DUPLICATE and never recorded. A transfer that gives two
-  `RecordMoneyMoved`, one for each account, gives them "tr_7:from" and "tr_7:to". Facts of two
-  types, a `RecordDebited` and a `RecordCredited`, may share "tr_7". An id made of the fact's
-  marked parts has the stream and the type in it, so facts for two streams have two.
+- **An id names one fact, among all that an ingester hands in: all its types and all its feeds
+  together** `[proposed]`. The likeliest mistake is two feeds that both count from 1: the second
+  one's records are taken for repeats and never recorded. Put the feed's name before the number, "nl:1" and "de:1".
+- **WARNING: two facts from one record need two ids, whatever their types.** With one id the second is
+  taken for a repeat: it is answered DUPLICATE and never recorded. A transfer that gives a
+  `RecordDebited` and a `RecordCredited` gives them "tr_7:from" and "tr_7:to". Two types may not
+  share an id, because an aggregate knows a repeat by the id alone
+  ([identity-and-streams.md](identity-and-streams.md) §6.4): two for one stream would be one there. An id made of the fact's
+  marked parts has the stream and the type in it, so facts for two streams, or of two types, have two.
+- **A correction needs an id of its own.** Other content under a known id is a repeat too:
+  it is dropped, and only the answer DUPLICATE says so, for angzarr keeps no content to compare.
 - A fact whose type marks the parts of its id may go without one, as any fact may: two for one
-  stream that are alike in those fields count as one.
+  stream that are alike in those fields count as one, whatever the others hold.
 - **Ids are kept for 30 days** by the host's clock `[proposed]`, or as long as the host sets,
   for ever included. Older ones go a few at a time, in the writes that take facts in, so an
   ingester that takes nothing in keeps its last ones longer. After that a repeat is sent again,
-  and its aggregate still knows it if it names the same stream.
-- **What is kept is the type's name and the `fact_id`** (§3.3 there), 16 bytes made of the
+  and its aggregate still knows it if it names the same stream; for another stream it is recorded there too.
+  A copy whose clock jumps ahead forgets ids by that clock for every copy, and too early.
+- **What is kept is the `fact_id`** (§3.3 there), 16 bytes made of the
   outside id, never the content and never the id's own text. It is personal data all the same where the outside id
   names a person: who knows the outside id can find out that it came. It stays for those days
   after the stream was deleted.
@@ -161,14 +170,36 @@ on it, it goes on the DLQ, at once or after a few tries as for any failure, with
 feed's later facts wait behind it, for the sake of the order; those of a source without a
 place wait only where they are for the same stream. Taking in goes on, so the buffer grows
 meanwhile. The fact is given again before the feed's next one, or when an operator puts it
-back. Such a dead letter cannot be thrown out: it is the only copy (C-2520). So write facts
+back. So write facts
 that an aggregate can take, and check in the ingester what can be checked there.
 
+**A fact that no release will ever record.** Its dead letter is the only copy.
+
+- **Without a feed** an operator throws the dead letter out (C-2595). The fact is given up, those behind it for its stream go
+  on `[proposed]`, and nothing of it is left, its id included.
+- **While its feed waits for it**, `DiscardDeadLetter` is refused,
+  `ANGZARR_REASON_DEAD_LETTER_ONLY_COPY` (C-2520). Three steps get past it: end or delete the
+  stream that the fact is for; put the dead letter back, which leaves it as one for a stream that is over, and the feed goes
+  on; throw it out. The price is that stream.
+- **Where its aggregate has left the program** those steps fail too, for nobody can end its
+  stream. Bring the aggregate back first. A start says so: one line at WARN for each aggregate that
+  facts wait for and that is neither in the program nor known to be elsewhere, or takes them no
+  more, with its name and how many wait `[proposed]`. The start is not refused.
+
+**Bad facts can stop the whole ingester.** Once 128 of its lines, each a feed or, without one, a target stream, are held by a
+fact that failed for good, or the number that the host sets, it is suspended whole, as any handler is
+(BUS-STUCK-006), with an alert. Everything goes on being taken in and confirmed, and nothing is sent, the good facts
+of its other feeds included, until an operator resumes it. Whoever may call a webhook can bring that about with 128
+bad records for 128 streams: check a record before it is handed in, and answer the bad ones there. Then mend the
+aggregate, or throw the dead letters out, and resume the ingester: what waited is sent, in its order.
+
 **A target stream that is over** (ended or deleted) leaves a dead letter at once, and the feed
-goes on (BUS-STUCK-008). No release brings the stream back: put back, it ends the same way. Its dead letter
+goes on (BUS-STUCK-008). No release brings the stream back: put back, it ends the same way. Such a dead letter
 holds the fact, unlike a handler's, which names the target and holds the event alone. Read the fact in its dead letter,
 do what has to be done, and throw it out: then nothing of it is left, its id included
-`[proposed]`, so that the source may send the record again, corrected.
+`[proposed]`, so that the source may send the record again, corrected. Look first whether it was
+recorded already: if a copy stopped after the aggregate recorded the fact and before the buffer heard of it,
+and the stream was deleted meanwhile, the fact is sent once more and ends here too.
 
 **A target stream that does not exist** is started by the fact, and the aggregate's logic
 decides. A fact with a wrong key starts a new stream, unless the aggregate checks for it.

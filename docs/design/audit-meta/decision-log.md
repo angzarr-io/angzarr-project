@@ -12312,8 +12312,8 @@ whose Q8 to Q13 fall with its draft. Amended by 14.234: the program's side.
   coordinator, and no command bus.
 - It is a buffer and no record: a fact is removed once its aggregate has answered.
 - A target that is away stops no taking in. A bad fact holds the sending of its feed, and
-  taking in goes on; its dead letter cannot be thrown out, since it
-  is the only copy (333). One to a stream that is over leaves a dead letter at once, and the
+  taking in goes on; while its feed waits for it, its dead letter cannot be thrown out, since it
+  is the only copy (333, 753). Without a feed it can be, and what waits behind it goes on `[proposed]`. One to a stream that is over leaves a dead letter at once, and the
   feed goes on.
 - Accepted costs: each fact is written twice; a bad one is known only after the source was
   told that it is done; the buffer is limited by the database alone.
@@ -12322,12 +12322,13 @@ whose Q8 to Q13 fall with its draft. Amended by 14.234: the program's side.
   INGEST-TAKE-001, INGEST-FEED-001, INGEST-SEND-001, INGEST-STUCK-001 and INGEST-CALL-001;
   C-1297 to C-1301 rewritten, C-2509 to C-2520 new; all parked until built.
 - The ingester knows what came in (the owner, 785: "because it should"; the library's side as
-  well). Its database keeps the type and the fact_id of each fact, written with it, and never the
+  well). Its database keeps the fact_id of each fact, written with it, and never the
   content. A repeat is confirmed and not sent, whichever stream it names, and `IngestResponse.outcomes` says
   so of each fact, in `DeliveryOutcome`'s words. `[proposed]`: 30 days, the host's to set, for
   ever included; per ingester and not per feed; an operator who throws out a fact's dead letter
-  has its id forgotten; the type is part of what is known, or half of a transfer would be lost
-  that is two facts of two types from one record. C-2590 to C-2594.
+  has its id forgotten; an id names one fact whatever its type, as it does for an aggregate: were
+  the type a part of it, two facts of two types with one id would both be confirmed, and the second be lost
+  in the stream that they share. C-2590 to C-2595.
 
 **14.234 The ingester's program is its author's own, and calls by a generated client.** The
 owner's ruling, 2026-12-29 (784). Amends 14.224.

@@ -74,8 +74,8 @@ message Handled {}
 message Suspended {}
 
 // The dead letter to throw out. An id that is not on the DLQ is NOT_FOUND
-// ANGZARR_REASON_DEAD_LETTER_NOT_FOUND. One with an ingester's fact that others
-// wait behind is FAILED_PRECONDITION ANGZARR_REASON_DEAD_LETTER_ONLY_COPY.
+// ANGZARR_REASON_DEAD_LETTER_NOT_FOUND. One with an ingester's fact that its
+// feed waits for is FAILED_PRECONDITION ANGZARR_REASON_DEAD_LETTER_ONLY_COPY.
 message DiscardDeadLetterRequest {
   int64 id = 1;
 }
