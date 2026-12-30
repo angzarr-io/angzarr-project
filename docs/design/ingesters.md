@@ -84,6 +84,23 @@ A source that keeps its own place, as a webhook's sender does, names no feed. It
 order of its own, so the facts for one stream keep the order in which they came, and those
 for different streams do not wait for each other.
 
+**What a feed is called in the ingester's database.** A feed is a line of numbered facts there,
+and its number goes on when it is empty. Its key has the form of a stream's, with the ingester's
+name in place of an aggregate's and a root of its own `[proposed]`:
+
+```text
+  a feed:                     compute_root(ingester, "feed:{feed}")
+  no feed, one line for each
+  target stream:              compute_root(ingester, "stream:{aggregate}:{root}")
+```
+
+`compute_root` is the derivation of [identity-and-streams.md](identity-and-streams.md) §3.1: a
+UUIDv5 under `ANGZARR_ROOT_NAMESPACE`. `{feed}` is the name as the program gives it, and `{root}`
+the target's as canonical text. A store that is exported and brought into another finds each feed
+under the same key. The line is no stream: it has no events, no handler follows it, and no
+operator's call reaches it by that key. So no aggregate may have an ingester's name:
+`ANGZARR_REASON_DUPLICATE_COMPONENT` at the start.
+
 **A record may come twice**, after a crash or a slow answer. Its fact has the record's own id
 ([identity-and-streams.md](identity-and-streams.md) §6.4), and its aggregate records it once.
 The id must be unique among all that is sent to one stream: a source whose ids may meet

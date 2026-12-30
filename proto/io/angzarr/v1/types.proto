@@ -536,17 +536,25 @@ enum DeliveryOutcome {
 // stream that is ended or deleted: its reasons then name each such stream.
 // A command, a fact or a delete that a handler sent is never one: it is sent
 // directly, so when it fails, the event that led to it is what failed, and the
-// handler sends it again. A client's command or fact is never on the DLQ.
+// handler sends it again. A client's command or fact is never on the DLQ. Of an
+// ingester it holds the fact itself, the only copy.
 // docs/design/dead-letters.md.
 message AngzarrDeadLetter {
   int64 id = 1; // The store's number for it
   string handler = 2; // The registered name of the handler that failed
   ComponentKind handler_kind = 3;
-  EventBook rejected_events = 4; // The event itself, with its stream
+  EventBook rejected_events = 4; // The event itself, with its stream; unset for an ingester
   // How often it failed, every try counted.
   uint32 failures = 5;
   DeadLetterFailure first = 6;
   DeadLetterFailure latest = 7;
+  RejectedFact rejected_fact = 8; // [proposed] Of an ingester alone
+}
+
+// [proposed] A fact that an ingester took in and its target did not record.
+message RejectedFact {
+  string feed = 1; // Empty: of a source that keeps its own place
+  ReferenceBook fact = 2; // The fact, with its target's stream
 }
 
 // One failure of what a dead letter holds: when, and why, never text (decision
@@ -591,8 +599,8 @@ message RefusedCommand {
 // derived from a descriptor's `kind` oneof (decision 14.78), one value per
 // arm. COMPONENT_KIND_UPCASTER is an upcaster's (decision 14.155):
 // part of its component, with no coordinator of its own, and never a dead
-// letter's handler. COMPONENT_KIND_REACTOR and COMPONENT_KIND_INGESTER are
-// decision 14.173's. docs/design/component-descriptors.md §1.
+// letter's handler. COMPONENT_KIND_REACTOR is decision 14.173's,
+// COMPONENT_KIND_INGESTER 14.224's. docs/design/component-descriptors.md §1.
 enum ComponentKind {
   COMPONENT_KIND_UNSPECIFIED = 0;
   COMPONENT_KIND_AGGREGATE = 1;
@@ -729,7 +737,7 @@ message ReactorDescriptor {
   repeated string shared_facts = 4;
 }
 
-// An ingester's descriptor: what it records (decision 14.173, on hold;
+// An ingester's descriptor: what it records (decision 14.224;
 // docs/design/ingesters.md). It has no sources: an outside feed wakes it.
 message IngesterDescriptor {
   // The facts it may record, copied from its declaration's sends: facts

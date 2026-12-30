@@ -106,7 +106,7 @@ declares beside its words.
   projector   nothing more
   reactor     idempotent: every effect it runs tolerates running again
               (decision 14.173; reactors.md §3)
-  ingester    nothing more (on hold, ingesters.md)
+  ingester    nothing more (ingesters.md)
 ```
 
 A reactor that is `idempotent` has no verdict function, and its coordinator

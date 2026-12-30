@@ -469,12 +469,6 @@ class CheckReasonKeysTest(unittest.TestCase):
             # 14.167: the suspension RPCs given a malformed request; the
             # admin application's forwarding and registration
             "ANGZARR_REASON_SUSPENSION_REQUEST_INVALID": ("INVALID_ARGUMENT", ["field"]),
-            # an ingester that does not say where it is: held, its feed never
-            # started again
-            "ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED": (
-                "UNAVAILABLE",
-                ["component", "cause"],
-            ),
             # an ingester whose position another instance moved
             "ANGZARR_REASON_POSITION_MOVED": (
                 "FAILED_PRECONDITION",

@@ -62,6 +62,7 @@ ANGZARR_REASON_STREAM_ENDED = { $stream } was ended: it keeps its events and tak
 ## Raised by the DLQ.
 
 ANGZARR_REASON_DEAD_LETTER_NOT_FOUND = there is no dead letter { $id }
+ANGZARR_REASON_DEAD_LETTER_ONLY_COPY = dead letter { $id } holds the only copy of a fact of "{ $component }", and later ones wait behind it: release an aggregate that can record it
 ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID = the request's { $field } is missing or does not parse
 ANGZARR_REASON_NOT_ITS_STREAM = a { $input_type } keyed "{ $key }" names another stream than { $stream }: send it to the stream its key names
 ANGZARR_REASON_UNDECLARED_EVENT = component "{ $component }" answered a { $input_type } with a { $event_type }, which it does not declare: a bug in the component
@@ -125,7 +126,6 @@ ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER = the { $component_kind } "{ $compone
 ANGZARR_REASON_CATCH_UP_SCOPE_UNREAD = "{ $component }" reads no "{ $aggregate }" events: there is nothing of it to catch up
 ANGZARR_REASON_CATCH_UP_REQUEST_INVALID = the request's { $field } is missing or malformed
 ANGZARR_REASON_SUSPENSION_REQUEST_INVALID = the suspension request's { $field } is missing or malformed
-ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED = { $component } keeps its own position and did not say where it is: nothing is handed to it until it does
 ANGZARR_REASON_POSITION_MOVED = { $component } is at { $actual } on { $stream }, not at { $expected } where the ask expected it
 ANGZARR_REASON_REACTOR_VERDICT_INVALID = { $component } answered the verdict { $verdict }: it is neither DELIVER nor SKIP, or a DELIVER came with messages; no effect was run
 ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST = component "{ $component }" answered a { $input_type } with an event after its { $event_type }, which ends the stream and must be the answer's last: a bug in the component

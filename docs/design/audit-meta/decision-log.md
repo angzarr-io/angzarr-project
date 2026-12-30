@@ -9970,7 +9970,7 @@ constraints as relayed on 2026-12-16, not quoted.
 
 > **Amended by 14.201 (the owner's rulings, 2026-12-22 and 2026-12-23):** a replay the projector applied before a crash is recorded by the next management operation on its letter, not by a readiness ask; SKIP is gone, and an event that does not decode is not passed for the projector (14.197). A start asks the projector for the streams it was stopped on (14.199).
 
-**14.173 Two component kinds: the reactor (ruled) and the ingester (on hold).**
+**14.173 Two component kinds: the reactor (ruled) and the ingester (settled by 14.224).**
 The owner's rulings, 2026-12-17, with the survey of other tools
 (`component-survey/survey.md`, angzarr-logs), and the owner's rulings
 on the reactor's questions, 2026-12-18. The reactor's half is ruled, its
@@ -10195,6 +10195,8 @@ recommendation applied.
 > **Amended by 14.190 (the owner's rulings, 2026-12-22):** a SKIP verdict may return a state beside its outputs, and a reactor's letters are replayed, refusal letters included. A reactor that must have one live copy relies on its host.
 
 > **Amended by 14.194 (the owner's rulings, 2026-12-22 and 2026-12-23):** a reactor's outputs are taken by the bus, not saved, unless its host composes a message outbox; its failure settings are PARK and HALT (14.197).
+
+> **Amended (the owner's rulings, 2026-12-29):** the ingester is off hold and its draft is dropped: `IngesterService` with its messages (`component/v1/ingester.proto`) and `ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED` are gone. What takes their place is 14.224; Q8 to Q13 fall with the draft.
 
 **14.174 One delivery mechanism: each event handler declares whether a
 call hands it one event or a book.** The owner's rulings,
@@ -12300,3 +12302,22 @@ holds nothing up.** The owner's rulings, 2026-12-29 (396, 748 to 750, 752). Repl
   `DeadLetterQueueService.DiscardDeadLetter` (753), rule MANAGE-DISCARD-001,
   C-2508; C-1029, C-1031 and C-1903 have rows for it. Only the entry and its alert go;
   a stream that waits still waits.
+
+**14.224 The ingester hands its facts in, and its coordinator buffers them.** The
+owner's rulings, 2026-12-29 (744, 747 to 750, 752, 753). Closes the ingester's half of 14.173,
+whose Q8 to Q13 fall with its draft.
+- The program opens the source and calls its coordinator with the fact, the record's
+  own id and the place in the feed. The coordinator saves them in one write in the ingester's
+  own database, confirms, and sends on by gRPC in the feed's order. Not a pull by the
+  coordinator, and no command bus.
+- It is a buffer and no record: a fact is removed once its aggregate has answered.
+- A target that is away stops no taking in. A bad fact holds the sending of its feed, and
+  taking in goes on; its dead letter cannot be thrown out, since it
+  is the only copy (333). One to a stream that is over leaves a dead letter at once, and the
+  feed goes on.
+- Accepted costs: each fact is written twice; a bad one is known only after the source was
+  told that it is done; the buffer is limited by the database alone.
+- Consequences in the spec: `ingest.proto` (`IngestService`), `AngzarrDeadLetter.rejected_fact`,
+  `ANGZARR_REASON_DEAD_LETTER_ONLY_COPY`, all `[proposed]`; `ingesters.md`; rules
+  INGEST-TAKE-001, INGEST-FEED-001, INGEST-SEND-001, INGEST-STUCK-001 and INGEST-CALL-001;
+  C-1297 to C-1301 rewritten, C-2509 to C-2520 new; all parked until built.

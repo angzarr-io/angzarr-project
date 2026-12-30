@@ -763,21 +763,20 @@ enum AngzarrReason {
     args: ["field"]
     grpc_status: INVALID_ARGUMENT
   }];
-  // Raised by an ingester's coordinator (on hold, docs/design/ingesters.md).
-  // An ingester (`component`) did not answer where it is
-  // (IngesterService.Positions): it cannot open its store, or its query
-  // failed, its own failure the `cause`. Nothing is read of its feeds until it
-  // answers; never read as "never read".
-  // docs/design/reason-keys.md §10.73.
-  ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED = 90 [(reason) = {
-    args: ["component", "cause"]
-    grpc_status: UNAVAILABLE
+  // Raised by the DLQ. [proposed]
+  // DiscardDeadLetter given a dead letter (`id`) with a fact that an ingester
+  // (`component`) took in, and that later facts wait behind: it is the only
+  // copy, and throwing it out would pass over it. docs/design/reason-keys.md
+  // §10.97.
+  ANGZARR_REASON_DEAD_LETTER_ONLY_COPY = 90 [(reason) = {
+    args: ["id", "component"]
+    grpc_status: FAILED_PRECONDITION
   }];
-  // Raised by an ingester (on hold, docs/design/ingesters.md).
-  // An ask that expected its position (`component`) on a feed (`stream`) at
-  // one place (`expected`) found it at another (`actual`): another instance
-  // moved it, or the ask would move it backwards. The coordinator reads it
-  // again. docs/design/reason-keys.md §10.74.
+  // Raised by an ingester's coordinator.
+  // Facts were handed in by an ingester (`component`) that believed a feed
+  // (`stream`) to stand at one place (`expected`), and it stands at another
+  // (`actual`): another copy was first. Nothing is saved, and the ingester's
+  // library asks where the feed stands. docs/design/reason-keys.md §10.74.
   ANGZARR_REASON_POSITION_MOVED = 91 [(reason) = {
     args: ["component", "stream", "expected", "actual"]
     grpc_status: FAILED_PRECONDITION

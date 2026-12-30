@@ -15,6 +15,9 @@ stream among them, or an event for which a message that it sent, a delete among
 them, could not be taken. It stays on the dead letter queue (DLQ) until it is
 handled, and then leaves by itself, or until an operator throws it out (§5).
 
+An ingester's dead letter holds the fact itself, with its target's stream and its feed
+(`rejected_fact`), since the fact is kept nowhere else ([ingesters.md](ingesters.md) §5).
+
 The DLQ belongs to the bus. angzarr's own bus keeps its dead letters with the
 handler's records, in the handler's store, and serves them through
 `DeadLetterQueueService`. That is so behind a broker too: an event that a handler failed
@@ -133,7 +136,9 @@ behind it (C-2468), has the failed one given first, and if it fails again it lea
 new dead letter. One that its handler went on past is given to nobody again: put back
 and failing again after somebody threw it out or its event was handled, it leaves no new
 one, and who put it back is told that there is none. So throwing one out mends nothing: a release that copes with the event
-does. angzarr never skips an event for a handler.
+does. angzarr never skips an event for a handler. A dead letter with an ingester's fact that
+later facts wait behind cannot be thrown out: it is the only copy. FAILED_PRECONDITION
+`ANGZARR_REASON_DEAD_LETTER_ONLY_COPY` (C-2520).
 
 One that a message to a stream that is over left holds nothing up, and nothing but an
 operator has its event given again, neither the stream's next event nor a start
