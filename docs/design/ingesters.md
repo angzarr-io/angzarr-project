@@ -1,6 +1,6 @@
 # Ingesters: an outside feed's records, recorded as facts
 
-**Status:** normative, not built yet (decision 14.224). The service is `io.angzarr.transport.distributed.v1.IngestService` (`transport/distributed/v1/ingest.proto`) `[proposed]`; the declaration is `IngesterDecl` (`options.proto`), the descriptor `IngesterDescriptor` (`types.proto`). The behaviour is `ingester_delivery.feature`.
+**Status:** normative (decision 14.224); its pod is not built yet. The service is `io.angzarr.transport.distributed.v1.IngestService` (`transport/distributed/v1/ingest.proto`) `[proposed]`; the declaration is `IngesterDecl` (`options.proto`), the descriptor `IngesterDescriptor` (`types.proto`). The behaviour is `ingester_delivery.feature`.
 
 AN INGESTER IS THE INBOUND MIRROR OF A PROJECTOR. A projector folds
 angzarr's events into outside output; an ingester turns an outside feed's

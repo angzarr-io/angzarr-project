@@ -1,11 +1,10 @@
-@parked
 Feature: An ingester - an outside feed's records, recorded as facts
-  Not built yet, so every scenario here is parked until the code is there
-  (decision 14.224). An ingester turns the records of an outside feed into
+  An ingester (decision 14.224) turns the records of an outside feed into
   facts, each with the record's own id. Its coordinator keeps them in a buffer
   until their aggregates have recorded them, and keeps where the feed stands.
   Some sources, such as a webhook's sender, keep their own place. A fact to a
-  stream that is over: C-2509. See docs/design/ingesters.md.
+  stream that is over: C-2509. The scenarios of its generated code and of its
+  pod are parked until these are built. See docs/design/ingesters.md.
 
   Background:
     Given an ingester "PaymentFeed" that turns each settled payment of the feed "payments-0" into the fact PaymentSettled for aggregate "payment"
@@ -227,6 +226,7 @@ Feature: An ingester - an outside feed's records, recorded as facts
     Whoever could call could move a feed. What can be known to be wrong when it
     is handed in is refused then, while the source still has the record.
 
+  @parked
   @ingester_delivery
   @C-1301
   Scenario: An ingester records facts only
@@ -248,6 +248,7 @@ Feature: An ingester - an outside feed's records, recorded as facts
       | a fact with no id of its record               | INVALID_ARGUMENT                                      |
       | a fact larger than the ingester's store takes | INTERNAL with reason ANGZARR_REASON_WRITE_TOO_LARGE   |
 
+  @parked
   @ingester_delivery
   @C-2519
   Scenario Outline: Nobody but the ingester's own program can hand facts in
