@@ -24,7 +24,7 @@ Feature: Subscriptions - what commits from the moment a subscription is open
     Given order "order-1" has events at sequences 0 to 4
 
   # C-0823 C-0828 C-0954 (a subscription started from a place the client
-  # names) and C-1515 (a purge told to a subscriber that was away for it) are
+  # names) and C-1515 (a delete told to a subscriber that was away for it) are
   # retired: a subscription is live only (decision 14.202). C-0827 and C-0829
   # (a subscription to everything of one correlation) are retired: a
   # correlation stays on each event, and a projector can build that view.

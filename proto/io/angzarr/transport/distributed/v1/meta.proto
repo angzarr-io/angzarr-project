@@ -28,7 +28,7 @@ service StreamAdminService {
   // Delete one stream, ended or not: its events are removed in one write that
   // waits for nothing. Asked again, it answers that the stream is
   // deleted. A build that cannot delete refuses it
-  // ANGZARR_REASON_PURGE_NOT_ENABLED, and removes nothing. Whether the caller
+  // ANGZARR_REASON_DELETE_NOT_ENABLED, and removes nothing. Whether the caller
   // may delete is the platform's to decide before the call gets here.
   rpc DeleteStream(io.angzarr.v1.DeleteStreamRequest) returns (DeleteStreamResponse) {
     option (google.api.http) = {

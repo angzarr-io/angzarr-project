@@ -93,9 +93,9 @@ one catch-up, the same in every configuration, embedded and distributed.
   history the store holds. It reads the outbox's entries, one for each event that a receiver has yet to handle
   ([bus-interface.md](bus-interface.md) §2.4).
 - **What a crash leaves** is behind, with no dead letter. It is handled at the next
-  start, or when an event of its stream arrives (BUS-RUN-005), a purge and an end too.
+  start, or when an event of its stream arrives (BUS-RUN-005), a delete and an end too.
 - **What a receiver missed otherwise**, such as all that was recorded before it was added, is handled when an
-  event of its stream arrives. On a stream never written again, a purged or an
+  event of its stream arrives. On a stream never written again, a deleted or an
   ended one always, it waits for an operator: the coordinator that keeps the
   receiver's positions catches them up on request
   ([readiness-admin.md](readiness-admin.md) §5). A receiver that another program

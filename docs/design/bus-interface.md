@@ -22,7 +22,7 @@ its host picks which, and what wraps it, by composition (§8).
 
 What this document fixes, for every implementation: the handler kinds
 (§1), the subscription (§2) and what it reports (§2.3), positions (§3), delivery
-(§4), the taking of a handler's outputs (§5), failures (§6), purged streams
+(§4), the taking of a handler's outputs (§5), failures (§6), deleted streams
 (§7), and what a host attaches and wraps (§8).
 
 ## 1. The handler kinds
@@ -405,11 +405,11 @@ A start does steps 3 and 4 for the streams on which something waits. No hearer l
 | the handler is suspended | stays, one for each event (C-2475) |
 | what it needs is away | stays |
 | the broker took the event | exactly that event's goes, never those before it: the broker may have refused one (C-2479) |
-| the stream is deleted | all go with their events; the purge event has one for each hearer (§7) |
+| the stream is deleted | all go with their events; the delete event has one for each hearer (§7) |
 | a start time was moved past the event since | the start passes over it, and removes it |
 
 **In the store** it is plain: entries are added, removed, and read by stream, hearer and "from here on, at most so many", in the running write; and the streams on which a hearer
-has entries are listed, by key, a page at a time. No cursor is held open while a handler or a broker is waited for. Who hears of an event, what a position, a dead letter or a purge
+has entries are listed, by key, a page at a time. No cursor is held open while a handler or a broker is waited for. Who hears of an event, what a position, a dead letter or a delete
 removes or adds, and what an import takes, is written once for every store.
 
 **One store, one program** `[proposed]`. The events and the records of a program's own handlers are in one store always,
@@ -478,7 +478,7 @@ failed event, and a stream is behind for no other reason than its position.
 - **Several subscriptions on one bus** each have their own positions and
   instances; one's failure or slowness holds none of the others.
 - **What says there is an event.** In process: the commit itself. Every
-  write that commits an event, whoever asked for it (a purge and the end of
+  write that commits an event, whoever asked for it (a delete and the end of
   a stream included), hands the bus the events it wrote. There is no list of
   recent changes beside the store. A
   call that is cancelled while its commit runs hands them over all the same. A
@@ -630,12 +630,12 @@ no handler folds it, and an operator's act on a handler is no business fact. An
 export of the store carries suspensions with the positions and the dead letters, and
 an import restores them, so a store moved keeps what suspended it.
 
-## 7. Purged streams
+## 7. Deleted streams
 
-A purge ends a stream's life and erases it, in ONE write, and waits for
+A delete ends a stream's life and erases it, in ONE write, and waits for
 nothing (decisions 14.68, 14.174 and 14.191). It is unconditional: no
 handler, message, suspension or dead letter holds it, there is no
-unfinished purge, no repeat that finishes one, and nothing of it to do at
+unfinished delete, no repeat that finishes one, and nothing of it to do at
 a start. An operator who wants to know first what is still undelivered
 looks ([admin.md](admin.md) §5); whether to go on is then the operator's,
 and asking them to confirm is their tool's.
@@ -649,10 +649,10 @@ and asking them to confirm is their tool's.
 Each handler's position and its suspensions stay.
 
 It leaves one `io.angzarr.v1.StreamDeleted`, the stream's only record. That is
-all or nothing: a purge that fails has erased nothing.
+all or nothing: a delete that fails has erased nothing.
 
-**The purge event.** The StreamDeleted stands at the next sequence that the
-stream had, with the purge write's EventMeta (its causation, the request's id or
+**The delete event.** The StreamDeleted stands at the next sequence that the
+stream had, with the delete write's EventMeta (its causation, the request's id or
 a handler's message, its correlation and recorded_at). It is an ordinary event at its own EventRef: that is what
 handlers are handed, what their outputs name as their cause and derive their
 ids from, and what a refusal of one of those outputs has for its trigger. It is
@@ -661,75 +661,75 @@ meta-event list ([event-receivers.md](event-receivers.md) §2.2), and is
 published and handed as any event. Whoever reads the stream is told by it that
 the stream was deleted, and at which sequence.
 
-**Every handler of the stream is handed the purge event**, and nothing else
-of it. A handler is owed it until its position is past the purge event,
+**Every handler of the stream is handed the delete event**, and nothing else
+of it. A handler is owed it until its position is past the delete event,
 wherever it was before: up to date, lagging, or never on the stream. The
 events it had not reached are gone, and their absence is not a gap or a
 miss (§16.4, item 5).
 
 - **How it is found.** By the paths that catch any stream up from the handler's
-  position (event-receivers.md §2, step 4): an arriving event (the purge is
+  position (event-receivers.md §2, step 4): an arriving event (the delete is
   one), its entry in the outbox at a start (§2.4), and a catch-up an operator asks. A read from a position before it finds the
   StreamDeleted alone.
-- **After a crash** the next start tells whoever had not heard: the purge event
+- **After a crash** the next start tells whoever had not heard: the delete event
   has entries in the outbox like any other (BUS-RUN-005; C-1548).
 - **A suspended handler** is handed it at the first start after its resume, or at a
   catch-up (C-0772).
 - **A handler that was not in the program** is handed it at a catch-up that an operator asks for, since
   the deleted stream has no next event ([readiness-admin.md](readiness-admin.md) §5).
 - **A handler that had failed on the stream** is handed it like any other: the
-  dead letters about its events are erased, and it goes on from the purge event.
-- **The stream's head stays one past its purge event**, so a catch-up compares a
-  purged stream truthfully: a handler that has not handled the purge event is
+  dead letters about its events are erased, and it goes on from the delete event.
+- **The stream's head stays one past its delete event**, so a catch-up compares a
+  deleted stream truthfully: a handler that has not handled the delete event is
   behind by it, one that has is level
   ([queries-and-subscriptions.md](queries-and-subscriptions.md) §1).
 - **A late copy** of an erased event is never
-  handed: the handler is handed the purge event if it is still owed it, and
+  handed: the handler is handed the delete event if it is still owed it, and
   nothing otherwise. Nothing is dead-lettered.
 
-**A step in flight when the purge lands.** Its answer is still sent, since the
-event did happen, and what the handler answers to the purge event can undo what
+**A step in flight when the delete lands.** Its answer is still sent, since the
+event did happen, and what the handler answers to the delete event can undo what
 that led to (C-1464; decision 14.221). A delete that the answer asks for is held
 back. The step's write is refused, since the
 stream it answers was deleted, and saves nothing; the handler is handed the
-purge event. An effect a reactor already ran outside is not undone; the purge event
+delete event. An effect a reactor already ran outside is not undone; the delete event
 is its occasion to clean up.
 
-**A handler's dead letters about the stream** that still stand when the purge event reaches it are erased then,
+**A handler's dead letters about the stream** that still stand when the delete event reaches it are erased then,
 before it is handed the event. That is the whole of
 the erasure for a handler with a store of its own (a distributed coordinator's,
-a remote runner's), whose dead letters the purge's write cannot reach. It is done when
+a remote runner's), whose dead letters the delete's write cannot reach. It is done when
 the event reaches its coordinator, suspended or not: a suspension holds the
 handing, never the erasure. Doing it again changes nothing.
 
-**What the purge event itself causes is sent as any message** (a policy's
+**What the delete event itself causes is sent as any message** (a policy's
 answer to it, a reactor's report). None of it is an
-event of the erased stream's, so the purge erases none of it. A refusal of
-one reaches its sender's refusal callback with the purge event as its
+event of the erased stream's, so the delete erases none of it. A refusal of
+one reaches its sender's refusal callback with the delete event as its
 trigger.
 
-**A message already sent** when the purge lands is its destination's. A
+**A message already sent** when the delete lands is its destination's. A
 refusal of it is told to the handler that sent it, as any refusal is, but
 without the contents of the event that led to it: the handler hears that the event
 was deleted (C-2298; [policies.md](policies.md) §3 and §4).
 
-**What is handed again after the purge** is the purge event alone. A refusal that a
+**What is handed again after the delete** is the delete event alone. A refusal that a
 crash kept from being answered is not told again, since its event is not handed
 again (C-2450). A dead letter that a handler in another process still holds, and that
 is put back before the news arrives there, is handled as any older event: its
 event is given whole, and a refusal of what it leads to as well.
 
 **The root is spent.** The root is the stream's incarnation, and from the
-purge's write on every input to a purged root but another purge is refused
-FAILED_PRECONDITION `ANGZARR_REASON_STREAM_PURGED` at load, before business
+delete's write on every input to a deleted root but another delete is refused
+FAILED_PRECONDITION `ANGZARR_REASON_STREAM_DELETED` at load, before business
 code and before the expected sequence is judged, so an input with an
 expected sequence and one without (sequence-finding) are refused alike, the
 sequence playing no part ([pipeline.md](pipeline.md) §3). Not a sequence
 conflict, because the client learns the true reason at once, and does not
 retry as ABORTED would invite it to. A new life is a new root; a derived root
 (`compute_root`, [identity-and-streams.md](identity-and-streams.md) §3.1)
-of a purged stream names the spent root and is never usable again, the
-accepted cost. A purge of a spent root writes nothing and tells no one
+of a deleted stream names the spent root and is never usable again, the
+accepted cost. A delete of a spent root writes nothing and tells no one
 again. Sequences never restart under a root, so an EventRef, an output id
 derived from it, a position and a stored causation each name one event for
 ever.
@@ -748,7 +748,7 @@ ever.
 A policy or a reactor may answer an event by having a stream
 deleted, the one it answers included (HANDLER-DELETE-002). It declares that it
 does, as it does any message it sends. A projector sends nothing. "Delete" here
-is what §7 calls a purge.
+is what §7 calls a delete.
 
 - **The carrier** is an ordinary Output: the `command` arm holds an `Any` of
   `io.angzarr.v1.DeleteStreamRequest`, which the handler lists in its sends. The
@@ -777,7 +777,7 @@ is what §7 calls a purge.
   the hops are counted on (C-2313).
 - **In a build that cannot delete** a program with a handler that declares
   deletes does not start, whatever else it does: it is refused with
-  `ANGZARR_REASON_DELETES_NOT_ENABLED`, which names the handler (HANDLER-DELETE-003,
+  `ANGZARR_REASON_HANDLER_DELETES_NOT_ENABLED`, which names the handler (HANDLER-DELETE-003,
   C-1349). So nothing is held back later. A target in another process may still be of
   such a build: its refusal is the event's failure, as above (C-1713).
 - **Costs, accepted.** Business code can destroy history. The target deletes for
@@ -926,7 +926,7 @@ broker is away.
   [NATS](https://docs.nats.io/learn/jetstream/publishing) drops a repeat within a window; RabbitMQ does not. Every handler
   skips it by its position, so nothing depends on that.
 - **A broker that is new to a store** is sent what is recorded from then on. Handlers read what is older from the source.
-- **The limit after a delete.** A copy that had read "6 waits" before another copy purged the stream may send 6 after the purge event. Handlers skip it, but the
+- **The limit after a delete.** A copy that had read "6 waits" before another copy deleted the stream may send 6 after the delete event. Handlers skip it, but the
   deleted content was on the broker.
 
 **Moving a component between configurations keeps its place**: its
@@ -959,7 +959,7 @@ The coordinator implements the same trait:
   angzarr-embedded's kernel), sent directly (§5) through `Handle` or
   `Record`; HandleRefusal on a refusal
   (policies.md §3-5).
-- **Purged streams** are their StreamDeleted as in §7, handed like any event;
+- **Deleted streams** are their StreamDeleted as in §7, handed like any event;
   dead letters are kept with the handler's records.
 
 One copy of the output rules: `check_outputs` and the stamping are
@@ -1112,7 +1112,7 @@ instances).
 
 `angzarr_bus::contract` is a test kit any implementation runs: a
 `Harness` gives the suite a bus over durable state it can drop and
-rebuild, a store to append to and purge, and adapters from the suite's
+rebuild, a store to append to and delete, and adapters from the suite's
 scripted sink and policy to the implementation's handler types; each
 check is a `pub async fn` over a harness, `bus_contract!` stamps a test
 per check. The checks:
@@ -1208,7 +1208,7 @@ skipped or swapped, a failure swallowed, no dead letter kept, a credit exceeded
 or undershot, a delay dropped or made nothing, a delivery nacked to make room,
 a commit that does not wake, a recovery that invents or misnumbers an event, a
 transport that mislabels a delivery, forgets what was unsettled or the
-positions, ignores a delay, drops a purged stream, ends on its own, ignores its
+positions, ignores a delay, drops a deleted stream, ends on its own, ignores its
 stop or ends the moment it is stopped with a delivery unsettled, or a bus that
 reports at the end of the serve. Each check must fail its flawed implementation
 (naming why) and pass the same wrapper with no flaw, so no check is green by
@@ -1284,7 +1284,7 @@ What the bus does above a transport is the same for every one:
 **The conformance suite** checks a transport for: a delivery carries its
 stream, sequence and ordering key, and an event equal to the store's; an unanswered delivery is delivered again after
 reopening, one answered done is not; one answered again later comes again no
-earlier than its delay, or than the queue's own (RabbitMQ, §8); a purged stream delivers its purge event, and nothing
+earlier than its delay, or than the queue's own (RabbitMQ, §8); a deleted stream delivers its delete event, and nothing
 else of it; a transport with nothing to deliver ends only when it is stopped; a
 stop takes nothing new and waits for the answers owed; a broker's keeps what is
 unanswered through a restart of its own, for each handler (every broker
@@ -1377,7 +1377,7 @@ that carried it, without duplicates.
    hands each book the same way, one call (§2). Then the event that arrived is
    handed as it came.
 4. **After each book** the position moves, and is written.
-5. **A miss** (the source has no sequence `s`, and no purge event stands in
+5. **A miss** (the source has no sequence `s`, and no delete event stands in
    for it, §7) stops the walk at `s`, never skipped (§15.5).
 6. **A failed call** ends the walk, the position before its event, after a few
    tries (§2.2, §6).

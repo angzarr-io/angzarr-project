@@ -160,7 +160,7 @@ caused it stays unhandled meanwhile ([policies.md](policies.md) §5).
   bug                 the message's own badness below: not sent again,
                       but a dead letter at once (BUS-STUCK-002).
   An answer, final    applied or duplicate; refused (policies.md §3).
-  The stream is over  FAILED_PRECONDITION ANGZARR_REASON_STREAM_PURGED,
+  The stream is over  FAILED_PRECONDITION ANGZARR_REASON_STREAM_DELETED,
                       checked before any expected sequence, or
                       ANGZARR_REASON_STREAM_ENDED: not sent again. A
                       command, a fact or a compensation, the event that

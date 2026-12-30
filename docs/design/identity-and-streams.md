@@ -143,17 +143,17 @@ component "a,b:c" (name ...,1:7,5:a,b:c,8:reminder,...) gives
 A delete that an event handler sends
 ([bus-interface.md](bus-interface.md) §7.1) takes the same reaction id, with
 `io.angzarr.v1.DeleteStreamRequest` as the type: the id its
-destination deduplicates on, as any input's, though a purged root
+destination deduplicates on, as any input's, though a deleted root
 already writes nothing again.
 
 The name never includes the handler's rules_version or anything else
 about its code, so a re-run reproduces the same ids (§7.4).
 
 The name holds no incarnation: the root is the stream's incarnation
-([bus-interface.md](bus-interface.md) §7). A purged root is spent and
-never written again, so no later event shares an EventRef with a purged
-one, and no output id derived from a purged event is derived again. The
-`StreamDeleted` a purge leaves is an event of its own, at the next sequence the
+([bus-interface.md](bus-interface.md) §7). A deleted root is spent and
+never written again, so no later event shares an EventRef with a deleted
+one, and no output id derived from a deleted event is derived again. The
+`StreamDeleted` a delete leaves is an event of its own, at the next sequence the
 stream had ([bus-interface.md](bus-interface.md) §7), so its outputs' ids
 derive from its EventRef as any event's do.
 
@@ -529,9 +529,9 @@ produce several events. Every backend also answers, by causation, what an
 event caused: the events whose recorded causation names it or an event of a
 given stream after a given sequence (the produced
 provenance of a CommandCause or a FactCause), and the dead letters that hold it. A
-purge removes the index's entries for the purged stream's own events and keeps
-the entry of the `StreamDeleted` it leaves, whose meta keeps the purge's
-causation; entries in other streams naming the purged stream's events are
+delete removes the index's entries for the deleted stream's own events and keeps
+the entry of the `StreamDeleted` it leaves, whose meta keeps the delete's
+causation; entries in other streams naming the deleted stream's events are
 those streams' and stay. Pointers run from downstream to
 upstream, as causation does; no recipient list is stored. How it is indexed is
 the backend's. On a hit the coordinator does not run business code: it answers
@@ -596,11 +596,11 @@ Accepted costs (decision 12.2):
   same type to the same stream (§7.4).
 - Deduplication lasts as long as the stream's history: an id that applied
   on a stream never applies on it again while its events are held. There
-  is no expiry and no retention window. A purge erases the stream's
+  is no expiry and no retention window. A delete erases the stream's
   command ids with the rest of its data and spends its root
   ([bus-interface.md](bus-interface.md) §7; decision 14.174), so a
-  command resent after a purge is refused FAILED_PRECONDITION
-  `ANGZARR_REASON_STREAM_PURGED`, with an expected sequence or without,
+  command resent after a delete is refused FAILED_PRECONDITION
+  `ANGZARR_REASON_STREAM_DELETED`, with an expected sequence or without,
   never applied again.
 
 ### 7.6 Refusals and failures leave nothing
@@ -624,7 +624,7 @@ rotating it never rewrites an event (decision 12.3).
 ## 9. Ending a stream
 
 ENDING keeps every event of a stream and refuses what follows, so it works in
-the default build, which has no purge. A PURGE erases the stream and spends
+the default build, which has no delete. A DELETE erases the stream and spends
 its root ([bus-interface.md](bus-interface.md) §7), its `StreamDeleted` saying
 that the data was erased, which a reader must be able to tell from an end.
 
@@ -634,7 +634,7 @@ that the data was erased, which a reader must be able to tell from an end.
 meta-event is a real event, appended to a stream and stamped
 like any other, but the framework's. It is told apart by TYPE: an EventPage's
 body is `oneof { google.protobuf.Any event; MetaEvent meta_event }` (decision
-14.106), and `StreamEnded` is in the `meta_event` arm. A purge's `StreamDeleted`
+14.106), and `StreamEnded` is in the `meta_event` arm. A delete's `StreamDeleted`
 is the framework's too, told by its type in the `event` arm.
 
 - An aggregate's fold never sees it. It is on the meta-event list
@@ -644,7 +644,7 @@ is the framework's too, told by its type in the `event` arm.
 - No input carries it: a CommandPage has no meta arm, so a command whose
   payload is a `StreamEnded` is an ordinary command of an unknown type.
 
-Every later input but a purge is refused FAILED_PRECONDITION
+Every later input but a delete is refused FAILED_PRECONDITION
 `ANGZARR_REASON_STREAM_ENDED` (arg `stream`), checked when it is loaded, before
 business code. A client is answered it; for an event handler's command an alert is
 raised that names it and the stream, and an event handler's fact so answered is
@@ -668,7 +668,7 @@ the page's meta_event arm. An answer with an event after a terminal meta-event
 `ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST`: the component's fatal bug, nothing of
 the answer recorded or sent. `StreamEnded` is listed in no emits and is not
 refused `ANGZARR_REASON_UNDECLARED_EVENT`; a `StreamDeleted` in an aggregate's
-answer is, since only a purge writes it.
+answer is, since only a delete writes it.
 
 `StreamEnded` is empty, so the answer's last `Any` packs `StreamEnded {}`. The
 generated answer of an aggregate offers `and_end()`, which appends it and takes no
@@ -689,7 +689,7 @@ calls no handler itself: each is handed the event through its own delivery path.
 ```text
   INVALID_ARGUMENT     the cover names no aggregate or root, or the request has
                        no id;
-  FAILED_PRECONDITION  the root was purged (ANGZARR_REASON_STREAM_PURGED);
+  FAILED_PRECONDITION  the root was deleted (ANGZARR_REASON_STREAM_DELETED);
   UNAVAILABLE          the append failed (ANGZARR_REASON_STORE_UNAVAILABLE):
                        call again.
 ```

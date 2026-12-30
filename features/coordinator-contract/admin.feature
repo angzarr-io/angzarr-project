@@ -92,5 +92,5 @@ Feature: Admin - the admin application forwards an operator's call; embedded's p
     Then the event is handed to "OrderSummary" as any event is, and the platform is told that it was handled
     And the dead letter has left the DLQ
 
-  # C-1473 (asking what a purge reached, of no stream) is retired: nothing
+  # C-1473 (asking what a delete reached, of no stream) is retired: nothing
   # follows what a delete caused afterwards.

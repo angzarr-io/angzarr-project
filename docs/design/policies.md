@@ -99,7 +99,7 @@ and a re-run across the change is answered DUPLICATE.
     until it is back (BUS-AWAY-001); one
     that meets a bug of its destination has it dead-lettered at once
     (BUS-STUCK-002). One to a stream that is over, answered
-    ANGZARR_REASON_STREAM_ENDED or ANGZARR_REASON_STREAM_PURGED, has it
+    ANGZARR_REASON_STREAM_ENDED or ANGZARR_REASON_STREAM_DELETED, has it
     dead-lettered at once too, a command as a fact, but holds nothing up: the
     policy moves on to the stream's next event (BUS-STUCK-008). It is not
     told: that is no refusal. One

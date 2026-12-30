@@ -122,12 +122,12 @@ malformed, refused at step 1, before deduplication or business code:
 A malformed input from a caller is answered INVALID_ARGUMENT by every
 coordinator RPC, and an input to an ended stream FAILED_PRECONDITION
 `ANGZARR_REASON_STREAM_ENDED`, checked at load, before business code
-([identity-and-streams.md](identity-and-streams.md) §9). An input to a purged (spent) root, from the
-purge's write on, is refused at load, before business code and before its
+([identity-and-streams.md](identity-and-streams.md) §9). An input to a deleted (spent) root, from the
+delete's write on, is refused at load, before business code and before its
 conflict mode is judged ([bus-interface.md](bus-interface.md) §7):
-FAILED_PRECONDITION `ANGZARR_REASON_STREAM_PURGED`, with an expected sequence
-or without, the expected sequence never judged (§5). A purge is neither
-refusal's: it purges an ended stream, and finds a spent root done, writing
+FAILED_PRECONDITION `ANGZARR_REASON_STREAM_DELETED`, with an expected sequence
+or without, the expected sequence never judged (§5). A delete is neither
+refusal's: it deletes an ended stream, and finds a spent root done, writing
 nothing ([bus-interface.md](bus-interface.md) §7.1). An input of a rooted type
 addressed to another stream than its root field names is malformed too,
 INVALID_ARGUMENT `ANGZARR_REASON_NOT_ITS_STREAM`, checked at step 5 by the
@@ -219,7 +219,7 @@ handler of the command judges the window, so its answer is an ordinary refusal
 or acceptance.
 
 Deduplication comes before the expected sequence (§2), so a second copy of a
-command that was applied is DUPLICATE, never a mismatch; a purged root is
+command that was applied is DUPLICATE, never a mismatch; a deleted root is
 judged before it too (§3).
 
 ## 6. Dispatch by verb and type
@@ -281,7 +281,7 @@ Angzarr dead-letters no fact a caller sends and keeps no state about one it
 did not record (decision 14.120). A fact an event handler sent is sent again
 a few times, and then its event is dead-lettered ([command-handling.md](command-handling.md)
 §3). One answered
-ANGZARR_REASON_STREAM_ENDED or ANGZARR_REASON_STREAM_PURGED has its event
+ANGZARR_REASON_STREAM_ENDED or ANGZARR_REASON_STREAM_DELETED has its event
 dead-lettered at once, and the handler goes on; one
 rejected as malformed is the handler's bug. The framework deduplicates on the
 fact_id, per addressed stream, before the handler runs, so a resent fact is
