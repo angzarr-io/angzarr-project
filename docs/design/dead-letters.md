@@ -88,7 +88,7 @@ Why it failed is exactly one of two things, and never text (decision 14.37):
   it was given the message and gave no answer. One that is away leaves no dead
   letter (`@BUS-AWAY-001`).
 - A target whose stream is over records `ANGZARR_REASON_STREAM_ENDED` or
-  `ANGZARR_REASON_STREAM_PURGED`: which of the two it was, and with the arg `stream`
+  `ANGZARR_REASON_STREAM_DELETED`: which of the two it was, and with the arg `stream`
   the target's stream. There is one dead letter for the event and the handler, however many of
   its messages met such a stream: its reasons have one entry for each stream (C-2521). One whose
   reasons are all of these two keys holds nothing up. It holds no

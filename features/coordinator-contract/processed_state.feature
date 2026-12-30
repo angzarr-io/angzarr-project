@@ -161,5 +161,5 @@ Feature: Deleting a stream - what goes, what stays, and which build can
 
     Examples:
       | state                                                | outcome                                                                                                               |
-      | holds events                                         | the call fails FAILED_PRECONDITION with reason ANGZARR_REASON_PURGE_NOT_ENABLED, and order "order-1" holds its events |
+      | holds events                                         | the call fails FAILED_PRECONDITION with reason ANGZARR_REASON_DELETE_NOT_ENABLED, and order "order-1" holds its events |
       | was deleted while the application was a delete build | the answer says that it is deleted, and nothing is changed                                                            |

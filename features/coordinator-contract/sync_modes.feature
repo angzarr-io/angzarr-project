@@ -266,4 +266,4 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     Given the application is a delete build
     And a CreateOrder command for order "order-1" was sent through HandleSync naming "OrderSummary", and its events are recorded
     When order "order-1" is deleted, and "OrderSummary"'s coordinator hears of that before it hands them over
-    Then the answer is accepted, and for "OrderSummary" it holds the error with reason ANGZARR_REASON_STREAM_PURGED, naming order "order-1"
+    Then the answer is accepted, and for "OrderSummary" it holds the error with reason ANGZARR_REASON_STREAM_DELETED, naming order "order-1"

@@ -26,7 +26,7 @@ Feature: Moving a store by export and import
       | SQLite | SQLite    | a dead letter of the projector "OrderSummary"                                                        | the dead letter is listed under the same id, with the same event, causes and number of failures                                   |
       | SQLite | SQLite    | an event of order "order-1" that the projector "OrderSummary" had still to handle                    | "OrderSummary" is handed it at this start, with no further event of the order                                                     |
       | SQLite | SQLite    | angzarr's suspension of the projector "OrderSummary", and an event of order "order-1" recorded since | "OrderSummary" is still suspended, and is not handed that event                                                                   |
-      | SQLite | SQLite    | the mark that order "order-2" was deleted                                                            | a command to order "order-2" is refused with reason ANGZARR_REASON_STREAM_PURGED                                                  |
+      | SQLite | SQLite    | the mark that order "order-2" was deleted                                                            | a command to order "order-2" is refused with reason ANGZARR_REASON_STREAM_DELETED                                                  |
       | SQLite | SQLite    | an event of order "order-1" that every handler had handled                                           | a projector that is new in the application is not handed it at this start                                                         |
 
   @parked
