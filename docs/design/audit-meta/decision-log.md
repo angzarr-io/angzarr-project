@@ -12370,3 +12370,24 @@ and of the ruling of 2026-12-27 on gRPC streams (605) the part on policies and p
   C-0958, C-1516 and C-2121 changed, C-2361 and the title of PLATFORM-CALL-002 changed,
   C-2570 to C-2574 new, C-0119 retired, and `[proposed]` C-0403 to C-0406, C-0408 and
   C-0556.
+
+**14.228 An operator may delete a stream of an aggregate that the application has
+given up.** The owner's ruling, 2026-12-29 (774).
+- It is the same call as for any other stream, in a build that can delete, and the
+  handlers of the program that is asked are told. Otherwise the events of a component
+  that was taken out could never be removed.
+- Cost, accepted: no business code is asked first, as there is none.
+- Cost, accepted with a plain warning (596): a program cannot tell an aggregate that was
+  given up from one that it lacks itself, as an older copy in a release does or a build
+  without the component. Asked, such a program deletes the stream, and a handler that only
+  another program has is not told until a catch-up. So the newest, full program is to be
+  asked.
+- `[proposed]`: an aggregate counts as given up when no component has it, here or in
+  another process, and the store has the stream that is named. Where the store has none,
+  the call is refused as before, since the name may be mistyped; for a root that never
+  existed the answer is the same. Nothing is declared: a list of old aggregates would be
+  one more thing to keep.
+- `[proposed]`: an operator's call alone does it, not a handler's delete, and there is
+  no such call to end the stream.
+- Consequences in the spec: C-2575 and C-2576 are new, under AGG-DELETE-001, whose title stays;
+  `bus-interface.md` §7, `admin.md` §1.
