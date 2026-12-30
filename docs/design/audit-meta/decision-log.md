@@ -12300,3 +12300,20 @@ holds nothing up.** The owner's rulings, 2026-12-29 (396, 748 to 750, 752). Repl
   `DeadLetterQueueService.DiscardDeadLetter` (753), rule MANAGE-DISCARD-001,
   C-2508; C-1029, C-1031 and C-1903 have rows for it. Only the entry and its alert go;
   a stream that waits still waits.
+
+**14.229 The ingester's program is its author's own, and calls by a generated client.** The
+owner's ruling, 2026-12-29 (784). Amends 14.224.
+- angzarr calls nothing of an ingester and gives its program no form. The generator makes a
+  client from the declaration, with one function for each fact, in the form of the aggregates'
+  client. Not one function of the author's that angzarr calls: a web server and many tasks at
+  once do not fit in it.
+- The place that a feed moves on to is said before the fact, so that a feed's call is the
+  same as any other's. It is saved with the fact.
+- The id is as in the aggregates' client (307, 308): required, unless the fact's type marks
+  the parts of one.
+- One fact in one save, by the client; the service takes several, so that the client may too one
+  day without a change to the wire. Accepted cost: a long file is taken in more slowly, and
+  the first of two facts from one record does not keep the feed's order.
+- Whoever runs the program starts it again after an error, and nothing tries a feed again by
+  itself.
+- Consequences in the spec: `ingesters.md` §1 to §3; C-2511, C-2513 and C-2518 reworded.

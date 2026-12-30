@@ -40,6 +40,13 @@ declaration; a command
 in them fails generation. Its descriptor (IngesterDescriptor) copies its
 sends ([component-descriptors.md](component-descriptors.md) §3).
 
+**angzarr calls nothing of an ingester.** Its author writes any program: a web server, the
+reader of a queue, one task or many. The program hands its facts in by a client that is
+generated from the declaration, in the form of an aggregate's client: a function for each
+fact in its sends, and none for any other message. The client opens no connection, and never
+sends again by itself. What starts the program again after an error is its author's, or
+Kubernetes' in a pod.
+
 ## 2. The buffer
 
 The ingester's program opens the source, reads it, and turns each record into a fact. It
@@ -62,13 +69,14 @@ as any message does (BUS-AWAY-001), and taking in goes on.
 and nothing slows the source down: a target that is away for long fills the disk. Watch
 `angzarr.outbox.entries` and `angzarr.outbox.oldest_age` under the ingester's name
 ([measures.md](measures.md)). When the database takes nothing more, `Ingest` answers
-UNAVAILABLE, nothing is confirmed, and the source keeps the record. The library tries a feed
-with a place again, with growing pauses; without one the program is told, and a webhook
-answers 503. The facts already in the buffer go on being sent, but removing them needs a
+UNAVAILABLE, nothing is confirmed, and the source keeps the record. The program is told, and
+does what its source needs: it reads a feed again from its place, and a webhook answers 503. The facts already in the buffer go on being sent, but removing them needs a
 little room too: make some.
 
-**Several records in one call** share one write. That is worth having for a burst from a file
-or a topic.
+**Several facts in one call** share one write. The generated client hands in one fact at a
+time: a record that becomes two facts sends the first with no feed and the last with the feed,
+so that after a crash between them both come again, and are recorded once. The first does not
+keep the feed's order.
 
 ## 3. The place in a feed
 
@@ -77,8 +85,11 @@ place is the source's own (an offset, a page token), and angzarr only keeps it. 
 be told, nothing is read: a feed is never started anew by mistake.
 
 A call says where its sender believes that the feed stands. If it stands elsewhere, another
-copy of the program was first, as in a release: `ANGZARR_REASON_POSITION_MOVED`, nothing is
-saved, and the library asks again.
+copy of the program was first, as in a release, or another task of it by mistake:
+`ANGZARR_REASON_POSITION_MOVED`, nothing is saved, and the program asks for the feed again. So
+one task reads a feed. After any other error too the program asks again: a call that was given
+up may have been saved. A place that lies before the present one is not refused, for angzarr
+cannot compare places: the records after it come again, and are recorded once.
 
 A source that keeps its own place, as a webhook's sender does, names no feed. It has no
 order of its own, so the facts for one stream keep the order in which they came, and those
@@ -87,7 +98,8 @@ for different streams do not wait for each other.
 **A record may come twice**, after a crash or a slow answer. Its fact has the record's own id
 ([identity-and-streams.md](identity-and-streams.md) §6.4), and its aggregate records it once.
 The id must be unique among all that is sent to one stream: a source whose ids may meet
-another's puts a prefix before them.
+another's puts a prefix before them. A fact whose type marks the parts of its id may go without
+one, as any fact may: two that are alike in them count as one, and the second is not recorded.
 
 ## 4. What the coordinator sets and checks
 

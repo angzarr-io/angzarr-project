@@ -38,14 +38,14 @@ Feature: An ingester - an outside feed's records, recorded as facts
   Scenario Outline: When the ingester's database takes nothing more, nothing is confirmed
     Given an ingester whose source is <source>, and whose store, <store>, takes nothing more
     When payment "pi_3" is handed in
-    Then it is not confirmed, <who tries again>, and an alert is raised that the store cannot be written
-    And once the store takes writes again, "pi_3" is recorded once
+    Then it is not confirmed, the ingester is told so, and an alert is raised that the store cannot be written
+    And once the store takes writes again, and the source has handed "pi_3" over once more, it is recorded once
 
     Examples:
-      | source                         | store      | who tries again                                                              |
-      | a feed whose place angzarr has | SQLite     | and it is handed in again by itself                                          |
-      | a feed whose place angzarr has | PostgreSQL | and it is handed in again by itself                                          |
-      | a webhook                      | SQLite     | and the ingester is told so, that the webhook's sender may send it once more |
+      | source                         | store      |
+      | a feed whose place angzarr has | SQLite     |
+      | a feed whose place angzarr has | PostgreSQL |
+      | a webhook                      | SQLite     |
 
   @ingester_delivery
   @C-2512
@@ -97,7 +97,7 @@ Feature: An ingester - an outside feed's records, recorded as facts
   Scenario: Of two copies that read the same feed, one takes in each record
     Given the payments "pi_1" and "pi_2" were confirmed, and two copies of "PaymentFeed" run during a release
     When the first has handed in "pi_3", and the second hands in "pi_3" as well
-    Then the second is refused with reason ANGZARR_REASON_POSITION_MOVED, and goes on after "pi_3"
+    Then the second is refused with reason ANGZARR_REASON_POSITION_MOVED, and finds the feed after "pi_3" once it asks again
     And PaymentSettled is recorded once for "pi_3"
 
   @ingester_delivery
@@ -198,7 +198,7 @@ Feature: An ingester - an outside feed's records, recorded as facts
       | what                                          | answer                                                |
       | a fact of a type that its sends do not list   | INTERNAL with reason ANGZARR_REASON_UNDECLARED_OUTPUT |
       | a fact that names no root                     | INVALID_ARGUMENT                                      |
-      | a fact with no id of its record               | INVALID_ARGUMENT                                      |
+      | a fact with no id, nor marked parts of one    | INVALID_ARGUMENT                                      |
       | a fact larger than the ingester's store takes | INTERNAL with reason ANGZARR_REASON_WRITE_TOO_LARGE   |
 
   @ingester_delivery
