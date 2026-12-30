@@ -216,9 +216,10 @@ C-2391 (`fact_flow.feature`) and C-2392 (`store_transfer.feature`).
 
 ### 4.1 The command bus
 
-Not built yet. A command or a fact for an aggregate in another process goes by a
-gRPC call, or over a command bus, NATS, as the platform chooses. Business logic
-is told no difference (C-2300).
+A command or a fact for an aggregate in another process goes by a gRPC call. There is
+also a command bus, over NATS. Build nothing new on it: it is removed once its last user
+has left it. Until then it works as follows, and business logic is told no difference
+(C-2300).
 
 It is request-reply with a queue group. The subject names the stream. One of the
 processes that hold the stream takes the message and calls its coordinator's

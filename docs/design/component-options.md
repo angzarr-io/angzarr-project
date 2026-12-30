@@ -282,9 +282,9 @@ stream by an aggregate and a root of it. A handler that was not generated and
 answers another output is refused at run time, `ANGZARR_REASON_UNDECLARED_OUTPUT`.
 
 Nothing looks for cycles at run time, but a chain of reactions is stopped once
-its causation depth passes a limit ([policies.md](policies.md) §2). Not built yet: the
-generator draws the graph of what is sent and followed, and warns of each cycle,
-naming it; a game loop is a legitimate one.
+its causation depth passes a limit ([policies.md](policies.md) §2). `angzarr lint app`
+warns of each cycle in the graph of what is sent and followed, naming it; a game loop
+is a legitimate one.
 
 ## 11. Refusals: the refusing side
 
@@ -393,8 +393,9 @@ the rest, each under a reason key ([reason-keys.md](reason-keys.md) §13; decisi
     in a generation of policies alone, a source that no     INPUT_AGGREGATE_ABSENT
       aggregate of the set owns
     a handler routed as the other kind (§7)                 HANDLER_KIND_MISMATCH
-  Not built yet: the generator warns of
+  The build warns of
     a handler that follows an event whose aggregate is generated elsewhere (§4)
+  `angzarr lint app` warns of
     a cycle in the graph of what is sent and followed (§10)
     a command with no Refuses (§6)
 ```
