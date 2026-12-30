@@ -516,7 +516,8 @@ message ReferenceBook {
 
 // region outcome
 // What the runtime did with one delivery of an accepted input, NEVER
-// persisted; answered beside the events (decision 14.105).
+// persisted; answered beside the events (decision 14.105). To an ingester's
+// program it says whether a fact was taken in (IngestResponse).
 // docs/design/pipeline.md §8.
 enum DeliveryOutcome {
   DELIVERY_OUTCOME_UNSPECIFIED = 0; // Not reported

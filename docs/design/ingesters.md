@@ -101,10 +101,27 @@ under the same key. The line is no stream: it has no events, no handler follows 
 operator's call reaches it by that key. So no aggregate may have an ingester's name:
 `ANGZARR_REASON_DUPLICATE_COMPONENT` at the start.
 
-**A record may come twice**, after a crash or a slow answer. Its fact has the record's own id
-([identity-and-streams.md](identity-and-streams.md) §6.4), and its aggregate records it once.
-The id must be unique among all that is sent to one stream: a source whose ids may meet
-another's puts a prefix before them.
+**A record may come twice**, after a crash or a slow answer, or because its source says it again.
+Its fact has the record's own id ([identity-and-streams.md](identity-and-streams.md) §6.4), and
+the ingester's database keeps the ids of the facts that were taken in, each written with its
+fact. A fact whose id is there is confirmed, its feed's place moves on, and it is neither saved
+nor sent, whichever stream or feed it now names. `IngestResponse` says for each fact whether it
+was taken in or known. So one record that is told again for another stream is still recorded once,
+which no aggregate can see to: each knows only its own streams.
+
+- **An id must be unique among all that one ingester hands in**, all its feeds together
+  `[proposed]`. A source whose ids may meet another's puts a prefix before them. A record that
+  gives two facts gives each an id of its own ("pi_3:debit", "pi_3:credit"); with one id the
+  second is taken for a repeat, and is answered DUPLICATE. An id made of the fact's marked parts
+  has the stream and the type in it, so facts for two streams have two.
+- **Ids are kept for 30 days** by the host's clock `[proposed]`, or as long as the host sets,
+  for ever included. Older ones go a few at a time, in the writes that take facts in, so an
+  ingester that takes nothing in keeps its last ones longer. After that a repeat is sent again,
+  and its aggregate still knows it if it names the same stream.
+- **What is kept is the `fact_id`** (§3.3 there), 16 bytes made of the outside id, never the
+  content and never the id's own text. It is personal data all the same where the outside id
+  names a person: who knows the outside id can find out that it came. It stays for those days
+  after the stream was deleted.
 
 ## 4. What the coordinator sets and checks
 
@@ -134,15 +151,16 @@ that an aggregate can take, and check in the ingester what can be checked there.
 **A target stream that is over** (ended or deleted) leaves a dead letter at once, and the feed
 goes on (BUS-STUCK-008). No release brings the stream back: put back, it ends the same way. Its dead letter
 holds the fact, unlike a handler's, which names the target and holds the event alone. Read the fact in its dead letter,
-do what has to be done, and throw it out: then nothing of it is left.
+do what has to be done, and throw it out: then nothing of it is left, its id included
+`[proposed]`, so that the source may send the record again, corrected.
 
 **A target stream that does not exist** is started by the fact, and the aggregate's logic
 decides. A fact with a wrong key starts a new stream, unless the aggregate checks for it.
 
 ## 6. What "removed" means
 
-angzarr keeps no history of what an ingester took in. Once its aggregate has recorded a fact,
-no query finds it in the buffer. On the disk that takes longer:
+angzarr keeps no history of what an ingester took in, but the ids of the last days (§3). Once its
+aggregate has recorded a fact, no query finds it in the buffer. On the disk that takes longer:
 
 - SQLite overwrites the bytes, but its log may still hold them until it is written over or the
   store is closed.
@@ -155,8 +173,10 @@ and measures hold types, ids and codes, and no content.
 
 **Accepted costs.** Each fact is written twice, in the buffer and in its aggregate's store. One
 feed sends one fact at a time. That a fact is bad is known only after the source was told that
-it is done. A database that is put back from an old backup has its feeds at old places: the
-records after them come again, and are recorded once.
+it is done. An id takes a row for its days, whether or not its record ever comes again. A
+database that is put back from an old backup has its feeds at old places, and does not know the
+ids that came later: the records after them come again, and are recorded once by the stream
+that they name.
 
 Prior art: Propulsion's ingester ("gather/consume data/events from
 outside the Bounded Context"), Event Modeling's translation pattern

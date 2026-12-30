@@ -59,8 +59,10 @@ Feature: An ingester - an outside feed's records, recorded as facts
 
     angzarr keeps where each feed stands, and the ingester asks before it reads.
     Where nobody can say, nothing is read: that is never taken for a feed that
-    was never read. A crash or a slow answer can bring a record twice; its
-    aggregate knows it by the record's own id.
+    was never read. A crash or a slow answer can bring a record twice, and a
+    source may tell one again for another stream. The ingester keeps the ids of
+    the last days' records, and never their content; after that the aggregate
+    still knows the record in the stream that has it.
 
   @ingester_delivery
   @C-1297
@@ -83,6 +85,36 @@ Feature: An ingester - an outside feed's records, recorded as facts
       | a feed whose place angzarr has | after "pi_4" was saved, and before that was confirmed                |
       | a webhook                      | after "pi_4" was saved, and before that was confirmed                |
       | a feed whose place angzarr has | after "pi_4" was recorded, and before it was removed from the buffer |
+
+  @ingester_delivery
+  @C-2590
+  Scenario Outline: A record that its source tells again later is not recorded again
+    Given an ingester whose source is <source>
+    And the payment "pi_4" was recorded for account "acc-1"
+    When its source hands over "pi_4" again, for account <account>, together with the new payment "pi_5"
+    Then "PaymentFeed" is told that "pi_4" was there already and "pi_5" was taken in
+    And only "pi_5" is recorded
+
+    Examples:
+      | source                         | account |
+      | a feed whose place angzarr has | "acc-1" |
+      | a feed whose place angzarr has | "acc-2" |
+      | a webhook                      | "acc-2" |
+
+  @ingester_delivery
+  @C-2591
+  Scenario: Of two calls that hand in one record at the same moment, one takes it in
+    Given an ingester whose source is a webhook, and two copies of it
+    When both are handed the payment "pi_5" at the same moment
+    Then one says that "pi_5" was taken in and the other that it was there already, and it is recorded once
+
+  @ingester_delivery
+  @C-2592
+  Scenario: A record is known for as long as its ingester keeps ids
+    Given an ingester whose source is a webhook, and which keeps ids for 30 days
+    And the payment "pi_4" was recorded for account "acc-1"
+    When 31 days later the payment "pi_5" is handed in, and after it "pi_4" again for account "acc-1"
+    Then the ingester's store no longer knew "pi_4", and "payment" has recorded it once
 
   @ingester_delivery
   @C-1299
@@ -173,6 +205,14 @@ Feature: An ingester - an outside feed's records, recorded as facts
     Given dead letter 41 of "PaymentFeed" holds the fact of "pi_3", on which aggregate "payment" fails, and the fact of "pi_4" waits behind it
     When the operator throws out dead letter 41
     Then the call fails FAILED_PRECONDITION with reason ANGZARR_REASON_DEAD_LETTER_ONLY_COPY, and dead letter 41 is as it was
+
+  @ingester_delivery
+  @C-2593
+  Scenario: A record whose dead letter was thrown out may be handed in again
+    Given the fact of "pi_3" was for an account's stream that was ended, and is in a dead letter of "PaymentFeed"
+    When the operator throws the dead letter out
+    And the source hands over "pi_3" again, corrected, for another account
+    Then "pi_3" is recorded for that account
 
   @INGEST-CALL-001
   Rule: Only the ingester's own program can hand facts in, and only facts that the ingester declares and that can be sent
