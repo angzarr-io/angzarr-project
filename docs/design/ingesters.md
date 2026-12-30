@@ -184,10 +184,12 @@ that an aggregate can take, and check in the ingester what can be checked there.
   stream, and for the same one, corrected, it would be dropped without a word.
 - **While its feed waits for it**, `DiscardDeadLetter` is refused,
   `ANGZARR_REASON_DEAD_LETTER_ONLY_COPY`, and names the fact's type, stream and id (C-2520). The same call with
-  `lose_only_copy` throws it out, and the feed goes on (C-2599) `[proposed]`. **Warning: read the fact first, and note it
-  elsewhere.** It may be a payment, and nothing brings it back: the feed's place is past it, so its source is not asked for
-  it again. All else is as without a feed: a try that is under way is waited for; look first whether another copy recorded it; and
-  if the source does hand the record in again, it is taken as new.
+  `lose_only_copy` throws it out, and the feed goes on (C-2599) `[proposed]`. **Put it back once more first. If that
+  answers handled, it is recorded. Look in its stream before you enter it by hand.** An earlier try may have
+  recorded it and been cut off before the ingester had noted that; entered by hand under another id, a payment
+  is recorded twice. **Warning: read the fact first, and note it elsewhere.** It may be a payment, and nothing
+  brings it back: the feed's place is past it, so its source is not asked for it again. All else is as without a
+  feed: a try that is under way is waited for; and if the source does hand the record in again, it is taken as new.
 - **Each time a fact is lost so**, with a feed or without, one line at WARN says it: the operator's call, the ingester, the feed, the fact's type,
   stream and id, and never its content (C-2599) `[proposed]`.
 - **Where its aggregate has left the program** it can be thrown out all the same. A start says what waits: one line at WARN for each aggregate that

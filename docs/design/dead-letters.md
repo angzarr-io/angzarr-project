@@ -185,6 +185,11 @@ The call answers each dead letter as it ends:
                    the failed event
 ```
 
+An ingester's fact, or an event that its handler went on past, may have left the DLQ by the time its turn ends without this
+try having handled it. It is then answered failed_again with `ANGZARR_REASON_DEAD_LETTER_NOT_FOUND` `[proposed]`: somebody threw it
+out, its stream was deleted, or another try handled it. The call does not know which, so look in the stream before you do anything
+by hand. A fact that somebody threw out is never answered handled.
+
 One that a message to a stream that is over left ends the same way when it is put back,
 unless the logic has changed: a corrected release may send elsewhere, or nothing (C-2504).
 

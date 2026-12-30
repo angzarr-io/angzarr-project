@@ -62,6 +62,9 @@ message ReplayedDeadLetter {
   int64 id = 1;
   oneof outcome {
     Handled handled = 2; // It has left the DLQ
+    // With ANGZARR_REASON_DEAD_LETTER_NOT_FOUND: it left the DLQ meanwhile, and
+    // this try did not handle it. Somebody threw it out, its stream was deleted,
+    // or another try handled it: look in the stream. [proposed]
     io.angzarr.v1.DeadLetterFailure failed_again = 3;
     Suspended suspended = 4; // Nothing was tried
   }
@@ -84,7 +87,9 @@ message DiscardDeadLetterRequest {
   // as a payment, has read it, and gives it up: nothing brings it back. The fact
   // goes with its dead letter, and its feed goes on. Of any other dead letter it
   // changes nothing. Set it for the one dead letter that was refused, never in
-  // a script for all. [proposed]
+  // a script for all.
+  // Put it back once more first. If that answers handled, it is recorded. Look
+  // in its stream before you enter it by hand. [proposed]
   bool lose_only_copy = 2;
 }
 
