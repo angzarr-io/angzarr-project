@@ -9,141 +9,356 @@ option java_multiple_files = true;
 option java_package = "io.angzarr";
 option ruby_package = "Angzarr";
 
-// The options that make a message a component, a command or a fact. What
-// belongs to a declaration is named by the fields of messages nested in it, so
-// protoc checks every name:
-//   a component's marker   Takes, Keeps (an aggregate's only), Follows, Sends;
+// The options by which an application declares its components, its commands and
+// its facts.
+//
+// A custom option is a value that you attach to a message or a field in a .proto
+// file, in the form `option (its.full.name) = {...};`. It says something about the
+// message to a tool that reads the file, here angzarr's code generator, and it is
+// never part of what is sent. Protocol Buffers describes custom options in
+// https://protobuf.dev/programming-guides/proto2/#customoptions (its proto3 guide
+// refers there). To use the ones below, import this file:
+//
+//   import "io/angzarr/v1/options.proto";
+//
+// The options that you write:
+//   on a message   (io.angzarr.v1.component)   it declares a component
+//                  (io.angzarr.v1.command)     it is a command
+//                  (io.angzarr.v1.fact)        it is a fact
+//   on a field     (io.angzarr.v1.root)        it says which stream is meant
+//                  (io.angzarr.v1.id_part)     it says which fact it is
+// An event carries none.
+//
+// What belongs to a declaration is named by the fields of messages nested in it, so
+// protoc finds a name that is wrong:
+//   a component            Takes, Keeps (an aggregate's only), Follows, Sends;
 //                          and, in an aggregate's, the name of each fact that it
 //                          takes and any aggregate may take, with an Emits in it
-//   a command, a fact      Emits, Refuses
+//   a command, a fact      Emits, Refuses (a command's only)
 //   an event               CommutesWith
-// Only the types of their fields mean something. The words, and what the
-// generator refuses: docs/design/component-options.md.
+// Only the types of these fields mean something. Their names and numbers are there
+// because Protocol Buffers asks for them. The words, and what the generator refuses:
+// docs/design/component-options.md.
 
-// Makes a message the marker of a component. The kind is a oneof, one arm for
-// each kind (docs/design/component-options.md §3).
+// What `option (io.angzarr.v1.component)` holds: the component's name, and exactly
+// one kind. protoc refuses two kinds, and the generator refuses none.
 message ComponentOptions {
-  // The component's ONE name (decision 14.87). Required: lower-case
-  // ASCII letters, digits and "-", starting with a letter.
+  // The name of the component itself: of the part of your application that runs.
+  // Configuration, logs and measures name the component by it. Required: lower-case
+  // ASCII letters, digits and "-", starting with a letter. No two components of an
+  // application have the same.
+  //
+  // An aggregate has a second name, `aggregate: {aggregate: "player"}`, for the
+  // streams that it owns. They are two names for two things, though they may be the
+  // same word.
+  //
+  // WARNING: never change the name of a policy, a projector, a reactor or an ingester
+  // that has run. How far it has come is stored under this name. Under another
+  // name it is a new component: it is given the events again from the first, and does
+  // again what it did for them, without an error.
   string component_name = 1;
+  // What kind of component it is. Write exactly one, with `{}` where it has nothing
+  // to say.
   oneof kind {
+    // It takes commands and facts, decides, and records events in streams of its own.
+    // It has the name of these streams: `aggregate: {aggregate: "player"}`.
     AggregateDecl aggregate = 2;
+    // It turns an aggregate's events into commands and facts for others: `policy: {}`.
     PolicyDecl policy = 3;
+    // It turns events into something to read, such as a list or a table:
+    // `projector: {}`.
     ProjectorDecl projector = 4;
+    // It does something outside for an aggregate's events, such as sending a mail:
+    // `reactor: {}`.
     ReactorDecl reactor = 5;
+    // It brings what happens outside in, as facts: `ingester: {}`. On hold: nothing
+    // is to be built on it yet.
     IngesterDecl ingester = 6;
   }
 }
 
-// An aggregate. Its marker's Takes names the commands and facts that it takes,
-// and Keeps its state. For each fact that any aggregate may take (its own
-// package declares none of them), a message nested in the marker with the
-// fact's name holds an Emits: the events that this aggregate may record for
-// it, empty for none. docs/design/component-options.md §7.
+// The kind `aggregate`: the component takes commands and facts, decides, and records
+// events in the streams that it owns. The messages nested in the declaration are
+//   Takes   the commands and facts that it takes
+//   Keeps   its state, one message, into which its events are folded; left out if it
+//           needs none
+//
+// ```proto
+// message Player {
+//   option (io.angzarr.v1.component) = {
+//     component_name: "player-aggregate"
+//     aggregate: {aggregate: "player"}
+//   };
+//   message Takes { Deposit deposit = 1; }
+//   message Keeps { PlayerState player_state = 1; }
+// }
+//
+// message Deposit {
+//   option (io.angzarr.v1.command) = {};
+//   message Emits { Deposited deposited = 1; }
+//   string player = 1 [(io.angzarr.v1.root) = true];
+//   int64 cents = 2;
+// }
+//
+// message Deposited { int64 cents = 1; }
+//
+// message PlayerState { int64 balance = 1; }
+// ```
+//
+// A fact that any aggregate may take, such as the scheduler's RecordAlarm, does not
+// say which events it leads to. An aggregate that takes one says it itself: a message
+// nested in its declaration, with the fact's name, holds an Emits, empty if it records
+// nothing. docs/design/component-options.md section 7.
 message AggregateDecl {
-  // The aggregate of the event stream it owns. Required; carried by the
-  // aggregate's angzarr.io/aggregate label.
+  // The name of the streams that this aggregate owns: "player" is the aggregate of
+  // every player's stream. It is stored with every event, whoever sends a command or
+  // follows an event names the aggregate by it, and the root of a stream with a
+  // natural key is made from it. Required: ASCII letters, digits, "-" and "_",
+  // starting with a letter. No two aggregates of an application have the same.
+  //
+  // It is not the component's name, `component_name`, which names the part that runs.
+  //
+  // WARNING: never change it once events are stored. Under another name no stream is
+  // found again: each looks as if nothing had ever happened in it, without an error.
+  // The message that declares the aggregate may be renamed, since its name is not
+  // stored: leave this one as it is.
   string aggregate = 1;
 }
 
-// A policy. Its marker's Follows names the events that it is told of, and Sends
-// the messages that it may send.
+// The kind `policy`: the component is given the events of one aggregate and answers
+// with commands and facts for others. It translates and decides nothing. The messages
+// nested in the declaration are
+//   Follows   the events that it is given
+//   Sends     the commands and facts that it may send
+//
+// ```proto
+// message PlayerTablePolicy {
+//   option (io.angzarr.v1.component) = {
+//     component_name: "policy-player-table"
+//     policy: {}
+//   };
+//   message Follows { SeatPaid seat_paid = 1; }
+//   message Sends { TakeSeat take_seat = 1; }
+// }
+// ```
+//
+// SeatPaid is an event of the player, and TakeSeat a command that the table takes.
 message PolicyDecl {}
 
-// A projector. Its marker's Follows names the events that it is told of.
+// The kind `projector`: the component is given the events of one aggregate or of
+// several, and makes something to read of them, such as a list in a database. It sends
+// nothing. The message nested in the declaration is
+//   Follows   the events that it is given
+//
+// ```proto
+// message Balances {
+//   option (io.angzarr.v1.component) = {
+//     component_name: "projector-player-balances"
+//     projector: {}
+//   };
+//   message Follows {
+//     Deposited deposited = 1;
+//     SeatPaid seat_paid = 2;
+//   }
+// }
+// ```
 message ProjectorDecl {}
 
-// A reactor (decision 14.173). Its marker has Follows and Sends, as a policy's.
+// The kind `reactor`: the component is given the events of one aggregate, does
+// something outside for each, such as sending a mail, and may send commands and facts
+// about it. The messages nested in the declaration are
+//   Follows   the events that it is given
+//   Sends     the commands and facts that it may send; left out if it sends none
+//
+// ```proto
+// message ReceiptMailer {
+//   option (io.angzarr.v1.component) = {
+//     component_name: "reactor-player-receipt"
+//     reactor: {}
+//   };
+//   message Follows { Deposited deposited = 1; }
+//   message Sends { RecordReceiptSent record_receipt_sent = 1; }
+// }
+// ```
+//
+// docs/design/reactors.md.
 message ReactorDecl {
-  // Whether every effect it runs tolerates running again (an idempotency
-  // key passed to the outside system, say). Set, it implements no verdict
-  // capability: its coordinator answers DELIVER in Verdict's place, with
-  // no call, and every delivery, a redelivery included, runs the effect.
-  // Unset, the default, it answers ReactorService.Verdict before every
-  // effect. docs/design/reactors.md §3.
+  // Whether what it does outside may be done twice without harm, for example because
+  // the other system recognises a request that it has had: `reactor: {idempotent:
+  // true}`.
+  //
+  // Left out, the reactor has a second function, the verdict. It is called before
+  // each effect and says whether the effect is still to be done. Set to true, it has
+  // none, and the effect is done each time the event is given, also when it is given
+  // again. docs/design/reactors.md section 3.
   bool idempotent = 1;
 }
 
-// An ingester (decision 14.173; on hold, not normative). Its marker's Sends
-// names the facts that it may record; it follows nothing, since an outside feed
-// wakes it (docs/design/ingesters.md).
+// The kind `ingester`: the component reads what happens in a system outside, such as a
+// bank's statement, and records it as facts. It follows no event, since the outside
+// wakes it. The message nested in the declaration is
+//   Sends   the facts that it may record; it sends no command
+//
+// ```proto
+// message BankPayments {
+//   option (io.angzarr.v1.component) = {
+//     component_name: "ingester-bank-payments"
+//     ingester: {}
+//   };
+//   message Sends { RecordPayment record_payment = 1; }
+// }
+// ```
+//
+// On hold, not normative: docs/design/ingesters.md.
 message IngesterDecl {}
 
-// Marks a message as a COMMAND: a request its aggregate decides and may
-// refuse (decision 14.91). One aggregate takes it. A message carries (command)
-// or (fact), never both. Its Emits names the events that it may record, and its
-// Refuses the refusals that it may be answered with.
-// docs/design/component-options.md §6.
+// What `option (io.angzarr.v1.command)` holds. It is mostly empty: `= {}`.
 message CommandOptions {
-  // How a stale expected sequence is judged; unset is STRICT (decision
-  // 14.122). docs/design/pipeline.md §5.
+  // What becomes of the command if its sender names the sequence that it expects the
+  // stream to be at, and the stream has gone on since. Left out, the command is not
+  // carried out. docs/design/pipeline.md section 5.
   ConflictMode conflict = 1;
 }
 
-// How the coordinator judges a client's command whose expected sequence is not
-// the head (decision 14.122); an event handler's command states none. docs/design/pipeline.md §5.
+// How the coordinator judges a client's command whose expected sequence is not the
+// stream's head. An event handler's command names no sequence.
+// docs/design/pipeline.md section 5.
 enum ConflictMode {
-  // STRICT: anything but the head is ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH.
+  // Strict: the command is not carried out, and its sender is answered
+  // ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH.
   CONFLICT_MODE_UNSPECIFIED = 0;
-  // The handler decides at the head, handed the window to resolve.
+  // The aggregate decides at the head. It is given the events that the sender had not
+  // seen, to resolve the conflict itself.
   CONFLICT_MODE_AGGREGATE_HANDLES = 1;
-  // Accepted at the head when every (window, command) event pair commutes.
+  // The command is accepted at the head if each event that the sender had not seen
+  // commutes with each event of the command (an event's CommutesWith).
   CONFLICT_MODE_COMMUTATIVE = 2;
 }
 
-// Marks a message as a FACT: something that already happened, which its
-// aggregate records and cannot refuse (decision 14.91). Its Emits names the
-// events that it may record; a fact that any aggregate may take has none, and
-// each aggregate that takes it names them (AggregateDecl). docs/design/component-options.md §7.
+// What `option (io.angzarr.v1.fact)` holds: nothing, `= {}`.
 message FactOptions {}
 
 extend google.protobuf.MessageOptions {
-  // angzarr's extension range is 50100-50199, its numbers contiguous from
-  // 50100 across every extended options message (MessageOptions and
-  // FieldOptions here, EnumValueOptions in reasons.proto, FileOptions in the
-  // child protocol): component 50100, command 50101, fact 50102, root 50103,
-  // id_part 50104, reason 50105, child_protocol 50106. angzarr-build
-  // holds the next five, in package io.angzarr.codegen.v1 (its
-  // crates/angzarr-codegen/proto/io/angzarr/codegen/v1/codegen.proto):
-  // field 50107 (FieldOptions), message 50108 (MessageOptions), value 50109
-  // (EnumValueOptions), enumeration 50110 (EnumOptions), choice 50111
-  // (OneofOptions).
+  // The numbers of angzarr's options are 50100 to 50199, given out without a gap from
+  // 50100, across every kind of option (MessageOptions and FieldOptions here,
+  // EnumValueOptions in reasons.proto, FileOptions in the child protocol): component
+  // 50100, command 50101, fact 50102, root 50103, id_part 50104, reason 50105,
+  // child_protocol 50106. angzarr-build holds the next five, in package
+  // io.angzarr.codegen.v1 (its
+  // crates/angzarr-codegen/proto/io/angzarr/codegen/v1/codegen.proto): field 50107
+  // (FieldOptions), message 50108 (MessageOptions), value 50109 (EnumValueOptions),
+  // enumeration 50110 (EnumOptions), choice 50111 (OneofOptions).
+
+  // Makes the message the declaration of a component: an aggregate, a policy, a
+  // projector, a reactor or an ingester. The message is read by angzarr's code
+  // generator, which writes the interface that you implement. It is a declaration and
+  // never sent, so it has no fields of its own, only nested messages that name what
+  // the component takes, keeps, follows and sends.
+  //
+  // ```proto
+  // message Player {
+  //   option (io.angzarr.v1.component) = {
+  //     component_name: "player-aggregate"  // the component's name
+  //     aggregate: {aggregate: "player"}    // its kind, and the name of its streams
+  //   };
+  //   message Takes { Deposit deposit = 1; }          // a command
+  //   message Keeps { PlayerState player_state = 1; }  // its state
+  // }
+  // ```
+  //
+  // The kinds are `aggregate: {aggregate: "..."}`, `policy: {}`, `projector: {}`,
+  // `reactor: {}` and `ingester: {}`. AggregateDecl, PolicyDecl, ProjectorDecl,
+  // ReactorDecl and IngesterDecl each show an example.
+  //
+  // WARNING: two names here are stored, and are never changed once the component has
+  // run: the name of an aggregate's streams, and the `component_name` of every other
+  // kind. The message's own name is not stored and may be changed.
+  //
+  // What a custom option is: https://protobuf.dev/programming-guides/proto2/#customoptions
+  // The rules: docs/design/component-options.md.
   ComponentOptions component = 50100;
+
+  // Makes the message a command: a request, which an aggregate decides on and may
+  // refuse. One aggregate takes it, and names it in its Takes. A message is a command
+  // or a fact, never both. The messages nested in it are
+  //   Emits     the events that it may lead to
+  //   Refuses   the refusals that it may be answered with
+  //
+  // ```proto
+  // message Withdraw {
+  //   option (io.angzarr.v1.command) = {};
+  //   message Emits { Withdrawn withdrawn = 1; }
+  //   message Refuses { InsufficientFunds insufficient_funds = 1; }
+  //   string player = 1 [(io.angzarr.v1.root) = true];
+  //   int64 cents = 2;
+  // }
+  // ```
+  //
+  // docs/design/component-options.md section 6.
   CommandOptions command = 50101;
+
+  // Makes the message a fact: something that has already happened, which an aggregate
+  // records and cannot refuse. A message is a command or a fact, never both. The
+  // message nested in it is
+  //   Emits   the events that it may lead to
+  //
+  // ```proto
+  // message RecordPayment {
+  //   option (io.angzarr.v1.fact) = {};
+  //   message Emits { PaymentRecorded payment_recorded = 1; }
+  //   string player = 1 [(io.angzarr.v1.root) = true];
+  //   string payment = 2 [(io.angzarr.v1.id_part) = true];
+  //   int64 cents = 3;
+  // }
+  // ```
+  //
+  // A fact that any aggregate may take has no Emits: each aggregate that takes it names
+  // the events (AggregateDecl). docs/design/component-options.md section 7.
   FactOptions fact = 50102;
 }
 
 extend google.protobuf.FieldOptions {
-  // On ONE field of a (command) or (fact) message: the field that names its
-  // stream's root (the owner's ruling R9, 2026-12-10; decision 14.150). The
-  // Cover addresses the input (decision 14.179); this field fills the
-  // Cover's root in generated code and lets the receiving component library
-  // check that the payload agrees with the stamped Cover (decision 14.180). Its type says how: a `string` field is a natural key, the root
-  // compute_root(the type's aggregate, the key)
-  // (docs/design/identity-and-streams.md §3.1); an io.angzarr.v1.UUID
-  // field is the root itself. Any other type, a repeated or map field, a
-  // oneof member, two marked fields, or a mark on a message that is neither
-  // a command nor a fact fails generation. Generated senders derive the
-  // root from it (typed roots); the receiving component library refuses an input whose
-  // payload disagrees with its Cover (ANGZARR_REASON_NOT_ITS_STREAM). Unmarked, a sender names the
-  // root itself, as a typed root of the aggregate.
+  // Marks the field of a command or a fact that says which stream it is for: which
+  // player, which order. Generated code addresses the message by it, and the
+  // aggregate's side refuses a message whose field and address disagree
+  // (ANGZARR_REASON_NOT_ITS_STREAM).
+  //
+  // ```proto
+  // string player = 1 [(io.angzarr.v1.root) = true];
+  // ```
+  //
+  // The field's type says how. A string is a natural key: the stream's root is worked
+  // out from it and from the name of the aggregate's streams
+  // (docs/design/identity-and-streams.md section 3.1). An io.angzarr.v1.UUID is the
+  // root itself. Without a marked field, the sender names the root itself.
+  //
+  // Refused by the generator: another type, a repeated or a map field, a member of a
+  // oneof, two marked fields in one message, and a mark in a message that is neither a
+  // command nor a fact.
+  //
   // WARNING: a natural key must hold nothing personal: the root made from it
   // is in every event for good, and in every log and trace, in clear.
-  // docs/design/component-options.md §15.
+  // docs/design/component-options.md section 15.
   bool root = 50103;
-  // On fields of a (fact) message: together they say which fact it is, when
-  // its sender gives no external_id. The sender's component library derives the fact_id from
-  // the stream, the fact's type and these fields alone, so what may rightly
-  // be reported twice must differ in one of them. A mark on a message that is
-  // not a fact fails generation.
+
+  // Marks the fields of a fact that together say which fact it is, for a sender that
+  // gives it no id of its own. A fact that is told twice is recorded once: two are the
+  // same if they are of one type, for one stream, and equal in these fields. So what
+  // may rightly happen twice must differ in one of them.
+  //
+  // ```proto
+  // string payment = 2 [(io.angzarr.v1.id_part) = true];
+  // ```
+  //
+  // Refused by the generator: a mark in a message that is not a fact.
   bool id_part = 50104;
 }
 
 // region refusals
-// Refusals (decisions 14.82 and 14.124): a command names its typed refusal
-// messages in its Refuses, one message per refusal. A refusal is
-// an OK answer in the refused arm, never a status; one the command does not
-// list is a bug (ANGZARR_REASON_UNDECLARED_REFUSAL). A refused command an
-// event handler sent comes back to its one refusal callback, HandleRefusal.
-// docs/design/component-options.md §11 and §12; docs/design/policies.md §3.
+// A command names in its Refuses the messages that it may be refused with, one message
+// for each reason. A refusal is an answer, not an error: the call succeeds, and the
+// answer holds the refusal. A refusal that the command does not name is a bug
+// (ANGZARR_REASON_UNDECLARED_REFUSAL). If an event handler sent the command, the
+// refusal comes back to the handler, to its one function for refusals, HandleRefusal.
+// docs/design/component-options.md sections 11 and 12; docs/design/policies.md section 3.
 // endregion
