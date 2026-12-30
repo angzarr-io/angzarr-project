@@ -124,3 +124,11 @@ Feature: Ended and deleted streams
       | was deleted, and "TableList" was told | "table" "t-1" | answers that it is deleted                                      | nothing is written, and "TableList" is handed nothing                              |
       | holds events                          | "tabel" "t-1" | fails INVALID_ARGUMENT, naming the aggregate "tabel" as unknown | nothing is written, and "TableList" is handed nothing                              |
       | holds events                          | "table" "t-9" | fails INVALID_ARGUMENT, naming the aggregate "table" as unknown | nothing is written, and "TableList" is handed nothing                              |
+
+  @C-2576
+  Scenario: A stream of an aggregate that another process has is not deleted here
+    # The aggregate is not given up: its owner is there to be asked.
+    Given the application is a delete build, and its aggregate "table" has moved to another process, which leaves "table" "t-1" in the store here
+    When a person asks for "table" "t-1" to be deleted
+    Then the call fails INVALID_ARGUMENT, naming the aggregate "table" as unknown
+    And "table" "t-1" holds its events

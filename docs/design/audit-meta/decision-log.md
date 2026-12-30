@@ -12340,9 +12340,14 @@ file, as the file goes before the default.** The owner's rulings, 2026-12-26 and
 **14.228 An operator may delete a stream of an aggregate that the application has
 given up.** The owner's ruling, 2026-12-29 (774).
 - It is the same call as for any other stream, in a build that can delete, and the
-  stream's handlers are told as usual. Otherwise the events of a component that was
-  taken out could never be removed.
+  handlers of the program that is asked are told. Otherwise the events of a component
+  that was taken out could never be removed.
 - Cost, accepted: no business code is asked first, as there is none.
+- Cost, accepted with a plain warning (596): a program cannot tell an aggregate that was
+  given up from one that it lacks itself, as an older copy in a release does or a build
+  without the component. Asked, such a program deletes the stream, and a handler that only
+  another program has is not told until a catch-up. So the newest, full program is to be
+  asked.
 - `[proposed]`: an aggregate counts as given up when no component has it, here or in
   another process, and the store has the stream that is named. Where the store has none,
   the call is refused as before, since the name may be mistyped; for a root that never
@@ -12350,5 +12355,5 @@ given up.** The owner's ruling, 2026-12-29 (774).
   one more thing to keep.
 - `[proposed]`: an operator's call alone does it, not a handler's delete, and there is
   no such call to end the stream.
-- Consequences in the spec: C-2575 is new, under AGG-DELETE-001, whose title stays;
+- Consequences in the spec: C-2575 and C-2576 are new, under AGG-DELETE-001, whose title stays;
   `bus-interface.md` §7, `admin.md` §1.
