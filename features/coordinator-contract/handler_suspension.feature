@@ -80,7 +80,8 @@ Feature: Handler suspension - what holds a handler back until an operator resume
 
     angzarr cannot know whether the cause is gone. The resume itself hands over
     nothing. While the handler is suspended, what it has yet to handle stays noted
-    (BUS-RUN-005), so the first start after the resume gives it. A failed event
+    (BUS-RUN-005), so the first start after the resume gives it. On a database server a
+    copy that stands looks for what waits, and so finds it without a start: C-2597. A failed event
     that is a dead letter with nothing behind it is not among this: neither the resume nor a
     start brings it, as if there had been no suspension (C-1478). When it suspends a handler:
     BUS-STUCK-006.
@@ -120,6 +121,7 @@ Feature: Handler suspension - what holds a handler back until an operator resume
   @handler_suspension
   @C-2287
   Scenario Outline: A resume leaves a quiet stream alone
+    # In an application that is alone on its store. With several copies: C-2597.
     Given <handler> of aggregate "order", which angzarr suspended after it had failed on the OrderPlaced event of order "order-1"
     And order "order-2" recorded OrderPlaced while it was suspended
     And a corrected release of <handler> runs
@@ -157,12 +159,20 @@ Feature: Handler suspension - what holds a handler back until an operator resume
     When the dead letter is put back
     Then "OrderSummary" handles that event
 
+  @handler_suspension
+  @C-2597
+  Scenario: With several copies, what waited during a suspension comes by itself after the resume
+    Given two copies of an application over one store, a database server, with the projector "OrderSummary" of aggregate "order", which angzarr suspended
+    And order "order-2" recorded OrderPlaced while it was suspended
+    When an operator resumes "OrderSummary", no copy is started, and no order records anything more
+    Then "OrderSummary" is handed OrderPlaced of order "order-2", once
+
   @BUS-STUCK-004
   Rule: A person can suspend a handler on one stream, or on all streams of one kind of aggregate; it is given nothing from there until it is resumed, even after a restart, and then everything that waited comes, in order, at each stream's next event or the program's next start; a caller waiting for it is told at once
 
     Only an operator may stop more than one stream, and stopping must lose nothing.
-    That a caller is told is shown by C-1458, and what a start brings after a
-    resume by C-2475.
+    That a caller is told is shown by C-1458, what a start brings after a
+    resume by C-2475, and what comes without one on a database server by C-2597.
 
   @handler_suspension
   @parked

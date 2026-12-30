@@ -70,8 +70,8 @@ that an alarm is due: `RecordAlarmDue`, naming the alarm and the sequence of the
 moved: a due that names any but the alarm's latest setting, or one that has
 fired or been cancelled, is passed over. Otherwise the scheduler records
 `AlarmFired`, which names the target, and a policy that follows it sends that
-target `RecordAlarm`. A crash between any two of these steps is mended at the next start, since
-each is an event that is given again as any other (BUS-RUN-005; C-2467). The scheduler has nothing
+target `RecordAlarm`. A crash between any two of these steps is mended at the next start, or by a copy that stands, since
+each is an event that is given again as any other (BUS-RUN-005; C-2467, C-2596). So two copies of the scheduler, as in a release, are safe. The scheduler has nothing
 of its own for it.
 
 `RecordAlarm` is a fact that any aggregate may take; one that does lists it in

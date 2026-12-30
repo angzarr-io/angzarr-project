@@ -12519,3 +12519,21 @@ owner's ruling, 2026-12-29 (784). Amends 14.224.
 - Accepted: health says that the program answers, not that it reads its source. Kubernetes has no
   better answer, and a report of the program's own would be one more thing to write and to trust.
 - Consequences in the spec: `ingesters.md` §4 and §6; C-2519 is no longer parked.
+
+**14.236 A copy that stands takes up what another left for the handlers inside the program.** The
+owner's ruling, 2026-12-30 (788). Amends 14.206 for a store that other copies use, and 697 ("no timer").
+- The look that sends to a broker what a copy left (rulings 727 and 728) is each handler's too:
+  every 10 seconds, 256 streams at a time, taken up at the second look that finds the same event waiting.
+- Only where other copies may use the store. The store says so itself: `Store::is_shared` `[proposed]`.
+  A file has one copy, so there is no look and no timer.
+- A reactor without a broker records its start on such a store, and a policy notes there that it
+  compensates: another copy may be at the event `[proposed]`. The cost: a small write before each act, a read
+  before each try of a command, and, after a crash, a wait until the start has run out, for a
+  single copy as well.
+- A suspended handler's streams are not opened, and go on by themselves after the resume. A dead letter is
+  not tried by the look.
+- Not a lease for each stream, nor a sign of life of each copy: either is a write all the time.
+- Accepted: what waits behind 256 others waits 20 seconds longer; logic slower than some 20
+  seconds is run by the second copy too; twice the tries and alerts while a target is away.
+- Consequences in the spec: `bus-interface.md` §2.4, `reactors.md` §6, `policies.md` §5,
+  `event-receivers.md` §1.2 and §4.1; C-2596, C-2597 and C-2598 new.

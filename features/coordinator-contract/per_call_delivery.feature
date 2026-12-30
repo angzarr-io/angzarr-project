@@ -9,8 +9,9 @@ Feature: What a handler is told when a stream is deleted or ended
   Rule: Every handler of a deleted stream is told, after a crash at the next start, one that was not in the program when an operator asks for it, and from then on is given nothing of that stream; what angzarr kept for it there is gone, but what other streams recorded because of it stays
 
     It has copies of its own to erase, and the events that it missed no
-    longer exist. One that is suspended is told at the first start after its
-    resume, or when an operator asks. The events of other streams are a record of their own. Until the
+    longer exist. After a crash it may be told sooner than at the next start, by another
+    copy on a database server: BUS-RUN-005. One that is suspended is told at the first start after its
+    resume, there by itself soon after it, or when an operator asks. The events of other streams are a record of their own. Until the
     handler's coordinator hears of the delete, the handler may still be given
     an older event. Its dead letters in another store than the stream's go
     then too.

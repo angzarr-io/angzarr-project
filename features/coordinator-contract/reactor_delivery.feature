@@ -109,7 +109,9 @@ Feature: A reactor asks before it acts
     be: only an answer that it failed frees the event at once. The cost: after
     that, and after a copy's death, the event waits for a while. A copy that was held up for longer than that, and then goes on, may
     act a second time, so the outside is given the same key with every try. A
-    reactor that no broker feeds has one copy, and waits for none.
+    reactor that no broker feeds, in a program that is alone on its store, has one copy,
+    and waits for none. On a database server other copies may come to its event at a look
+    (BUS-RUN-005), so there it is as behind a broker, for a single copy too: C-2598.
     What is saved of two copies' work: BUS-ORDER-004.
 
   @reactor_delivery
@@ -244,6 +246,20 @@ Feature: A reactor asks before it acts
       | event bus |
       | NATS      |
       | RabbitMQ  |
+
+  @reactor_delivery
+  @C-2598
+  Scenario Outline: Of two copies that no broker feeds, one makes the booking that a third left
+    Given two copies of an application over one store, a database server, with "ShipmentBooker" beside its aggregate
+    And a third had recorded the order's "OrderPlaced", and was gone for good before it did anything more
+    When both come to the event, and the first to ask <first>
+    Then the shipment is booked once
+    And the second is asked for its verdict only <when>, if at all
+
+    Examples:
+      | first                             | when                                       |
+      | books it                          | after the first is done                    |
+      | dies before it has booked it      | once the first can no longer be at work    |
 
   @reactor_delivery
   @parked

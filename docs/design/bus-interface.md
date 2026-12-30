@@ -231,7 +231,7 @@ handling up to it. A transport that needs a caught-up moment of its own
 **A stop, a crash and a start** are BUS-RUN-001, -002 and -005. The bus works for
 the time that its platform gives, and then what still runs is cut off, as a crash
 would. No mark says how the last run ended. What was cut off is given again by
-itself, at the next start or with its stream's next event: the outbox has an entry
+itself, at the next start, with its stream's next event, or by a copy that stands (§2.4): the outbox has an entry
 for each such event since it was recorded
 ([event-receivers.md](event-receivers.md) §1.2). A start searches no stream.
 
@@ -415,11 +415,22 @@ removes or adds, and what an import takes, is written once for every store.
 **One store, one program** `[proposed]`. The events and the records of a program's own handlers are in one store always,
 so one write covers the position and the entries. That store belongs to one program and its copies. Two different programs on one
 store are not supported: the one that records an event makes entries for its own hearers, and no start tells a handler of the other. A SQLite file has one copy at a time: a second would take up at its start what the first is
-at work on. Only one of them saves it (STORE-KEEP-003), but a reactor may act twice, since it records no start there.
+at work on. Only one of them saves it (STORE-KEEP-003), but a reactor may act twice, since it records no start there. A store says of itself whether other copies
+may use it (`Store::is_shared` `[proposed]`): a database server does, a file does not.
 
-**It is read at two moments** (BUS-RUN-005): when the program starts, and with a save, that stream's. A sweep that is tried again after its pause (§2.2, §8) goes on from there. For the program's own handlers nothing else reads it. They
-are woken by what the save answers, with the events' content from memory, and by no commit notice beside it (ruling 737). For the bus alone there is a third: the second look (§8). The accepted cost: what a copy that is gone
-for good left for a handler on a quiet stream waits for the next start of any copy.
+**When it is read** (BUS-RUN-005): when the program starts, and with a save, that stream's. A sweep that is tried again after its pause (§2.2, §8) goes on from there. The handlers
+are woken by what the save answers, with the events' content from memory, and by no commit notice beside it (ruling 737). And where another copy may have left something, by the second look: for the bus (§8), and, on a store that other copies use, for each of the program's own handlers.
+
+**The second look for a handler** (ruling 788). A copy that is gone for good starts no more, and a quiet stream has no next event. So on a database server each copy looks every 10 seconds for what waits for each of its
+handlers, by the look of §8: 256 streams at a time, each looked at twice, taken up if the lowest event that waits is the same both times. What a copy left is so handled some 20 seconds later, and 20 more for each 256 streams ahead of it. On a store that no other copy uses there is no look and no timer.
+
+- **A dead letter** that holds its stream is not tried by the look, nor is what waits behind it. Once an operator has thrown it out, the stream is taken up.
+- **A suspended handler** has its suspension read, and its streams are not opened. After the resume they are taken up like any other (C-2597).
+- **What this copy waits to try again** keeps its pauses.
+- **Two copies at one event** are as two that a broker feeds: one position lands (BUS-ORDER-004), a message is recorded once by its id, a reactor records its start whether or not a broker feeds it ([reactors.md](reactors.md) §6),
+  and a policy notes a compensation before it sends it ([event-receivers.md](event-receivers.md) §4.1).
+- **The cost**: one read by key for each handler, copy and 10 seconds; up to three small ones for each stream that waits; a command's read of position and note before each try; twice the tries and alerts while a target is away, with two copies; and logic
+  that takes longer than some 20 seconds is run by the second copy too.
 
 **A start** (BUS-RUN-006). The handlers start and calls are taken. For each hearer the streams on which it has entries are read, by key, 256 at a time, and
 taken up like any others: a stream and how far it goes, no events. No other hearer is told of them (C-2476).
@@ -484,11 +495,12 @@ failed event, and a stream is behind for no other reason than its position.
   recent changes beside the store. A
   call that is cancelled while its commit runs hands them over all the same. A
   commit another process made over the same store tells this one nothing,
-  and nothing polls for it: it is handled here at its stream's next event,
-  at this program's next start if its entry is still in the outbox (§2.4), or at an
+  and nothing compares the streams for it: it is handled here at its stream's next event,
+  at this program's next start or second look if its entry is still in the outbox (§2.4), or at an
   operator's catch-up (readiness-admin.md §5), an accepted cost
   (decision 14.206). So over the in-process bus one process has a store's
-  handlers, and the others send it their commands. Over a broker: the message
+  handlers, and the others send it their commands; copies of a program on a database server
+  each have them, and what one saves it handles itself unless it is gone. Over a broker: the message
   (§9), which goes to one of the handler's copies.
 - **Several copies of a handler compete** for its events (competing consumers;
   BUS-ORDER-004). What each saves is on condition of the position it read
@@ -618,7 +630,7 @@ or every handler, and the stream or the whole aggregate; a component with
 neither names angzarr's suspension of that whole handler), and nothing else: a
 stream another suspension covers stays suspended. A resume looks for nothing: a
 stream takes up what it missed, in order, the failed event first, when it next has
-an event, when the program next starts (§2.4), or when an operator has it caught up. Putting its dead letter back
+an event, when the program next starts (§2.4), when an operator has it caught up, or, on a store that other copies use, at the second look. Putting its dead letter back
 hands over the failed event ([dead-letters.md](dead-letters.md) §7), and a broker
 brings again what it was asked to (MANAGE-RESUME-001; C-2287, C-2475). One not in place: NOT_FOUND
 `ANGZARR_REASON_SUSPENSION_NOT_FOUND` (`component`, `aggregate`, `stream`, each
@@ -690,7 +702,7 @@ miss (§16.4, item 5).
   position (event-receivers.md §2, step 4): an arriving event (the delete is
   one), its entry in the outbox at a start (§2.4), and a catch-up an operator asks. A read from a position before it finds the
   StreamDeleted alone.
-- **After a crash** the next start tells whoever had not heard: the delete event
+- **After a crash** the next start, or a copy that stands, tells whoever had not heard: the delete event
   has entries in the outbox like any other (BUS-RUN-005; C-1548).
 - **A suspended handler** is handed it at the first start after its resume, or at a
   catch-up (C-0772).
@@ -946,7 +958,7 @@ broker is away.
 - **After a pause** the outbox is asked again what waits. So nothing goes out from memory that another copy has sent, or deleted, meanwhile.
 - **Several copies** send without a lock and without regard to each other. The copy that records an event sends it (C-2478). Two that sweep one stream at the same moment
   both send what waits there.
-- **The second look** (rulings 727, 728). A copy that is gone for good starts no more, and a quiet stream has no next event. So the part that sends to the bus, and it alone, looks at a steady pace,
+- **The second look** (rulings 727, 728). A copy that is gone for good starts no more, and a quiet stream has no next event. So the part that sends to the bus looks at a steady pace, as a handler on a store that other copies use does (§2.4),
   every 10 seconds of the host's clock `[proposed]`, which streams have entries for the bus. It takes up a stream only if the lowest event that waits there is the one it saw at the look before: where
   another copy is sending, it is another.
   - **Every stream has its turn**: a look reads 256 streams `[proposed]`. Two looks read the same ones, the next two those behind them, and behind the last it begins anew. So streams that cannot be sent keep it from no other.
@@ -1528,7 +1540,7 @@ and stops at a miss. Spec; its proto is Backlog.
 
 Nothing puts a stream's stored events on the bus again. A handler that missed
 some is brought up to date by CatchUp ([readiness-admin.md](readiness-admin.md)
-§5), and by itself at the stream's next event, or, if a crash cut it off, at the next start (§2.4).
+§5), and by itself at the stream's next event, or, if a crash cut it off, at the next start or by a copy that stands (§2.4).
 
 ## Backlog (distributed)
 

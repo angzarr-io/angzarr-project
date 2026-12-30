@@ -158,6 +158,10 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     An event whose handler ends the whole program is given again as well, and the
     program goes down at every start until a corrected release runs: C-1715. Logic that may
     do this belongs in a process of its own, and keeps its notes there: C-2469.
+    On a database server, which other copies of the program may use, a copy that is gone
+    for good starts no more. So a copy that stands looks for what waits there, every ten
+    seconds, and takes up what it finds unchanged at its second look: C-2596. A dead
+    letter, and what waits behind one, is not tried by that. A program that is alone on its store looks for nothing.
     Not brought by a start:
     - to a handler that was added later, what was recorded before: BUS-RUN-001;
     - to a handler that is fed by another program, anything: its broker keeps the event, and
@@ -203,6 +207,21 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
       | over    |
       | deleted |
       | ended   |
+
+  @runtime_health
+  @C-2596
+  Scenario Outline: What a copy that is gone for good left for a handler is handled by the copy that stands
+    # A pod is moved to another machine, and a quiet stream has no next event.
+    Given two copies of an application over one store, a database server, with <handler> of aggregate "order"
+    And one of them had recorded OrderPlaced of order "order-1", and was gone for good before it did anything more
+    When neither copy is started, and order "order-1" records nothing more
+    Then <handler> handles OrderPlaced once, in the copy that stands
+
+    Examples:
+      | handler                       |
+      | the projector "OrderSummary"  |
+      | the policy "OrderToInventory" |
+      | the reactor "ShipmentBooker"  |
 
   @runtime_health @handler_failure
   @C-2468
