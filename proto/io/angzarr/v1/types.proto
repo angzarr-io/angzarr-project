@@ -116,7 +116,9 @@ message EventPage {
   // What the event is (decision 14.106): an aggregate's event, or the
   // framework's meta-event. An aggregate's business code is handed only
   // the event arm; an event handler is handed a StreamEnded too
-  // (docs/design/event-receivers.md §2.2).
+  // (docs/design/event-receivers.md §2.2). Unset in a subscription's book alone,
+  // for an event that cannot be upcast: `sequence` then names it, and nothing
+  // else is set (docs/design/queries-and-subscriptions.md §4) [proposed].
   oneof body {
     // An aggregate's event, or the StreamDeleted that a delete leaves. Its type URL names the event type and version
     // (versioned packages: pkg.v1.Foo -> pkg.v2.Foo).
@@ -360,16 +362,15 @@ message Snapshot {
 // endregion
 
 // region event_book
-// A run of events from one stream. Every page shares the book's Cover.
+// A run of events from one stream, in sequence order. Every page shares the
+// book's Cover. Where the run ends, its last page says: sequences are consecutive
+// integers, so a reader counts, and nothing sends the next one.
 message EventBook {
   Cover cover = 1;
-  Snapshot snapshot = 2; // The starting state a delivery offers, when one is valid (docs/design/snapshots.md §3)
+  // So a book that somebody stored with them is still read.
+  reserved 2, 4;
+  reserved "snapshot", "next_sequence";
   repeated EventPage pages = 3;
-  // Computed on load, never stored: (last page seq OR snapshot seq if no
-  // pages) + 1. In a subscription's book with neither, one past the events
-  // it stands for, which cannot be upcast
-  // (docs/design/queries-and-subscriptions.md §4).
-  Sequence next_sequence = 4;
 }
 // endregion
 
@@ -424,7 +425,8 @@ message AlreadyHandled {}
 // carries one (ClientProvenance). Never persisted.
 // docs/design/pipeline.md §2 and §5.
 message Handling {
-  // The stream's next_sequence the client decided against. Unset: the
+  // The sequence that the next event of the stream had when the client decided:
+  // one past the last event it saw, 0 where it saw none. Unset: the
   // command is decided at the head. Set and not the head, the command is
   // judged by its conflict mode, STRICT answering ABORTED
   // ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH (decision 14.122).

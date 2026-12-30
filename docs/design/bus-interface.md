@@ -652,6 +652,24 @@ Each handler's position and its suspensions stay.
 It leaves one `io.angzarr.v1.StreamDeleted`, the stream's only record. That is
 all or nothing: a delete that fails has erased nothing.
 
+**A stream whose aggregate the application has given up** is deleted by the same call,
+`StreamAdminService.DeleteStream`, and the handlers of the program that is asked are told in
+the same way (C-2575). An aggregate counts as given up when no component here has it, none in
+another process is named for it, and the store has the stream. One that another
+process has is refused as unknown here, though the store may still hold its streams
+(C-2576). Where the store has no such stream, the call is refused INVALID_ARGUMENT, naming the aggregate as
+unknown, for it may be mistyped. Only a projector can still follow such an
+aggregate: a policy or a reactor of one keeps the program from starting
+(`ANGZARR_REASON_INPUT_AGGREGATE_ABSENT`). No handler has such a stream deleted: a
+delete that names an aggregate which nobody has is its handler's error (§7.1). Nor can
+such a stream be ended; it takes nothing new anyway.
+
+> **Warning: ask the newest, full program.** A program cannot tell an aggregate that was
+> given up from one that it lacks itself: an older copy during a release, or a build
+> without the component. It deletes the stream all the same, and a handler that only
+> another program has is not told: it goes on showing what was deleted. If another program
+> was asked, run a catch-up of those handlers in the full one.
+
 **The delete event.** The StreamDeleted stands at the next sequence that the
 stream had, with the delete write's EventMeta (its causation, the request's id or
 a handler's message, its correlation and recorded_at). It is an ordinary event at its own EventRef: that is what
@@ -1434,7 +1452,7 @@ The remote reads' statuses:
 
 All of this is hidden from business logic, which gets a stream of events.
 Business handlers see only their events, in stream order, through angzarr's
-component contracts (`ProjectRequest { events }`, `ReactRequest { events }`,
+component contracts (`ProjectRequest`, `ReactRequest`, `ReactorTrigger`,
 `RefusedCommand`). They never see transports or their answers; recovery or
 fill, or whether an event was pushed, pulled or recovered; positions, credit,
 attempts or pauses; any store, or its client; whether their messages are sent
@@ -1485,8 +1503,8 @@ transport: the delivery path of [event-receivers.md](event-receivers.md)
 - **Gaps only.** The hub reads the other coordinator (`GetEvents`, §16.7) only
   for the events between its position and one that arrived. An arrived event
   that continues the position is handed as it came, with no read.
-- **An event the other coordinator cannot upcast** arrives as a book with the
-  stream's cover and `next_sequence` and no pages (decision 14.202). The hub
+- **An event the other coordinator cannot upcast** arrives as a page of its own
+  sequence and nothing else `[proposed]` (decision 14.202). The hub
   takes it as word of an event: it reads the stream from its position to there,
   and that read fails. If the upcaster is away, that one stream waits (§2.2); if
   the upcaster failed, it has its dead letter (§16.7). The connection and every

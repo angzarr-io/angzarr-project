@@ -32,13 +32,13 @@ Feature: Subscriptions - what commits from the moment a subscription is open
   @subscribe
   @C-1516
   Scenario: An event that cannot be brought to its current shape costs its own stream, not the connection
-    # Decision 14.202: a book with no pages says the stream has more than
+    # Decision 14.202: naming the event says that the stream has more than
     # can be shown. Ending the connection would stop every stream for one.
     Given a client subscribed to aggregate "order"
     And the event order "order-1" commits at sequence 5 cannot be upcast
     When order "order-1" commits the event at sequence 5
     And order "order-2" commits an event at sequence 0
-    Then the client receives a book of order "order-1" with no pages, its next_sequence 6
+    Then the client is told that order "order-1" has an event at sequence 5, and nothing of what it holds
     And it receives order "order-2"'s page 0 on the same subscription
 
   # ---------------------------------------------------------------

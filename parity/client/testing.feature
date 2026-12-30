@@ -42,13 +42,7 @@ Feature: Testing helpers
     Then the cover's aggregate is "order"
     And the cover's root bytes match the derived root
 
-  @parked
-  @C-0119
-  Scenario: make_event_book defaults next_sequence to the page count
-    Given a 16-byte root derived from the name "alice"
-    And a cover with aggregate "order" for that root
-    When I call make_event_book with that cover, no pages, and no explicit next_sequence
-    Then the resulting event book has next_sequence equal to 0
+  # C-0119 (an event book's next_sequence) is retired: a reader counts.
 
   @parked
   @C-0120

@@ -132,7 +132,7 @@ keys are not exactly the requested pages' sequences, or no_sequence for a
 lone payload; §6; or a payload of a type its rules do not produce; §8)
 is a rule bug, the upcaster's: a bug in decision 14.37's sense, with no
 key of its own. On a subscription either costs the stream alone: the
-subscriber is sent the stream's cover and next_sequence with no pages, and the
+subscriber is sent the event's own sequence and nothing of it `[proposed]`, and the
 connection stays (decision 14.202;
 [queries-and-subscriptions.md](queries-and-subscriptions.md) §4).
 
@@ -154,7 +154,7 @@ that one load met, or for one lone payload, sends each in a message of its own
 and closes its side. The upcaster answers each as soon as it has it, and closes
 with OK after the last. So however long the history, no message grows with it,
 and the coordinator must read answers while it still sends, or both sides wait
-for each other. A stream that ends without that close gave nothing: what
+for each other. A stream that ends before each was answered gave nothing: what
 had come back is discarded, and the upcaster has crashed: that is one try of what
 needed the old events, or none if other calls were open there too (PLATFORM-CALL-002, BUS-STUCK-007) `[proposed]`. An event is on the DLQ after its
 tries, and the sender of a command or a fact, or a reader, is told to send the

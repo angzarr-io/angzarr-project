@@ -12301,6 +12301,97 @@ holds nothing up.** The owner's rulings, 2026-12-29 (396, 748 to 750, 752). Repl
   C-2508; C-1029, C-1031 and C-1903 have rows for it. Only the entry and its alert go;
   a stream that waits still waits.
 
+**14.225 A program whose handler declares deletes does not start in a build that
+cannot delete.** The owner's rulings, 2026-12-29 (762, 764). Replaces a delete that
+such a build does not send, with a line in the log.
+- It is found at the start, before any event: the start is refused with
+  `ANGZARR_REASON_DELETES_NOT_ENABLED`, which names the handler. Not a dead letter for
+  each such event: a program that can never do what it declares is wrong from the start.
+- Cost, accepted: such a program does not run in an ordinary build at all, though all
+  else in it would work.
+- A target in another process that cannot delete is found only when the delete
+  arrives: the event leaves a dead letter (C-1713).
+- Consequences in the spec: HANDLER-DELETE-002 keeps what goes last, HANDLER-DELETE-003
+  is new, C-1349 changed; `bus-interface.md` §7.1, `reason-keys.md` §10.96.
+
+**14.226 Each setting may be given by an environment variable, which goes before the
+file, as the file goes before the default.** The owner's rulings, 2026-12-26 and
+2026-12-29 (548, 766, 767, 771), after the twelve-factor app
+(<https://12factor.net/config>).
+- No file is needed; in a pod there is none.
+- A variable's name is made from the setting's key: `retry.max_retries` is
+  `ANGZARR_RETRY_MAX_RETRIES`, and `dir` of the component `player` is
+  `ANGZARR_COMPONENT_PLAYER_DIR`. No list of names is kept beside the settings.
+- A value that a setting cannot take keeps the application from starting; the error
+  names the variable, and not what it held, also where the fault is found only when
+  the setting is used. So do two components whose names give the same variables
+  throughout; where only some are the same, one that is set does `[proposed]`. A
+  variable that names no setting is only warned of: Kubernetes adds such by itself.
+- An empty variable counts as not set. A variable adds no component and removes none.
+- angzarr's libraries read no environment: the author's `main` hands it over.
+- Cost, accepted: names are long, and a misspelt one is found only in a warning.
+- `[proposed]`: a list is written as in the file, in one line; a relative path counts
+  from the file's folder, also where there is no file; a child process does not inherit
+  the variables that its parent took a setting from; what the author says in code goes
+  before both.
+- Consequences in the spec: `configuration.feature` is new (PLATFORM-CONFIG-001 and
+  -002, C-2540 to C-2543).
+
+**14.227 An event book is a cover and pages, and a policy and a projector
+get the events of one delivery in one gRPC stream.** The owner's rulings of
+2026-12-29. What he was not shown is marked `[proposed]`. Amends 14.202,
+and of the ruling of 2026-12-27 on gRPC streams (605) the part on policies and projectors.
+- `EventBook.next_sequence` goes. Sequences are consecutive integers, so whoever is given
+  events counts. Nothing sends a number that its receiver can work out.
+- What counting does not tell is found by asking: a read of a part that is empty does not say whether
+  the stream has nothing there yet or was deleted. The same read with no upper end
+  does. A read by time that is empty gives no sequence at all.
+- `StreamHead.last_sequence` and `MovedOn.next_sequence` stay: whoever gets them was given
+  no event to count from.
+- `[proposed]` An event that cannot be upcast is named, on a subscription, by its own sequence:
+  its page has that and no body.
+- `EventBook.snapshot` goes too. `Handle` and `Record` send the snapshot as a part of
+  their own, and no query was ever answered one. The cost: a reader of a long stream folds all
+  of it.
+- `pages` keeps its field number and the two that go are reserved: a book that was
+  stored in the earlier form is still read.
+- Business logic has handled what it was given once its answer is there whole, whether or
+  not its call then ends properly; that holds for an aggregate's answer too (PLATFORM-CALL-002).
+- `React` and `Project` answer each event in a stream that begins with the cover: the missed
+  events in order, then the one that came. The next is sent only once the last is handled. An
+  author's function takes one event, as before (149, 240). A reactor keeps a
+  stream for each event, for its verdict.
+- Not chosen: sending ahead of the answers, which would leave open what a crash was a try of;
+  a function of the author's that takes a whole book.
+- Consequences in the spec: `handler-contract.md` §1, §9 and §9.1, `projectors.md` §1, `policies.md` §1 and
+  §6, `event-receivers.md` §2.1 and §6, `queries-and-subscriptions.md` §1 to §4, `snapshots.md`
+  §5, `upcasting.md` §5, `bus-interface.md` §16, `component-options.md` §16; `EventBook`, `EventPage`,
+  `ReactRequest`, `ReactResponse`, `ProjectRequest`, `ProjectResponse`. Scenarios C-0402, C-0840,
+  C-0958, C-1516 and C-2121 changed, C-2361 and the title of PLATFORM-CALL-002 changed,
+  C-2570 to C-2574 new, C-0119 retired, and `[proposed]` C-0403 to C-0406, C-0408 and
+  C-0556.
+
+**14.228 An operator may delete a stream of an aggregate that the application has
+given up.** The owner's ruling, 2026-12-29 (774).
+- It is the same call as for any other stream, in a build that can delete, and the
+  handlers of the program that is asked are told. Otherwise the events of a component
+  that was taken out could never be removed.
+- Cost, accepted: no business code is asked first, as there is none.
+- Cost, accepted with a plain warning (596): a program cannot tell an aggregate that was
+  given up from one that it lacks itself, as an older copy in a release does or a build
+  without the component. Asked, such a program deletes the stream, and a handler that only
+  another program has is not told until a catch-up. So the newest, full program is to be
+  asked.
+- `[proposed]`: an aggregate counts as given up when no component has it, here or in
+  another process, and the store has the stream that is named. Where the store has none,
+  the call is refused as before, since the name may be mistyped; for a root that never
+  existed the answer is the same. Nothing is declared: a list of old aggregates would be
+  one more thing to keep.
+- `[proposed]`: an operator's call alone does it, not a handler's delete, and there is
+  no such call to end the stream.
+- Consequences in the spec: C-2575 and C-2576 are new, under AGG-DELETE-001, whose title stays;
+  `bus-interface.md` §7, `admin.md` §1.
+
 **14.229 A broker carries events alone.** The owner's ruling, 2026-12-29 (742),
 which ends the command bus.
 - Events go over one interface to a broker, NATS's JetStream or RabbitMQ. Whatever

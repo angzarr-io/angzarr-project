@@ -20,8 +20,8 @@ option ruby_package = "Angzarr::Component";
 // DELIVER in Verdict's place, with no call.
 //
 // Each call is one stream for one thing asked or handled: one message, and the
-// coordinator closes its side; then the answer. One that ends without its
-// proper close was not handled: docs/design/handler-contract.md §9.
+// coordinator closes its side; then the answer. One that ends before the
+// answer was not handled: docs/design/handler-contract.md §9.
 service ReactorService {
   // Whether the effect for a trigger (or a refusal) is to run: DELIVER or SKIP.
   // Called before every React and HandleRefusal of a reactor not declared

@@ -402,17 +402,17 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   Rule: A handler is given a stream's events in order, beginning with any it missed, and each one only when it has handled the one before
 
     A handler that saw events out of order would reach a wrong state. Two
-    streams have no order between them. Each call carries one
-    event. A call to another process that was given up at its deadline may
+    streams have no order between them. The author's function is given one
+    event at a time. A call to another process that was given up at its deadline may
     still run beside the next: its logic must stop when it is told so.
 
   @catch_up
   @C-0958
-  Scenario Outline: A handler behind on a stream is given what it missed and then the event that arrived, one in each call
+  Scenario Outline: A handler behind on a stream is given what it missed and then the event that arrived, one at a time
     Given <handler> of aggregate "order" has processed <processed> of <stream>
     When the event at sequence 5 of that stream arrives for <handler>
-    Then <handler> is handed that stream's events at sequences <first> to 5, each exactly once and in a call of its own, in sequence order, and nothing of any other stream
-    And nothing in a call tells an event that was stored from the one that arrived
+    Then <handler> is handed that stream's events at sequences <first> to 5, each exactly once and only when it has handled the one before, in sequence order, and nothing of any other stream
+    And nothing that it is given tells an event that was stored from the one that arrived
     And <handler> reports no condition
 
     Examples:
@@ -436,7 +436,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Given a projector "AuditLog" of aggregates "order" and "payment"
     And order "0192a6b0-0000-7000-8000-000000000070" and payment "0192a6b0-0000-7000-8000-000000000071" each record events
     When the coordinator delivers to "AuditLog"
-    Then "AuditLog" is handed every event of both, one in each call, each stream's in sequence order
+    Then "AuditLog" is handed every event of both, one at a time, each stream's in sequence order
 
   @catch_up
   @C-1218

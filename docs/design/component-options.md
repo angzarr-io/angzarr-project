@@ -483,8 +483,8 @@ generation.
 
 ## 16. What a call hands an event handler
 
-Every call hands an event handler (a policy, a projector, a reactor) one event
+Every call of an event handler's function (a policy's, a projector's, a reactor's) hands it one event
 (BUS-ORDER-001; [event-receivers.md](event-receivers.md) §2.1), and nothing
-declares otherwise. The request carries it as a book of one. The generated
+declares otherwise, also where one gRPC stream carries several. The generated
 handler takes one typed event, and the generated adapter names that event as the
 cause of every output.

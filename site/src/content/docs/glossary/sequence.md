@@ -15,7 +15,7 @@ A sequence is control logic, not data: it stands in the envelope, never in a pay
 
 ## In Commands
 
-A command may carry an **expected sequence** (`Handling.expected_sequence`): the stream's `next_sequence` the client decided against ("I decided having seen version N"). Only a client states one: a policy's or a reactor's command is always decided at the head (decision 14.220). The coordinator has no conflict-resolution concept (decision 14.92); it checks this one thing (decision 14.94; `docs/design/pipeline.md` §5), before the handler is called:
+A command may carry an **expected sequence** (`Handling.expected_sequence`): one past the last event that the client saw ("I decided having seen version N"). Only a client states one: a policy's or a reactor's command is always decided at the head (decision 14.220). The coordinator has no conflict-resolution concept (decision 14.92); it checks this one thing (decision 14.94; `docs/design/pipeline.md` §5), before the handler is called:
 
 - **At the head**: the command is decided against the current state.
 - **Not the head, behind or ahead**: refused `FAILED_PRECONDITION`, the framework's typed refusal `ExpectedSequenceMismatch { expected, head }`, and nothing is persisted. The caller re-reads and decides again.
@@ -27,7 +27,7 @@ Either way the coordinator appends at the head it loaded; a write that loses a r
 
 ```
 Stream: order-123
-Events at sequences 0..4, so next_sequence (the head) is 5
+Events at sequences 0..4, so the next one (the head) is 5
 
 Command expecting 5
   → At the head: decided, its first event persisted at sequence 5

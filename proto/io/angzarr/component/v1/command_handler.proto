@@ -19,7 +19,7 @@ option ruby_package = "Angzarr::Component";
 //
 // Each call is one stream for one input: the history, one event in a message,
 // then the input, and the coordinator closes its side; then the answer. One
-// that ends without its proper close was not handled, and a history that
+// that ends before the answer was not handled, and a history that
 // breaks off is discarded whole: docs/design/handler-contract.md §9.
 service CommandHandlerService {
   // Decide one command: accepted (its events and the state) or refused

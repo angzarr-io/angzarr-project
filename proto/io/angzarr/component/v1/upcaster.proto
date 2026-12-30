@@ -20,7 +20,7 @@ service UpcasterService {
   // no_sequence, one for one. One stream for each load: every old event that
   // the load met, or the one lone payload, goes out, one in a message, and the
   // coordinator closes its side; each comes back, as soon as it is ready, and
-  // the upcaster closes with OK. A stream that ends without that gave nothing.
+  // the upcaster closes with OK. A stream that ends before each was answered gave nothing.
   // Handed only payloads whose type one of its described rules takes, and
   // answering only types those rules produce (docs/design/upcasting.md §6, §8).
   rpc Upcast(stream UpcastRequest) returns (stream UpcastResponse);

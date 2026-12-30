@@ -180,7 +180,7 @@ dead-lettered ([command-handling.md](command-handling.md) §3).
 ## 5. The expected sequence
 
 A client's expected sequence (Handling.expected_sequence: "I decided having
-seen version N", the stream's next_sequence the client decided against) is
+seen version N", one past the last event that the client saw) is
 judged by the command's conflict mode, its (command) option's `conflict`,
 copied into the aggregate's descriptor (decision 14.122;
 [component-options.md](component-options.md) §13). The WINDOW is the stream's

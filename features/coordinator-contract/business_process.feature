@@ -1,7 +1,8 @@
 Feature: Business logic in another process - given each thing in a call of its own
   Business logic may run in a child process or across a network. Its
   coordinator calls it once for each thing it is to handle: a command, a fact,
-  an event, a refusal, a verdict, or the old events that one load met. A call
+  a refusal, a verdict, the old events that one load met, or, for a policy or a
+  projector, one event with those that it missed before it. A call
   can break off, and then nothing says what the logic did. See
   docs/design/handler-contract.md §9.
 
@@ -10,7 +11,7 @@ Feature: Business logic in another process - given each thing in a call of its o
   C-2307.
 
   @PLATFORM-CALL-002
-  Rule: Business logic in another process has handled what it was given only if it answers and ends its call properly; a call that breaks off counts as a crash, and what it had been given of a history is discarded whole
+  Rule: Business logic in another process has handled what it was given only if it answers; a call that breaks off before that counts as a crash, and what it had been given of a history is discarded whole
 
     Whether the process ended, the connection broke or the machine vanished,
     nobody can say how far the logic came. So the thing is given again: an
@@ -19,7 +20,8 @@ Feature: Business logic in another process - given each thing in a call of its o
     What a crash is, and what follows it: PLATFORM-FAIL-001, BUS-STUCK-002
     and BUS-STUCK-006. Logic that could not be reached, so that nothing was
     sent, is away, and no try is counted: C-1540. Several events open at once:
-    BUS-STUCK-007.
+    BUS-STUCK-007. An answer that came whole counts, however the call then
+    ends; in a call of several events, each one's own.
 
   @parked
   @C-2360
@@ -53,7 +55,7 @@ Feature: Business logic in another process - given each thing in a call of its o
       | logic runs         | message                       | when                                                        |
       | in a child process | an AddItem command            | after it was given the events at sequences 0 to 2           |
       | in a child process | an AddItem command            | after it was given everything, before it answered           |
-      | in a child process | an AddItem command            | after its answer had begun to arrive, before the call ended |
+      | in a child process | an AddItem command            | after its answer had begun to arrive, before it was whole   |
       | in a child process | a RecordShipmentDispatch fact | after it was given the events at sequences 0 to 2           |
       | across a network   | an AddItem command            | after it was given the events at sequences 0 to 2           |
       | across a network   | a RecordShipmentDispatch fact | after it was given everything, before it answered           |
@@ -138,6 +140,71 @@ Feature: Business logic in another process - given each thing in a call of its o
       | the aggregate "order"        | across a network | says nothing of     | an AddItem command   | one minute  |
       | the projector "OrderSummary" | across a network | says nothing of     | an OrderPlaced event | one minute  |
       | the projector "OrderSummary" | across a network | sets at ten seconds | an OrderPlaced event | ten seconds |
+
+  @parked
+  @C-2571
+  Scenario Outline: What a handler missed and the event that came reach its logic in one call; a reactor has a call for each
+    Given <handler> of aggregate "order", its business logic running <logic runs>, has handled order "order-1" up to sequence 4
+    When the event at sequence 7 of order "order-1" comes
+    Then its logic is given the events at sequences 5, 6 and 7 in <calls>, each only when the one before it is handled
+    When the event at sequence 8 of order "order-1" comes next
+    Then its logic is given that event alone in a call, and no event is read from the store
+
+    Examples:
+      | handler                       | logic runs         | calls           |
+      | the projector "OrderSummary"  | in a child process | one call        |
+      | the policy "OrderToInventory" | in a child process | one call        |
+      | the projector "OrderSummary"  | across a network   | one call        |
+      | the policy "OrderToInventory" | across a network   | one call        |
+      | the reactor "ShipmentBooker"  | across a network   | a call for each |
+
+  @parked
+  @C-2572
+  Scenario Outline: A call of several events that breaks off goes on after the last one handled
+    Given <handler> of aggregate "order", its business logic running <logic runs>, is given the events of order "order-1" at sequences 5, 6 and 7 in one call, and nothing else is open there
+    When the call breaks off <when>
+    Then <tries>, and the event at sequence 5 is not given again
+    And once the logic can be reached it is given the events at sequences <again>, in one call
+
+    Examples:
+      | handler                       | logic runs         | when                                       | tries                                             | again   |
+      | the projector "OrderSummary"  | in a child process | after 5 was handled, before 6 was answered | that is one failed try of the event at sequence 6 | 6 and 7 |
+      | the policy "OrderToInventory" | in a child process | after 5 was handled, before 6 was answered | that is one failed try of the event at sequence 6 | 6 and 7 |
+      | the projector "OrderSummary"  | across a network   | after 5 was handled, before 6 was answered | that is one failed try of the event at sequence 6 | 6 and 7 |
+      | the policy "OrderToInventory" | across a network   | after 5 was handled, before 6 was answered | that is one failed try of the event at sequence 6 | 6 and 7 |
+      | the projector "OrderSummary"  | across a network   | after 5 was handled, before 6 was sent     | no event loses a try                              | 6 and 7 |
+
+  @parked
+  @C-2573
+  Scenario Outline: A failure on one event of a call leaves those before it handled and holds back those after it
+    Given <handler> of aggregate "order", its business logic running <logic runs>, is given the events of order "order-1" at sequences 5, 6 and 7 in one call
+    When its logic handles the event at sequence 5, and fails permanently on the one at sequence 6
+    Then one dead letter holds the event at sequence 6, and names no other
+    And the position of <handler> is past sequence 5, and it is not given the event at sequence 7
+    When order "order-1" records its next event
+    Then <handler> is given the event at sequence 6 first
+
+    Examples:
+      | handler                       | logic runs         |
+      | the projector "OrderSummary"  | in a child process |
+      | the policy "OrderToInventory" | in a child process |
+      | the projector "OrderSummary"  | across a network   |
+      | the policy "OrderToInventory" | across a network   |
+
+  @parked
+  @C-2574
+  Scenario Outline: An answer that came whole counts, though its call breaks off right after it
+    Given <component>, its business logic running <logic runs>
+    When <needed>, and the call breaks off once the whole answer is there
+    Then <counts>
+    And its logic is not given it again
+
+    Examples:
+      | component                     | logic runs         | needed                                     | counts                                                  |
+      | the aggregate "order"         | in a child process | order "order-1" is sent an AddItem command | the command is accepted, and its events recorded once   |
+      | the aggregate "order"         | across a network   | order "order-1" is sent an AddItem command | the command is accepted, and its events recorded once   |
+      | the projector "OrderSummary"  | across a network   | order "order-1" records OrderPlaced        | the event is handled, and no try is counted as failed   |
+      | the policy "OrderToInventory" | across a network   | order "order-1" records OrderPlaced        | the event is handled, and no try is counted as failed   |
 
   @BUS-STUCK-007
   Rule: When a program ends with several events open, none of them loses a try: they are given again one at a time, and only the event that was open alone counts as failed

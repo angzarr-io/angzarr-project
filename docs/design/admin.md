@@ -42,8 +42,10 @@ doc's; this table names them.
   provided by every runtime that runs an event handler; the end and
   the delete of a stream by the runtime that owns an aggregate's events (a distributed
   aggregate's coordinator; angzarr-embedded for every aggregate it
-  registers). A handler's delete from another process is not an operator's call and
-  does not come this way (§2.7) `[proposed]`.
+  registers, and the delete of a stream in its store whose aggregate nobody has
+  any more: [bus-interface.md](bus-interface.md) §7).
+  A handler's delete from another process is not an operator's call and does not
+  come this way (§2.7) `[proposed]`.
 - **angzarr does not check who asks.** Whoever runs the application puts that
   check in front (§2.6).
 - **Who called** is the host's to log, never in the data

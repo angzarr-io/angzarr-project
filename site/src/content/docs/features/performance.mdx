@@ -136,7 +136,7 @@ Ordering is per stream: a write to another stream never matters.
 
 ### The Expected Sequence
 
-A client that decided against the state it read may say so: `Handling.expected_sequence` is the stream's `next_sequence` it decided against. When it is set and is not the head the coordinator loaded, behind or ahead alike, the coordinator refuses the command before the handler is called, `FAILED_PRECONDITION` with the framework's typed refusal `ExpectedSequenceMismatch { expected, head }` (decision 14.94). Nothing is persisted; the caller re-reads, re-decides and re-issues. A command that sets it and then loses a race at its write is re-run, finds the head moved, and is refused the same way.
+A client that decided against the state it read may say so: `Handling.expected_sequence` is one past the last event that it saw. When it is set and is not the head the coordinator loaded, behind or ahead alike, the coordinator refuses the command before the handler is called, `FAILED_PRECONDITION` with the framework's typed refusal `ExpectedSequenceMismatch { expected, head }` (decision 14.94). Nothing is persisted; the caller re-reads, re-decides and re-issues. A command that sets it and then loses a race at its write is re-run, finds the head moved, and is refused the same way.
 
 ```text title="illustrative - a stale command"
 Command A (expects 5) succeeds; the head is now 6

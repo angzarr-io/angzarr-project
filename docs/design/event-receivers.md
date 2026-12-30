@@ -116,12 +116,14 @@ read only for a gap (decision 14.221). While a step runs, the stream's later eve
 and whatever carried an event is told that it is done only once it is handled
 ([bus-interface.md](bus-interface.md) §2).
 
-### 2.1 What a call hands: a book
+### 2.1 What a call hands
 
-Each call of a kind's step (§6) hands it a BOOK holding one event
-(BUS-ORDER-001), upcast. To business logic in another process each call is a stream
-of its own; one that ends without its proper close is a crash of the logic, one
-try ([handler-contract.md](handler-contract.md) §9). One of a type that the
+A kind's step (§6) is of one event (BUS-ORDER-001), upcast, and so is a call of the author's
+function. To business logic in another process a policy and a projector are given all events of one
+delivery in one gRPC stream, the missed ones first, each once the one before it is handled
+([handler-contract.md](handler-contract.md) §9.1); a reactor has a stream for each event, as its verdict is asked
+of each. A stream that breaks is a crash of the logic, one
+try of the event that was sent and not answered ([handler-contract.md](handler-contract.md) §9). One of a type that the
 handler does not name, and that is not on the meta-event list (§2.2), is answered
 by the generated code: the author's functions are not called
 ([component-options.md](component-options.md) §4).
@@ -317,13 +319,13 @@ a delete that it asks for, and nothing of the step is written
 
 ### 6.1 A projector
 
-ProjectorService.Project with the book (§2.1). Its answer
+ProjectorService.Project with the event (§2.1). Its answer
 is "handled" or a failure; its position is recorded after it
 ([projectors.md](projectors.md) §6).
 
 ### 6.2 A policy
 
-PolicyService.React with the book (§2.1); its outputs, checked, addressed and
+PolicyService.React with the event (§2.1); its outputs, checked, addressed and
 stamped, are sent, and once each is answered the write moves its
 position past the trigger. A refusal of one of its commands is handed to
 HandleRefusal, whose compensation is recorded in the trigger's stream
