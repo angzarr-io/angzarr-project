@@ -258,7 +258,7 @@ extend google.protobuf.MessageOptions {
   // ```proto
   // message Player {
   //   option (io.angzarr.v1.component) = {
-  //     component_name: "player-aggregate"          // the component's name
+  //     component_name: "player-aggregate"       // the component's name
   //     aggregate: {aggregate: "player-stream"}  // its kind, and the name of its streams
   //   };
   //   message Takes { Deposit deposit = 1; }          // a command
