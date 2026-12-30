@@ -180,11 +180,12 @@ Feature: An ingester - an outside feed's records, recorded as facts
       | PostgreSQL | no table of that store                                                              |
 
   @INGEST-STUCK-001
-  Rule: A fact that its aggregate cannot record leaves a dead letter, and what follows in its feed waits until the aggregate can record it; taking in goes on
+  Rule: A fact that its aggregate cannot record leaves a dead letter, and what follows in its feed waits until the aggregate can record it or an operator gives it up; taking in goes on
 
     The source was told that the record is done, so the dead letter is the only
-    copy: while its feed waits for it, it cannot be thrown out. Where the source
-    keeps its own place, no feed waits, and an operator may give the fact up.
+    copy: while its feed waits for it, it is thrown out only by an operator who
+    says that the fact may be lost. Where the source keeps its own place, no
+    feed waits, and he need not say it.
     The fact stays as it was handed in, so a
     release of the aggregate mends it, and one of the ingester does not. How
     often a failure is tried: BUS-STUCK-002. A stream that is over holds
@@ -214,10 +215,20 @@ Feature: An ingester - an outside feed's records, recorded as facts
 
   @ingester_delivery
   @C-2520
-  Scenario: The only copy of a fact that others wait behind cannot be thrown out
+  Scenario: The only copy of a fact that others wait behind is not thrown out by accident
     Given dead letter 41 of "PaymentFeed" holds the fact of "pi_3", on which aggregate "payment" fails, and the fact of "pi_4" waits behind it
     When the operator throws out dead letter 41
     Then the call fails FAILED_PRECONDITION with reason ANGZARR_REASON_DEAD_LETTER_ONLY_COPY, and dead letter 41 is as it was
+    And he is told which fact would be lost, by its type, its stream and its id
+
+  @ingester_delivery
+  @C-2599
+  Scenario: An operator who says that the fact may be lost has its feed go on without it
+    Given dead letter 41 of "PaymentFeed" holds the fact of "pi_3", on which aggregate "payment" fails, and the fact of "pi_4" waits behind it
+    When the operator throws out dead letter 41, saying that its only copy may be lost
+    Then dead letter 41 and its alert are gone, "pi_3" is never recorded, and "pi_4" is recorded
+    And the feed "payments-0" still stands after "pi_4"
+    And the log warns which fact was lost, by its type, its stream and its id, and holds nothing of what it says
 
   @ingester_delivery
   @C-2595

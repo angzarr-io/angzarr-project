@@ -1022,9 +1022,10 @@ which answers a delete of one stream.
 ### 10.97 `ANGZARR_REASON_DEAD_LETTER_ONLY_COPY` `[proposed]`
 
 DiscardDeadLetter of a dead letter (`id`) with a fact of an ingester (`component`) that
-its feed waits for: it is the only copy, and throwing it out would pass
-over it. FAILED_PRECONDITION. A release of its aggregate that can record it frees it; so do three steps: end or
-delete the stream that it is for, put the dead letter back, throw it out
+its feed waits for: it is the only copy, and the caller did not say `lose_only_copy`.
+It names what would be lost: the fact's type (`fact_type`), the stream that it is for (`stream`) and
+its id (`fact_id`), and never its content. FAILED_PRECONDITION. A release of its aggregate that can record it frees it;
+the same call with `lose_only_copy` loses the fact for good
 ([ingesters.md](ingesters.md) §5). Never a dead letter's reason.
 
 ## 11. The local-process transport's keys

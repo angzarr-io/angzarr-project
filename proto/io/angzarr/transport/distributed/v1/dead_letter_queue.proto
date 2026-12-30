@@ -23,7 +23,8 @@ service DeadLetterQueueService {
   rpc ReplayDeadLetters(ReplayDeadLettersRequest) returns (stream ReplayedDeadLetter);
   // Throws one out: the entry and its alert are gone, and nothing
   // else changes. The event stays in its stream, and what waits behind it goes
-  // on waiting. docs/design/dead-letters.md §5.
+  // on waiting. An ingester's fact is in no stream yet and is lost with it, and
+  // what waits behind that goes on. docs/design/dead-letters.md §5.
   rpc DiscardDeadLetter(DiscardDeadLetterRequest) returns (DiscardDeadLetterResponse);
 }
 // endregion
@@ -75,9 +76,16 @@ message Suspended {}
 
 // The dead letter to throw out. An id that is not on the DLQ is NOT_FOUND
 // ANGZARR_REASON_DEAD_LETTER_NOT_FOUND. One with an ingester's fact that its
-// feed waits for is FAILED_PRECONDITION ANGZARR_REASON_DEAD_LETTER_ONLY_COPY.
+// feed waits for is FAILED_PRECONDITION ANGZARR_REASON_DEAD_LETTER_ONLY_COPY,
+// unless the caller says `lose_only_copy`.
 message DiscardDeadLetterRequest {
   int64 id = 1;
+  // The caller knows that this dead letter holds the only copy of a fact, such
+  // as a payment, has read it, and gives it up: nothing brings it back. The fact
+  // goes with its dead letter, and its feed goes on. Of any other dead letter it
+  // changes nothing. Set it for the one dead letter that was refused, never in
+  // a script for all. [proposed]
+  bool lose_only_copy = 2;
 }
 
 // It has left the DLQ.
