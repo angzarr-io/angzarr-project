@@ -503,8 +503,8 @@ one external_id to one stream are deduplicated; a redelivery with a
 different payload is NOT detected (it is answered DUPLICATE with the first
 delivery's events). external_id must be unique across all sources that
 address one stream; prefix it with the source when two might collide. What an
-ingester hands in must have ids unique among all of its type that it hands in
-([ingesters.md](ingesters.md) §3).
+ingester hands in must have ids unique among all that it hands in, whatever their types
+and feeds ([ingesters.md](ingesters.md) §3).
 
 Its description is a human-readable origin (e.g. "Stripe webhook"):
 audit only, not part of the derivation.

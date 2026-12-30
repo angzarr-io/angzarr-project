@@ -176,7 +176,10 @@ that an aggregate can take, and check in the ingester what can be checked there.
 **A fact that no release will ever record.** Its dead letter is the only copy.
 
 - **Without a feed** an operator throws the dead letter out (C-2595). The fact is given up, those behind it for its stream go
-  on `[proposed]`, and nothing of it is left, its id included.
+  on `[proposed]`, and nothing of it is left, its id included. A try of the fact that is under way in the same program is
+  waited for: once the fact is recorded, the operator is told that there is no such dead letter, and its id
+  stays known. Look first whether it was recorded already: another copy may be sending it just then, or have stopped
+  after the aggregate recorded it. Handed in again, with other content or for another stream, it would be recorded twice.
 - **While its feed waits for it**, `DiscardDeadLetter` is refused,
   `ANGZARR_REASON_DEAD_LETTER_ONLY_COPY` (C-2520). Three steps get past it: end or delete the
   stream that the fact is for; put the dead letter back, which leaves it as one for a stream that is over, and the feed goes
