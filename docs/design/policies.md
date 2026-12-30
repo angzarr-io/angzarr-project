@@ -289,28 +289,35 @@ When it looks depends on what feeds the handler:
   - the policy NOTED, for this event, that it compensates. The coordinator writes
     that note in the policy's own store after the callback answered and before it sends the
     compensation, on condition that the position still stands at the event, and the write that moves
-    the position clears it. The note is read just before each command is sent;
+    the position clears it. Note and position are read in one read, just before each try
+    of a command;
   - the event was READ at that coordinator, and did not come with its message: for a
     gap, or because an operator put it back. The one it would ask has just answered.
 
   An event that came with its message, with no note, looks up nothing: its commands go out
   also while the coordinator of the source is away.
 
-If the note is refused because the position has moved, another copy has handled the
-event: this one drops the rest of it, sends no compensation, and leaves no dead letter
-([event-receivers.md](event-receivers.md) §4.1).
+If that read finds that the position has moved, or the note is refused for that, another
+copy has handled the event: this one drops the rest of it, sends neither the command nor a
+compensation, and leaves no dead letter ([event-receivers.md](event-receivers.md) §4.1).
 
-Two gaps remain:
+Four gaps remain. In each the target accepts what it refused before, and the command and
+its compensation both stand, as with a late copy (C-1492):
 
-- **Between copies.** Two of them work on the same event, and the target refuses the first
-  one's command. The second read the note before the first wrote it, and its command is
-  still on its way, perhaps well after the compensation was saved. If the target has come to
-  accept it by then, the command and its compensation both stand, as with a late copy
-  (C-1492).
+- **Between copies.** Two of them work on the same event. Either the second has read, and
+  its command is on its way while the first is refused, notes it and compensates: for
+  as long as one try may take. Or the first is refused, the second's command is accepted,
+  and the first notes that it compensates before the second's position is written: for as
+  long as the callback takes.
+- **A compensation that lands late.** No answer to it came, the event is handled again, and
+  the look finds nothing yet. The command is sent, and then the compensation is recorded.
+- **The trigger's stream was deleted** after the compensation, which went with it, and the
+  trigger's message comes before the delete's.
 - **A store that lost the note.** The policy's store was restored from an older copy, or
   moved by an export and an import, which do not carry the note, while a compensation was
-  out. If the event then comes with its message once more, its command is sent, and the
-  target may accept what was compensated. An event that is read finds the compensation.
+  out; or a release that keeps no note compensated just before an upgrade. If the event then
+  comes with its message once more, its command is sent. An event that is read finds the
+  compensation.
 
 A compensation for which the aggregate recorded no event cannot be found; the
 command is then decided afresh.

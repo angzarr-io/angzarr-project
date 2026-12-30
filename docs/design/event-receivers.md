@@ -279,18 +279,19 @@ What can happen twice, or late, and what an author does about it:
 **A refused command** leaves no trace at its target, and a copy cannot know that
 another was handed the event before. So a handler fed by a broker notes in its own store
 that it compensates, before it sends the compensation, on condition that its position still
-stands at the event. Just before it sends a command, the coordinator reads that
-note, and where there is one, or where the event was read at its aggregate, it looks in the
+stands at the event. Just before each try of a command, the coordinator reads that
+note and the position together. If the position has moved, another copy is done with the event, and
+this one drops the rest of it. Where there is a note, or where the event was read at its aggregate, it looks in the
 event's stream for the compensation, and does not send a command that was compensated
 (HANDLER-REFUSED-002; [policies.md](policies.md) §5; decision 14.233). An event that came
 with its message, for the first time, costs no call to its aggregate.
 
 **Known limits.**
 
-- **Two copies on one event.** The second copy may read before the first notes that it
-  compensates, and its command may arrive afterwards, however much later. If the target has come to accept
-  by then what it refused the first copy, both stand, as with a late copy of a command
-  ([policies.md](policies.md) §5; C-1492).
+- **Two copies on one event.** The command of the second may be on its way while the first is
+  refused and compensates, or be accepted between the first's refusal and its note. If the
+  target has come to accept what it refused, both stand, as with a late copy of a command
+  ([policies.md](policies.md) §5, which names the other gaps; C-1492).
 - **Tries are counted in each copy.** Two copies may so try a failing event more
   often between them than one would.
 
