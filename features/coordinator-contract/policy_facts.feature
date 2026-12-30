@@ -111,10 +111,10 @@ Feature: When an event counts as handled, for the messages a policy answers
       | handler                       | over    | message              | reason                       |
       | the policy "OrderToInventory" | ended   | ReserveStock command | ANGZARR_REASON_STREAM_ENDED  |
       | the policy "OrderToInventory" | ended   | OrderShipped fact    | ANGZARR_REASON_STREAM_ENDED  |
-      | the policy "OrderToInventory" | deleted | ReserveStock command | ANGZARR_REASON_STREAM_PURGED |
-      | the policy "OrderToInventory" | deleted | OrderShipped fact    | ANGZARR_REASON_STREAM_PURGED |
+      | the policy "OrderToInventory" | deleted | ReserveStock command | ANGZARR_REASON_STREAM_DELETED |
+      | the policy "OrderToInventory" | deleted | OrderShipped fact    | ANGZARR_REASON_STREAM_DELETED |
       | the reactor "ShipmentBooker"  | ended   | ReserveStock command | ANGZARR_REASON_STREAM_ENDED  |
-      | the reactor "ShipmentBooker"  | deleted | OrderShipped fact    | ANGZARR_REASON_STREAM_PURGED |
+      | the reactor "ShipmentBooker"  | deleted | OrderShipped fact    | ANGZARR_REASON_STREAM_DELETED |
 
   @handler_failure
   @C-2521

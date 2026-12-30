@@ -229,7 +229,7 @@ message DeleteStreamRequest {
 // The event each handler of a deleted stream is told, and the mark that stays
 // in the stream's place, in the EventPage's event arm. The delete removed
 // every event before it, and the root takes no input again
-// (ANGZARR_REASON_STREAM_PURGED). Only a delete records one. Empty: its
+// (ANGZARR_REASON_STREAM_DELETED). Only a delete records one. Empty: its
 // sequence (the one that the stream's next event would have had), cause and
 // correlation stand beside it, as beside every event.
 // docs/design/bus-interface.md §7.
@@ -384,7 +384,7 @@ message HandlerResult {
     // It had handled the events before this call; what it answered then is
     // not kept.
     AlreadyHandled already_handled = 3;
-    // Its error; what the call recorded stands. ANGZARR_REASON_STREAM_PURGED
+    // Its error; what the call recorded stands. ANGZARR_REASON_STREAM_DELETED
     // if the stream was deleted before the handler was given the events.
     Diagnostic failed = 4;
   }

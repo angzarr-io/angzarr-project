@@ -118,7 +118,7 @@ a receiver, the receiver first reads the stream from its position, then
 handles the event ([cross-process-delivery.md](cross-process-delivery.md) §4;
 [bus-interface.md](bus-interface.md) §16.4). CatchUp is for a stream with no
 new event: one that failed and stays quiet; one that got an event just before a
-crash, a purge or the end of a stream above all, since nothing comes
+crash, a delete or the end of a stream above all, since nothing comes
 after either ([bus-interface.md](bus-interface.md) §7); a receiver added over
 history. It is not a second normal path, and
 it runs only when asked, never on its own.
@@ -206,7 +206,7 @@ word of a message is in one.
   never waits for the store, so one that does not answer holds up no other measure (C-2485). There is no timer and no setting, and where nobody
   collects nothing is read (C-2486). The number is one collection old; the first one after a start gives nothing, never a false 0.
 - **The age** is worked out at the collection, by the host's clock, and is never less than 0. So it grows on while the store is away. An event
-  without a time counts, and has no age. After a delete only the purge event waits, with its own time. An imported entry is as old as its event.
+  without a time counts, and has no age. After a delete only the delete event waits, with its own time. An imported entry is as old as its event.
 - **Several copies** over one store each report the whole: take the highest, not the sum (C-2487). Several stores in one program are added
   up, with the oldest age of all `[proposed]`.
 - **A broker** that events go to is reported as a handler is, for the outbox; it has no dead letters here.
@@ -225,7 +225,7 @@ word of a message is in one.
 
 - **One message counts once.** After a `discarded` the message is answered "done" in the next turn, below the position. That is not a `skipped` as well.
 - **Not counted:** what the hub joins of its own program's commits, which are notices and no messages; a catch-up or a replay; a try of an event that failed or
-  whose target was away; an event before the start time; a message that is told "again later"; events that a purge event stands in for; and a write refused though the position is not past
+  whose target was away; an event before the start time; a message that is told "again later"; events that a delete event stands in for; and a write refused though the position is not past
   the event, after which it is handled again.
 - **How to read it.** A sender's repeat shows once for each handler that follows the aggregate, in the program of the handler. A broker's own repeats are among them, after an answer
   that was lost for one, and so is an event that the handler had read from its source before it was brought. So the figure is the most that senders can have repeated and that reached a

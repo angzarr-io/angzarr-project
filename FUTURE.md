@@ -210,8 +210,8 @@ Open questions for the design:
   alongside, keyed by field number.
 - **The erased-field marker.** After shredding, a read gets the field's default value plus a marker that it
   was erased, so upcasters and projectors can tell "erased" from "never set".
-- **Plaintext copies.** Projections hold decrypted data; erasure must purge or rebuild them
-  (the `Purge` port and resume by position give a path).
+- **Plaintext copies.** Projections hold decrypted data; erasure must delete or rebuild them
+  (the `Delete` port and resume by position give a path).
 - **Searching by a personal field** (an email lookup) needs a separate, non-reversible index.
 
 This isn't needed for the proof of concept, but it is hard to retrofit onto data that is already stored,
@@ -305,5 +305,5 @@ Not gaps, listed so they aren't rediscovered as missing:
 - **Inbox:** deduplication on arrival, by command or fact id.
 - **Read-your-writes:** a call can wait for the projections it names (`HandleSync`).
 - **Live subscriptions:** `EventStreamService.Subscribe`, what commits from the moment it is open; history is `GetEvents`.
-- **Projection rebuilds:** `Purge` and resume by position.
+- **Projection rebuilds:** `Delete` and resume by position.
 - **Compensation:** the refusal path, as described above.

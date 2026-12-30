@@ -106,7 +106,7 @@ History is never deleted. It is:
 - **superseded**: a compensating event records the correction (`FundsRefunded`, not a removed `FundsCharged`);
 - **shredded**: personal data is encrypted with a key per data subject, and destroying the key forgets that person's data in every stream at once. Crypto-shredding is angzarr's approach to erasure requests (GDPR); it is planned, and lands before any deployment stores personal data (see the [Roadmap](/roadmap)).
 
-Purge is an operator's data-cleanup tool, absent from the default build; it is not part of the event model.
+Deleting a stream removes its events for good. It is an operator's data-cleanup tool, absent from the default build; it is not part of the event model.
 
 ### Evolving events
 

@@ -169,7 +169,7 @@ CREATE TABLE wire_stamp (
   row inserted carries `wire = WIRE_CURRENT` and the same transaction runs
   `UPDATE wire_stamp SET newest = max(newest, WIRE_CURRENT)`. A read-only
   open writes nothing. `oldest` is a lower bound: `WIRE_CURRENT` in a new
-  store, and moved up only by `rewrite_to_current` (to `WIRE_CURRENT`); a purge does not
+  store, and moved up only by `rewrite_to_current` (to `WIRE_CURRENT`); a delete does not
   recompute it.
 - **When.** A new store is stamped `(CURRENT, CURRENT)` as it is made. A stamped
   store that a newer build opens is stamped anew by its first write: `newest`
