@@ -12322,8 +12322,9 @@ whose Q8 to Q13 fall with its draft.
   INGEST-TAKE-001, INGEST-FEED-001, INGEST-SEND-001, INGEST-STUCK-001 and INGEST-CALL-001;
   C-1297 to C-1301 rewritten, C-2509 to C-2520 new; all parked until built.
 - The ingester knows what came in (the owner, 785: "because it should"; the library's side as
-  well). Its database keeps the fact_id of each fact, written with it, and never the content. A
-  repeat is confirmed and not sent, whichever stream it names, and `IngestResponse.outcomes` says
+  well). Its database keeps the type and the fact_id of each fact, written with it, and never the
+  content. A repeat is confirmed and not sent, whichever stream it names, and `IngestResponse.outcomes` says
   so of each fact, in `DeliveryOutcome`'s words. `[proposed]`: 30 days, the host's to set, for
   ever included; per ingester and not per feed; an operator who throws out a fact's dead letter
-  has its id forgotten. C-2590 to C-2593.
+  has its id forgotten; the type is part of what is known, or half of a transfer would be lost
+  that is two facts of two types from one record. C-2590 to C-2594.

@@ -103,23 +103,25 @@ operator's call reaches it by that key. So no aggregate may have an ingester's n
 
 **A record may come twice**, after a crash or a slow answer, or because its source says it again.
 Its fact has the record's own id ([identity-and-streams.md](identity-and-streams.md) §6.4), and
-the ingester's database keeps the ids of the facts that were taken in, each written with its
-fact. A fact whose id is there is confirmed, its feed's place moves on, and it is neither saved
-nor sent, whichever stream or feed it now names. `IngestResponse` says for each fact whether it
+the ingester's database keeps the ids of the facts that were taken in, each with the fact's type
+`[proposed]` and written with its fact. A fact whose type and id are there is confirmed, its
+feed's place moves on, and it is neither saved nor sent, whichever stream or feed it now names. `IngestResponse` says for each fact whether it
 was taken in or known. So one record that is told again for another stream is still recorded once,
 which no aggregate can see to: each knows only its own streams.
 
-- **An id must be unique among all that one ingester hands in**, all its feeds together
-  `[proposed]`. A source whose ids may meet another's puts a prefix before them. A record that
-  gives two facts gives each an id of its own ("pi_3:debit", "pi_3:credit"); with one id the
-  second is taken for a repeat, and is answered DUPLICATE. An id made of the fact's marked parts
-  has the stream and the type in it, so facts for two streams have two.
+- **An id must be unique among all facts of one type that an ingester hands in**, all its feeds
+  together `[proposed]`. A source whose ids may meet another's puts a prefix before them.
+- **WARNING: two facts of ONE type from one record need two ids.** With one id the second is
+  taken for a repeat: it is answered DUPLICATE and never recorded. A transfer that gives two
+  `RecordMoneyMoved`, one for each account, gives them "tr_7:from" and "tr_7:to". Facts of two
+  types, a `RecordDebited` and a `RecordCredited`, may share "tr_7". An id made of the fact's
+  marked parts has the stream and the type in it, so facts for two streams have two.
 - **Ids are kept for 30 days** by the host's clock `[proposed]`, or as long as the host sets,
   for ever included. Older ones go a few at a time, in the writes that take facts in, so an
   ingester that takes nothing in keeps its last ones longer. After that a repeat is sent again,
   and its aggregate still knows it if it names the same stream.
-- **What is kept is the `fact_id`** (§3.3 there), 16 bytes made of the outside id, never the
-  content and never the id's own text. It is personal data all the same where the outside id
+- **What is kept is the type's name and the `fact_id`** (§3.3 there), 16 bytes made of the
+  outside id, never the content and never the id's own text. It is personal data all the same where the outside id
   names a person: who knows the outside id can find out that it came. It stays for those days
   after the stream was deleted.
 

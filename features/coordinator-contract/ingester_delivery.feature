@@ -109,6 +109,13 @@ Feature: An ingester - an outside feed's records, recorded as facts
     Then one says that "pi_5" was taken in and the other that it was there already, and it is recorded once
 
   @ingester_delivery
+  @C-2594
+  Scenario: Two facts of two types from one record are both recorded
+    Given a transfer "tr_7" that gives one fact that an account was debited and one that another was credited, both with the id "tr_7"
+    When "PaymentFeed" hands them in together
+    Then both are recorded, each in its own account's stream
+
+  @ingester_delivery
   @C-2592
   Scenario: A record is known for as long as its ingester keeps ids
     Given an ingester whose source is a webhook, and which keeps ids for 30 days
