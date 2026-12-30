@@ -220,12 +220,17 @@ aggregates; only where the client gets its connection differs `[proposed]`:
   socket that every component's program has (`ANGZARR_SOCKET`), and nothing else. That is how the
   coordinator learns its kind and its sends; nobody writes them down a second time.
 - **A call may come before the coordinator knows that.** It waits for as long as its caller does.
+- **The program serves first, and waits for its source inside**, asking it again, instead of
+  ending. Its coordinator sends the facts that it confirmed only once a program has said what it
+  is. After a restart, a program that ends at once because its source is away keeps them waiting
+  for as long as the source is, though their aggregates are there; and a release stands still, for
+  the new pod is never ready.
 - **It needs no broker.** Nothing is published and nothing handled there. Its facts go by gRPC, as
   a handler's do.
 - **A program that hangs is noticed as every other's** ([health.md](health.md) §8), by its health.
   **That says that the program answers, not that it reads.** A program that waits for its source for
   ever, or whose reading task ended while the program went on, looks well. angzarr cannot tell that
-  from a source with nothing new. So let the program end when one of its tasks does, give the calls of its source a
+  from a source with nothing new. So let the program end when one of its tasks has broken off, give the calls of its source a
   time limit, and watch the source's own lag.
 - **After a stop has begun** a call fails, UNAVAILABLE, and nothing of it is saved. What was taken in
   before is still sent for as long as the stop has time; the rest stays in the buffer, and one line at
