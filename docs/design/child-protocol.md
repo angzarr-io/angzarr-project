@@ -168,8 +168,18 @@ outcome the same way whichever it is.
 - **The failure threshold.** One failed observation is not acted on: a
   status is taken as failed only once the failure threshold of
   consecutive failed observations is reached (a status other than
-  SERVING, a check failing or passing its deadline, a watch ending), and
+  SERVING, a check failing or passing its deadline), and
   as SERVING again at the first observation of SERVING.
+- **A connection that closes.** The connection to a child may close while
+  the child lives on: HTTP/2 closes one by itself, as after many calls that ran
+  out of their time. That says nothing of the child's health, and restarts
+  nothing. The host sends it no call, connects to it again, and goes on
+  once its health has answered there, both statuses watched anew. A watch
+  that ends alone is taken the same way. The host's channel never connects
+  again by itself: the socket of a child that has ended still takes
+  connections for a moment, and an event sent there would break off. A child
+  that cannot be connected to again fails its checks, and is restarted for
+  that as any unhealthy one.
 - **Ready, unready.** A child is unready once its readiness is failed by
   the threshold, and while it is unhealthy (below); ready again once its
   readiness is SERVING and it is healthy. While it is unready, the host
