@@ -270,7 +270,7 @@ message DiagnosticArg {
 
 // Errors in the order they happened: a failure, then each that followed in
 // its wake; in a dead letter, reasons that each stand by themselves
-// (DeadLetterFailure). Always a list, even of one error. Also every failure status's
+// (AngzarrDeadLetter.reasons). Always a list, even of one error. Also every failure status's
 // detail, beside its one google.rpc.ErrorInfo (diagnostics.md §1).
 message DiagnosticList {
   repeated Diagnostic items = 1;
@@ -533,47 +533,25 @@ enum DeliveryOutcome {
 // ============================================================================
 
 // region dead_letter
-// A dead letter: an event that a handler failed on, on the dead letter queue
-// (DLQ) until it is handled. It then leaves by itself; an operator can throw it out. The handler's later
-// events of that stream wait behind it, unless what failed is a message to a
-// stream that is ended or deleted: its reasons then name each such stream.
-// A command, a fact or a delete that a handler sent is never one: it is sent
-// directly, so when it fails, the event that led to it is what failed, and the
-// handler sends it again. A client's command or fact is never on the DLQ. Of an
-// ingester it holds the fact itself, the only copy.
-// docs/design/dead-letters.md.
+// A dead letter: what a handler failed on, on the dead letter queue (DLQ) until
+// it is given again, or an operator throws it out. docs/design/dead-letters.md.
 message AngzarrDeadLetter {
-  int64 id = 1; // The store's number for it
+  int64 id = 1; // Names it, to put it back or throw it out
   string handler = 2; // The registered name of the handler that failed
-  ComponentKind handler_kind = 3;
-  EventBook rejected_events = 4; // The event itself, with its stream; unset for an ingester
-  // How often it crashed or failed for good; what failed in passing is not counted.
-  uint32 failures = 5;
-  DeadLetterFailure first = 6;
-  DeadLetterFailure latest = 7;
-  RejectedFact rejected_fact = 8; // [proposed] Of an ingester alone
+  oneof what {
+    EventBook event = 3; // The event, with its stream
+    FeedFact fact = 4; // Of an ingester: the only copy
+  }
+  google.protobuf.Timestamp at = 5; // When it failed
+  // Why, never text (decision 14.37): the logic's own code if it gave one, else
+  // angzarr's. For messages to streams that were over, one for each such stream.
+  DiagnosticList reasons = 6;
 }
 
-// [proposed] A fact that an ingester took in and its target did not record.
-message RejectedFact {
+// A fact that an ingester took in, and that its target has not recorded.
+message FeedFact {
   string feed = 1; // Empty: of a source that keeps its own place
   ReferenceBook fact = 2; // The fact, with its target's stream
-}
-
-// One failure of what a dead letter holds: when, and why, never text (decision
-// 14.37).
-message DeadLetterFailure {
-  google.protobuf.Timestamp at = 1;
-  oneof why {
-    // The logic's own code, if it gave one; else angzarr's. Always a list, even
-    // of one. For messages to streams that were over, one entry for each such
-    // stream, naming it. Each entry stands by itself: go by its code, never by
-    // its position.
-    DiagnosticList reasons = 2;
-    // A transport's own why, packed, its key implied by its type (decision
-    // 14.107).
-    google.protobuf.Any transport = 3;
-  }
 }
 
 // One refusal of a command an event handler sent, and what caused it: the
@@ -597,12 +575,10 @@ message RefusedCommand {
 // Component Descriptors - Self-description for topology discovery
 // ============================================================================
 
-// ComponentKind names a kind of component as a bare tag (a dead letter's
-// handler_kind, a reason's component_kind arg),
-// derived from a descriptor's `kind` oneof (decision 14.78), one value per
+// ComponentKind names a kind of component as a bare tag (a reason's
+// component_kind arg), derived from a descriptor's `kind` oneof (decision 14.78), one value per
 // arm. COMPONENT_KIND_UPCASTER is an upcaster's (decision 14.155):
-// part of its component, with no coordinator of its own, and never a dead
-// letter's handler. COMPONENT_KIND_REACTOR is decision 14.173's,
+// part of its component, with no coordinator of its own. COMPONENT_KIND_REACTOR is decision 14.173's,
 // COMPONENT_KIND_INGESTER 14.224's. docs/design/component-descriptors.md §1.
 enum ComponentKind {
   COMPONENT_KIND_UNSPECIFIED = 0;

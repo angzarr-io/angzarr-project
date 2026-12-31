@@ -63,6 +63,7 @@ ANGZARR_REASON_STREAM_ENDED = { $stream } was ended: it keeps its events and tak
 
 ## Raised by the DLQ.
 
+ANGZARR_REASON_DEAD_LETTER_HANDLER_SUSPENDED = "{ $component }" is suspended, so its dead letter is not put back: resume it, then put the dead letter back
 ANGZARR_REASON_DEAD_LETTER_NOT_FOUND = there is no dead letter { $id }
 ANGZARR_REASON_DEAD_LETTER_ONLY_COPY = dead letter { $id } holds the only copy of the fact { $fact_type } with the id { $fact_id } for { $stream }, which "{ $component }" took in, and its feed waits for it: release an aggregate that can record it, and put it back. To lose the fact for good and have the feed go on, throw it out again with lose_only_copy
 ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID = the request's { $field } is missing or does not parse

@@ -170,16 +170,16 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
       | the policy "OrderWatcher"    | sends ReserveStock to "inventory", which cannot be reached         | the ReserveStock command, as decided                                       |
       | the policy "OrderWatcher"    | sends the order a ShipOrder command, which it refuses with NotPaid | the ShipOrder command, and the refusal NotPaid in place of recorded events |
       | the policy "OrderWatcher"    | sends nothing                                                      | an empty result                                                            |
-      | the reactor "OrderWatcher"   | books a shipment and sends the order a ShipmentBooked fact         | that it acted, and the fact with the event it recorded                     |
+      | the reactor "OrderWatcher"   | books a shipment and sends the order a RecordShipmentBooked fact   | that it acted, and the fact with the event it recorded                     |
       | the reactor "OrderWatcher"   | finds the shipment already booked                                  | that it was already done, and no message                                   |
       | the projector "OrderWatcher" | writes the order's row in a database of its own                    | that it is done, and nothing else                                          |
 
   @C-1535
   Scenario: The wait follows what comes back to the same stream, and no other
-    Given "ShipmentBooker" answers OrderCreated with a ShipmentBooked fact for the order and a command for "billing"
+    Given "ShipmentBooker" answers OrderCreated with a RecordShipmentBooked fact for the order and a command for "billing"
     And "billing" answers that command with an event that a policy turns into a fact for the order
     When a CreateOrder command is sent through HandleSync naming "ShipmentBooker" and "OrderSummary"
-    Then the result of "OrderSummary" is for the event that the ShipmentBooked fact recorded
+    Then the result of "OrderSummary" is for the event that the RecordShipmentBooked fact recorded
     And the answer waits neither for "billing" nor for what comes of its event
 
   @BUS-CALL-002

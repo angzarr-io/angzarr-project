@@ -18,9 +18,9 @@ option ruby_package = "Angzarr::Transport::Distributed";
 service DeadLetterQueueService {
   // Lists what is on the DLQ, by pages.
   rpc ListDeadLetters(ListDeadLettersRequest) returns (ListDeadLettersResponse);
-  // Puts them back on the bus, in order within a stream, and tells of each as
-  // it ends.
-  rpc ReplayDeadLetters(ReplayDeadLettersRequest) returns (stream ReplayedDeadLetter);
+  // Puts them back on the bus: each event is tried as any other. The answer does
+  // not wait for the try.
+  rpc ReplayDeadLetters(ReplayDeadLettersRequest) returns (ReplayDeadLettersResponse);
   // Throws one out: the entry and its alert are gone, and nothing
   // else changes. The event stays in its stream, and what waits behind it goes
   // on waiting. An ingester's fact is in no stream yet and is lost with it, and
@@ -46,7 +46,8 @@ message ListDeadLettersResponse {
 }
 
 // Which dead letters to put back. With none named nothing is put back, and
-// the call fails INVALID_ARGUMENT ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID.
+// the call fails INVALID_ARGUMENT ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID. An
+// `id` that is not on the DLQ is NOT_FOUND ANGZARR_REASON_DEAD_LETTER_NOT_FOUND.
 message ReplayDeadLettersRequest {
   oneof which {
     int64 id = 1; // This one
@@ -57,25 +58,12 @@ message ReplayDeadLettersRequest {
   }
 }
 
-// What became of one dead letter that was put back.
-message ReplayedDeadLetter {
-  int64 id = 1;
-  oneof outcome {
-    Handled handled = 2; // It has left the DLQ
-    // With ANGZARR_REASON_DEAD_LETTER_NOT_FOUND: it left the DLQ meanwhile, and
-    // this try did not handle it. Somebody threw it out, its stream was deleted,
-    // or another try handled it: look in the stream. [proposed]
-    io.angzarr.v1.DeadLetterFailure failed_again = 3;
-    Suspended suspended = 4; // Nothing was tried
-  }
+message ReplayDeadLettersResponse {
+  repeated int64 put_back = 1; // These have left the DLQ
+  // Why the others are as they were, one for each handler: it runs nowhere, or
+  // it is suspended.
+  repeated io.angzarr.v1.Diagnostic not_put_back = 2;
 }
-
-// The event was handled.
-message Handled {}
-
-// The handler is suspended there. Once it is resumed, the stream's next event,
-// the program's next start, or another replay, gives it what waits.
-message Suspended {}
 
 // The dead letter to throw out. An id that is not on the DLQ is NOT_FOUND
 // ANGZARR_REASON_DEAD_LETTER_NOT_FOUND. One with an ingester's fact that its
@@ -88,8 +76,9 @@ message DiscardDeadLetterRequest {
   // goes with its dead letter, and its feed goes on. Of any other dead letter it
   // changes nothing. Set it for the one dead letter that was refused, never in
   // a script for all.
-  // Put it back once more first. If that answers handled, it is recorded. Look
-  // in its stream before you enter it by hand. [proposed]
+  // Put it back once more first: if it does not come back, and nothing of the
+  // feed waits, it was recorded. Look in its stream before you enter it by hand.
+  // [proposed]
   bool lose_only_copy = 2;
 }
 

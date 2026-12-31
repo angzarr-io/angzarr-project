@@ -197,8 +197,7 @@ The rows, in full:
 - **What a dead letter leaves visible**: it is on the DLQ until its event is given again
   ([dead-letters.md](dead-letters.md) §5). An aggregate has none. Health stays SERVING.
 
-Every dead letter is its payload, how often it crashed, and when and why it was given up,
-a reason or a transport's own why ([dead-letters.md](dead-letters.md) §2 and §3). Nothing
+Every dead letter is its payload, and when and why it was given up ([dead-letters.md](dead-letters.md) §2 and §3). Nothing
 skips an event by itself, and one stream's or one subscription's failure holds
 no other. A replay re-delivers to the
 one component that failed, never to every subscriber

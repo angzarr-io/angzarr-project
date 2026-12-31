@@ -360,15 +360,16 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | RabbitMQ  | an event of order "order-1" is missing from the store      |
 
   @BUS-FEED-006
-  Rule: Behind a broker, a copy of a handler tries a stream that waits once for each pause, however many of its events the broker brings; an event that is new, or one put back, causes a try at once, unless a reactor's act may still be going on
+  Rule: Behind a broker, a copy of a handler tries a stream that waits once for each pause, however many of its events the broker brings; an event that is new, or one put back, causes a try at once, unless a reactor's act may still be going on, or the last try crashed
 
     Each event that waits behind a failed one comes again after each
     pause. If each caused a try, a stream with a thousand waiting would raise a
     thousand alerts, and a reactor might act as often. A reactor whose act gave no
-    answer waits longer, for a new event too: HANDLER-ACT-002. A stream that stopped at
+    answer waits longer, for a new event too: HANDLER-ACT-002. After a crash a new
+    event waits for the pause as well: C-2634. A stream that stopped at
     a dead letter has no pauses, and what the broker brings again causes no try there: it takes something
-    new (BUS-STUCK-009, C-2631). New is an event that the stream recorded after it
-    stopped, and never one that waited already, whichever copy it is brought to.
+    new (BUS-STUCK-009, C-2631). New is an event that was recorded after the dead letter
+    was written, and never one that waited already, whichever copy it is brought to.
 
   @delivery_configurations
   @parked
@@ -407,7 +408,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   @parked
   @C-2631
   Scenario Outline: What a broker brings again of itself has no dead letter's event tried
-    Given two copies of "OrderSummary", fed over <event bus>, a broker, of which one failed for good on the event at sequence 5 of order "order-1", which left a dead letter
+    Given two copies of "OrderSummary", fed over <event bus>, a broker, which both tried the event at sequence 5 of order "order-1" until one failed for good, which left a dead letter
     And the events at sequences 6 and 7 waited behind it by then, and "OrderSummary" can handle all three now
     When the broker brings the three again and again for a day, now to the one copy and now to the other
     Then "OrderSummary" is handed none of them, the dead letter is as it was, no alert is raised, and the broker is asked each time to bring them again later

@@ -146,7 +146,7 @@ Feature: Handler failure - what follows when an event handler fails
     message it sent; a target whose logic was not given the message is away:
     BUS-AWAY-001. An exception that nobody caught is a crash, and so is a call
     that breaks off, since nobody can tell the two apart. A crash may pass, as
-    when memory was short, but one that comes 16 times, which takes about 13
+    when memory was short, but one that comes 16 times, which takes about 30
     minutes, will hardly: then the event is put on the DLQ. The number is the
     platform's to change, and with 0 the event stays with the bus, however
     often it crashes. The crashes of an event need not follow one another, and
@@ -208,7 +208,7 @@ Feature: Handler failure - what follows when an event handler fails
     And <who crashes> each time over the OrderPlaced event of order "order-1"
     When order "order-1" and order "order-2" each record OrderPlaced
     Then the event of order "order-1" is tried three times, with a pause before each further try, and then no more
-    And one dead letter holds it, with the crash as its reason, saying that it crashed three times, and an alert is raised
+    And one dead letter holds it, with the crash as its reason, and an alert is raised
     And the OrderPlaced event of order "order-2" is handled
     When it crashes no longer, and order "order-1" records OrderConfirmed
     Then OrderPlaced and then OrderConfirmed of order "order-1" are handled, and the dead letter has left the DLQ
@@ -242,7 +242,7 @@ Feature: Handler failure - what follows when an event handler fails
     # The count is in memory alone, so each copy of a handler has its own.
     Given the projector "OrderSummary", set to three crashes, which crashed twice on the OrderPlaced event of order "order-1"
     When its program is started again, and "OrderSummary" crashes on that event each time
-    Then a dead letter holds the event after three more crashes, saying that it crashed three times
+    Then a dead letter holds the event after three more crashes, and no sooner
 
   @handler_failure
   @C-2256
@@ -339,7 +339,7 @@ Feature: Handler failure - what follows when an event handler fails
     And <what ends> ends each time it is given that command, is away for a minute, and is then started again
     When order "order-1" records OrderPlaced
     Then "inventory" is given the command three times in all, and no more
-    And one dead letter holds the OrderPlaced event, saying that it crashed three times, and an alert is raised
+    And one dead letter holds the OrderPlaced event, and an alert is raised
     And "inventory" goes on with what others send it
 
     Examples:
@@ -399,7 +399,8 @@ Feature: Handler failure - what follows when an event handler fails
     So a repair mends every stream that goes on, and no event is passed over. A
     quiet stream waits for an operator: nothing else tries again what no
     repeat could mend. That is so behind a broker too: what it brings again of
-    itself causes no try, and it is asked to bring that later (C-2631). An event that is given again is no dead letter any more,
+    itself causes no try, and it is asked to bring that later (C-2631). So each copy looks for a
+    dead letter before every try, and leaves its event alone. An event that is given again is no dead letter any more,
     whatever brought it (BUS-STUCK-003): if it then meets a failure that can
     pass, it is tried again by itself (C-2618). Whoever wants the crashed ones tried again by the
     clock has them put back by a job of his own. The next event: C-1158. A
@@ -416,7 +417,9 @@ Feature: Handler failure - what follows when an event handler fails
     answer it may begin up to 70 seconds after the act did (HANDLER-ACT-002).
     Logic in a process of its own that ends at a crash is away for every stream
     until it is up again, and not only for the one that ended it.
-    What is new does not wait for the pause to end: BUS-FEED-006. At each try
+    A new event of the stream does not wait for the pause to end, whatever the bus, but
+    for two cases: a reactor's act may still be going on (HANDLER-ACT-002), or the last try
+    crashed (C-2634). Else the 16 crashes of a busy stream would be used up within seconds. At each try
     the handler is asked again, and what its messages did before is known by
     their ids: BUS-ORDER-002.
 
@@ -428,6 +431,25 @@ Feature: Handler failure - what follows when an event handler fails
     Then "OrderSummary" is handed the event after 1 second, then after 1.6 times as long each time, and after 10 minutes from then on
     When it handles the event, and answers UNAVAILABLE for the order's next one
     Then it is handed that one again after 1 second
+
+  @handler_failure
+  @C-2634
+  Scenario Outline: A new event has the failed one tried at once, but not after a crash
+    Given <handler> of aggregate "order", fed over <event bus>, which <failed> on the OrderPlaced event of order "order-1", and whose next try is due in a minute
+    When order "order-1" records OrderConfirmed, and <handler> can handle both by now
+    Then <handler> is handed OrderPlaced <when>, and OrderConfirmed right after it
+
+    Examples:
+      | handler                       | event bus          | failed               | when        |
+      | the projector "OrderSummary"  | the in-process bus | answered UNAVAILABLE | at once     |
+      | the projector "OrderSummary"  | the in-process bus | crashed              | in a minute |
+      | the policy "OrderToInventory" | the in-process bus | crashed              | in a minute |
+
+    @parked
+    Examples:
+      | handler                      | event bus | failed  | when        |
+      | the projector "OrderSummary" | NATS      | crashed | in a minute |
+      | the projector "OrderSummary" | RabbitMQ  | crashed | in a minute |
 
   @handler_failure
   @C-2618

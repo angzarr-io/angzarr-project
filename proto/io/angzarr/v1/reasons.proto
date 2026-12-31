@@ -941,4 +941,11 @@ enum AngzarrReason {
     args: ["component"]
     grpc_status: INTERNAL
   }];
+  // Raised by the DLQ.
+  // ReplayDeadLetters of a dead letter whose handler (`component`) is suspended
+  // there: resume it, then put it back. docs/design/reason-keys.md §10.98.
+  ANGZARR_REASON_DEAD_LETTER_HANDLER_SUSPENDED = 110 [(reason) = {
+    args: ["component"]
+    grpc_status: FAILED_PRECONDITION
+  }];
 }

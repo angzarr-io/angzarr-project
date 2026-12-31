@@ -83,7 +83,7 @@ as 14.41 applies it to a projector):
 ```
 
 What follows is every handler's (BUS-STUCK-001 and -002). The dead letter's payload
-is the event (rejected_events), its reason the failure's key, and its handler
+is the event, its reason the failure's key, and its handler
 the projector ([dead-letters.md](dead-letters.md) §2 and
 §4). A replay hands the event to this projector alone.
 

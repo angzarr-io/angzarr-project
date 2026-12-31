@@ -136,9 +136,8 @@ pub async fn drain_to_heads<S: EventRead + Processed>(
 
   BUS-FEED-003 is the rule, and has no exception. An event that the handler
   fails on is a dead letter of angzarr's own, with the reason
-  ([dead-letters.md](dead-letters.md)); what the broker then brings again causes no try. What
-  lies on a broker's own DLQ is only what its readers died on too often
-  ([distributed-transport.md](distributed-transport.md) §5). Where
+  ([dead-letters.md](dead-letters.md)); what the broker then brings again causes no try. angzarr
+  puts nothing on a broker's own DLQ ([distributed-transport.md](distributed-transport.md) §5). Where
   the failure can pass, an event that is brought again has the failed one before it read from
   the store and tried first, once for each pause (§2.2).
 - **An event comes with its message** (decision 14.221), in process, over gRPC
@@ -282,7 +281,7 @@ tries each call once. If that fails, the stream is held and its place is free at
 | a crash, or a call that broke off | tried again likewise, but counted, unless other events were open in the process that ended (BUS-STUCK-007): after 16 crashes on one event, or as many as the host sets for the application, a dead letter; with 0 never. A component in a pod of its own has its own number |
 | any other, code that is not written yet among them (GEN-ANSWER-003) | a dead letter at once |
 
-The pauses are 1 s at first, each 1.6 times the last, at most 10 minutes, a fifth of each at random,
+The pauses are 1 s at first, each 1.6 times the last, at most 10 minutes, up to a fifth of each taken off at random,
 the host's to override. They begin anew once the event is handled. The crashes and the pause are
 remembered in memory: a start begins both anew, and each copy counts for itself. An alert is raised at each
 failed try from the third on, a number that nobody sets `[proposed]`, and with each dead letter. An event that is given again after its dead letter is tried as any other, and counted from nothing (BUS-STUCK-003). Logic in the
@@ -296,7 +295,8 @@ waits may have a thousand events waiting, and the broker brings each of them aga
 try, the failed event would be tried a thousand times for every pause. So for a failure that can pass a copy remembers,
 in memory alone, when the stream's next try is due and the latest event that it had seen by then. What the
 broker brings before that time, up to that event, is told "again later" at once, for the time that is
-left: no try, no alert. A newer event causes a try at once, but for a reactor whose effect gave no answer: its start holds the
+left: no try, no alert. A newer event causes a try at once, but for two: after a crash it waits for the pause, or a busy stream would use up its
+16 crashes within seconds (C-2634), and after a reactor's effect that gave no answer the start holds the
 stream until it has run out ([reactors.md](reactors.md) §6). Each copy remembers for itself, so several copies try as often as they are many.
 
 The copy that has the stream on hold tries by its own clock and does not wait for the broker. The broker is there for the case that this copy is
@@ -401,8 +401,7 @@ not had this event yet, and nothing else: no state, no copy of the event, no tim
 policy or a reactor whose start time is later than the event gets no entry. An aggregate that nobody
 here follows gets none. Where a handler's logic runs, in the program or in a process of its own, makes no
 difference. A handler that is fed by another program is no hearer: its broker
-keeps the event for it, and without a broker it waits as any handler that was away (§16.10). It has an entry in one case, in its own store: for an event
-that was a dead letter and is given again. That entry refers to an event of another store, as its position does, and its program's start takes it up like any other (C-2625).
+keeps the event for it, and without a broker it waits as any handler that was away (§16.10).
 
 **One path:**
 
@@ -419,9 +418,7 @@ A start does steps 3 and 4 for the streams on which something waits. No hearer l
 
 | | The hearer's entry |
 |---|---|
-| a handler handled the event, or passed over it by its type | goes in the write of its position, with those of all events that this write moves past, and none before them |
-| a dead letter's event is given again, whatever brings that about | is made again in the write that takes the dead letter away, before the event is given ([dead-letters.md](dead-letters.md) §5; C-2633) |
-| an event that the handler went on past is put back (BUS-STUCK-008) | is made again below the position. That it is there is the mark: this event alone is given, and its entry goes in the write that says it is done |
+| a handler handled the event, or passed over it by its type | goes in the write of its position, with those of all events before it |
 | a dead letter at 5; 6 and 7 behind it | 5 goes in the write of the dead letter, 6 and 7 stay. A start hands 5 first, as the stream's next event does (C-2468) |
 | a dead letter with nothing behind it | goes, the handler suspended or not; neither a start nor a resume tries it again (C-1478, C-2477) |
 | the handler is suspended | stays, one for each event (C-2475) |
@@ -639,7 +636,7 @@ FAILED_PRECONDITION `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`
   of its scope is in flight, so after it nothing of the scope runs. That covers
   the copy of the handler that is asked: another copy finishes the step it is
   in, and starts none after, since each reads the suspension before a step.
-- **An event that is put back there waits** as any other, and is off the DLQ (C-1180, C-2623).
+- **A dead letter is not put back there** (C-1180): resume first, then put back.
 - **No dead letter, no alert, nothing saved but the suspension.** A broker is asked
   to bring the event again (§2). The aggregate itself is not suspended: its commands and facts are
   still handled and their events written.
@@ -950,15 +947,14 @@ keeps the broker from doing that:
 so that what waits is not dropped
 ([quorum queues](https://www.rabbitmq.com/docs/quorum-queues)):
 
-- **"Again later" is `basic.nack` with requeue**, never `basic.reject`. Such a return does not
-  count towards the queue's delivery limit.
+- **"Again later" is `basic.nack` with requeue**, never `basic.reject`. Such a return is not counted
+  as a failed delivery.
 - **Delayed retry is on** (`x-delayed-retry-type`), since otherwise a returned event
   comes back at once. The delay is the queue's, its set minimum, and not one that the bus
   asks for each time. An event that comes back too early is returned again.
-- **A dead letter exchange is set.** A connection that is lost with an event unanswered does count
-  towards the delivery limit, 20 unless set. Past it the queue drops the event
-  if it has no such exchange. What an operator does with it:
-  [distributed-transport.md](distributed-transport.md) §5.
+- **It has no delivery limit** (`x-delivery-limit` -1), and no dead letter queue. Else an event would be moved
+  away, however sound it is, once 20 connections were lost over it. The cost: an event that ends the coordinator itself each time is
+  brought without end.
 
 **What a host wraps** is composition too, each wrapper passing on what it does
 not add (decision 14.194).
@@ -1330,7 +1326,7 @@ What the bus does above a transport is the same for every one:
 | done | commit the partition's offset up to the lowest one unanswered | `basic.ack` | `ack` | `DeleteMessage` |
 | again later | publish to a retry topic of its delay, then commit the source | `basic.nack` with requeue, the queue's delayed retry on (§8) | `nak` with the delay | `ChangeMessageVisibility` |
 | the prefetch, for each copy (§8) | `max.poll.records`, pause and resume per partition | `basic.qos` prefetch | the driver's own count of what it has pulled and not answered, since `MaxAckPending` is for all copies together | the receive batch |
-| the broker's own limit, set by the host (§2) | none | the queue's delivery limit; only lost connections count (§8) | `MaxDeliver` | the redrive policy's `maxReceiveCount` |
+| the broker's own limit, set by the host (§2) | none | none, by our setting (§8) | `MaxDeliver` | the redrive policy's `maxReceiveCount` |
 
 - **"Again later"** (§2). The transport carries the event again no earlier than the delay asked
   (a broker that counts in whole seconds rounds up; RabbitMQ has one delay for each queue, §8), and order is not kept

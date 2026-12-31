@@ -99,7 +99,7 @@ message StreamCatchUp {
   // Its position when it ended.
   io.angzarr.v1.Sequence position = 3;
   CatchUpOutcome outcome = 4;
-  // Dead letters written, or counted once more, during the catch-up.
+  // Dead letters written during the catch-up.
   uint32 dead_lettered = 5;
   // Progress: this answer is the done-th of total, the streams the
   // catch-up found behind when it started (1 of 1 for a named stream).

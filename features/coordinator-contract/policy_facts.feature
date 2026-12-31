@@ -93,9 +93,9 @@ Feature: When an event counts as handled, for the messages a policy answers
     handler goes on with the stream's next event, once the other messages of
     its answer are taken (BUS-ORDER-003), and an ingester with its feed's next
     fact. Only an operator has such an event
-    given again (C-2504). It lies before the handler's place in the stream, where all else is
-    handled: that it is still to be given is said by its note alone, the one that every event
-    has until it is handled (BUS-RUN-005). A target that never existed is no mistake that
+    given again (C-2504), and whatever becomes of it then holds up nothing either. "At once" is
+    as soon as those other messages are taken: while one waits for its target, the event waits
+    too, and is on no dead letter yet (C-2506). A target that never existed is no mistake that
     angzarr could see: its first message starts the stream, and its logic
     decides. A client is told that a stream is over, and nothing goes on the
     DLQ: AGG-OVER-001.
@@ -111,13 +111,13 @@ Feature: When an event counts as handled, for the messages a policy answers
     And <handler> handles the OrderConfirmed event, with no further event needed
 
     Examples:
-      | handler                       | over    | message              | reason                       |
-      | the policy "OrderToInventory" | ended   | ReserveStock command | ANGZARR_REASON_STREAM_ENDED  |
-      | the policy "OrderToInventory" | ended   | OrderShipped fact    | ANGZARR_REASON_STREAM_ENDED  |
-      | the policy "OrderToInventory" | deleted | ReserveStock command | ANGZARR_REASON_STREAM_DELETED |
-      | the policy "OrderToInventory" | deleted | OrderShipped fact    | ANGZARR_REASON_STREAM_DELETED |
-      | the reactor "ShipmentBooker"  | ended   | ReserveStock command | ANGZARR_REASON_STREAM_ENDED  |
-      | the reactor "ShipmentBooker"  | deleted | OrderShipped fact    | ANGZARR_REASON_STREAM_DELETED |
+      | handler                       | over    | message                 | reason                        |
+      | the policy "OrderToInventory" | ended   | ReserveStock command    | ANGZARR_REASON_STREAM_ENDED   |
+      | the policy "OrderToInventory" | ended   | RecordOrderShipped fact | ANGZARR_REASON_STREAM_ENDED   |
+      | the policy "OrderToInventory" | deleted | ReserveStock command    | ANGZARR_REASON_STREAM_DELETED |
+      | the policy "OrderToInventory" | deleted | RecordOrderShipped fact | ANGZARR_REASON_STREAM_DELETED |
+      | the reactor "ShipmentBooker"  | ended   | ReserveStock command    | ANGZARR_REASON_STREAM_ENDED   |
+      | the reactor "ShipmentBooker"  | deleted | RecordOrderShipped fact | ANGZARR_REASON_STREAM_DELETED |
 
   @handler_failure
   @C-2521
@@ -144,14 +144,17 @@ Feature: When an event counts as handled, for the messages a policy answers
 
   @handler_failure
   @C-2626
-  Scenario: An event that its handler went on past, put back, is not lost in a crash, and holds up nothing
+  Scenario Outline: An event that its handler went on past, put back, holds up nothing, whatever becomes of it
     Given dead letter 31 of the policy "OrderToInventory" holds the OrderPlaced event of order "order-1", for which it had sent a ReserveStock command to a stream that was ended
     And "OrderToInventory" has since handled the OrderConfirmed event of that order
-    And a corrected release of "OrderToInventory" answers OrderPlaced with a command for "inventory" "inv-8", which answers UNAVAILABLE
+    And a corrected release of "OrderToInventory" answers OrderPlaced with a command for "inventory" "inv-8", which <what happens>
     When the operator puts back dead letter 31, and order "order-1" records OrderShipped
-    Then "OrderToInventory" handles OrderShipped while OrderPlaced waits
-    When the application is started again, and "inv-8" takes commands
-    Then "OrderToInventory" is handed OrderPlaced once more, "inv-8" records the reservation, and OrderConfirmed and OrderShipped are not handed again
+    Then "OrderToInventory" handles OrderShipped, and OrderPlaced <what becomes of it>
+
+    Examples:
+      | what happens        | what becomes of it                                        |
+      | answers UNAVAILABLE | waits by itself, until "inv-8" records the reservation    |
+      | fails INTERNAL      | is on a new dead letter, which only an operator puts back |
 
   @handler_failure
   @C-2505
@@ -168,7 +171,7 @@ Feature: When an event counts as handled, for the messages a policy answers
     # Proposed.
     Given a policy "OrderToInventory" that answers OrderPlaced with a ReserveStock command for "inventory" "inv-7", which was ended, and a BookShipment command for "shipping", which cannot be reached
     When order "order-1" records OrderPlaced and then OrderConfirmed
-    Then "OrderToInventory" is not handed OrderConfirmed
+    Then "OrderToInventory" is not handed OrderConfirmed, and no dead letter is written
     And once "shipping" can be reached, it handles BookShipment once, one dead letter holds the OrderPlaced event with reason ANGZARR_REASON_STREAM_ENDED, and "OrderToInventory" is handed OrderConfirmed
 
   @C-2509

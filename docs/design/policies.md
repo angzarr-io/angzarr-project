@@ -234,7 +234,7 @@ event; it decides nothing.
     refusal callback's error or refused answer. What follows each is
     BUS-STUCK-002's ([event-receivers.md](event-receivers.md) §5).
   - What is dead-lettered then is the whole step, which is unfinished
-    (decision 14.204): the dead letter is the trigger's book (rejected_events),
+    (decision 14.204): the dead letter is the trigger's book,
     and a replay runs the step again, React first (§5).
 ```
 
@@ -331,7 +331,7 @@ the trigger. It is dead-lettered and alerted, and the event is unhandled.
 
 **A refusal callback that fails** (decision 14.204) fails the event's step,
 none of which is written: its other messages are as unfinished as the refusal.
-So the dead letter is a dead letter of the EVENT, `rejected_events` with the trigger's
+So the dead letter is a dead letter of the EVENT: it holds the trigger's
 book, its reason the callback's failure, exactly as if React had failed. When
 the event is handed again the whole step runs: React, its messages under
 the same ids, the refusal if the command is refused again, and the callback, but for a

@@ -152,10 +152,9 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     With each event a note is saved for each handler of the program that follows
     the aggregate, and for the broker if its events go to one: this one has not
     had the event yet (STORE-KEEP-002). It goes once that one has handled the
-    event, or has it as a dead letter, or the broker has taken it. It is made again
-    in the write that takes a dead letter away because its event is given again, also
-    where a handler's records are in another store than the event (C-2633, C-2625). A start gives
-    each what it has notes for, the earliest event first, and nobody waits for
+    event, or has it as a dead letter, or the broker has taken it. A start gives
+    each what it has notes for, and what was a dead letter and is being given again (C-2633),
+    the earliest event first, and nobody waits for
     another. So a delete and an end are told too, though no event follows them.
     An event whose handler ends the whole program is given again as well, and the
     program goes down at every start until a corrected release runs: C-1715. Logic that may
@@ -166,8 +165,8 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     letter, and what waits behind one, is not tried by that. A program that is alone on its store looks for nothing.
     Not brought by a start:
     - to a handler that was added later, what was recorded before: BUS-RUN-001;
-    - to a handler that is fed by another program, anything: its broker keeps the event, and
-    without one it waits as BUS-RUN-001 says;
+    - to a handler that is fed by another program, what it was never given: its broker keeps
+    that and brings it, and without one it waits as BUS-RUN-001 says;
     - what a catch-up had still to give when it was cut off: the operator asks again;
     - what was cut off before the release that brought these notes: one catch-up
     after that update brings it.

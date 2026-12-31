@@ -318,7 +318,7 @@ ended it cannot be seen, so none counts as failed, and an alert names them all. 
 again as any other, after a pause of its own (BUS-STUCK-010), and once the logic is back everything else goes on meanwhile:
 
 - **Only an event that was open alone** counts one crash.
-- **They do not come back together.** Each pause is moved by up to a fifth at random, and grows with each time. So a slow
+- **They do not come back together.** Up to a fifth is taken off each pause at random, and grows with each time. So a slow
   innocent event may be hit again at the first, short pauses, and gets through once the pause of the one that ends the process is longer than it takes.
 - **Behind a broker** it is told "again later" for each, as for any event that waits, and may bring it to another copy.
 - **A reactor's effect that broke off** keeps its start ([reactors.md](reactors.md) §6), though no crash is counted.

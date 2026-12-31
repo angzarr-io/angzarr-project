@@ -463,6 +463,7 @@ class CheckReasonKeysTest(unittest.TestCase):
                 "FAILED_PRECONDITION",
                 ["component", "component_kind"],
             ),
+            "ANGZARR_REASON_DEAD_LETTER_HANDLER_SUSPENDED": ("FAILED_PRECONDITION", ["component"]),
             "ANGZARR_REASON_COMPONENT_NOT_FOUND": ("NOT_FOUND", ["component"]),
             "ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID": ("INVALID_ARGUMENT", []),
             # 14.163: an admin resume of a suspension not in place (its

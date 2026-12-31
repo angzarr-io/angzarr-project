@@ -32,4 +32,4 @@ The bus owns its DLQ. angzarr's own bus lists it, puts dead letters back and thr
 ```protobuf file=proto/io/angzarr/transport/distributed/v1/dead_letter_queue.proto region=dead_letter_queue_service
 ```
 
-That holds behind a broker too. The broker's own DLQ has only what its readers died on too often, and is managed with the broker's own tools.
+That holds behind a broker too. angzarr puts nothing on a broker's own DLQ.

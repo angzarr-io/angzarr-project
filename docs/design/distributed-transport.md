@@ -242,22 +242,13 @@ reason, in the handler's store, whatever carries the events
 ([dead-letters.md](dead-letters.md)). The broker is told "again later", and
 keeps the event. It does not go on the broker's DLQ for that.
 
-**A failure that can pass makes no dead letter anywhere**, neither angzarr's nor the broker's: the event waits, however often it is brought, as long as nobody
-gives the broker a limit that "again later" counts towards (the table below).
+**The broker moves nothing away by itself** `[proposed]`, on either:
 
-**The broker's own DLQ** has only what its readers died on too often: events brought
-to copies that ended, or lost their connection, without an answer. Everything that such a copy held
-counts, up to its prefetch, so there may be events there that nothing is wrong with.
+- **RabbitMQ**: each queue is made without a delivery limit (`x-delivery-limit` -1) and without a dead letter queue.
+- **NATS**: the consumer has no `MaxDeliver`. "Again later" would count towards one, and events that only wait would be given up.
 
-| | RabbitMQ | NATS |
-|---|---|---|
-| The limit | the queue's [delivery limit](https://www.rabbitmq.com/docs/quorum-queues#poison-message-handling), 20 unless set. "Again later" does not count | none, unless the host sets [`MaxDeliver`](https://docs.nats.io/learn/jetstream/acknowledgment). Then "again later" counts too, so an event that only waits would be given up: leave it unset |
-| Past it | the event goes to the handler's dead letter queue, `<exchange>.<handler>.dead-letters` | there is no DLQ: the event is not brought to that handler any more |
-| How an operator sees it | the length of that queue, in the broker's own monitoring. It is to be watched with an alarm: angzarr is not told, and shows none of it | the advisory of the most deliveries that the server sends (the same page) |
-
-It is managed with the broker's own tools: angzarr lists none of it and puts none of it
-back. An operator moves the events back into the handler's queue with them. Nothing is lost
-meanwhile: each event is in its store, and the handler takes it up as a gap at the
+What may still take an event away is the operator's own setting there: a policy with a `delivery-limit`, a TTL, a length limit that drops the oldest, `expires`, or a
+purge on RabbitMQ; the stream's `max_age` on NATS, 7 days unless set. Nothing is lost by that: each event is in its store, and the handler takes it up as a gap at the
 stream's next event, or at a backfill.
 
 ## 6. The trace that goes beside a message

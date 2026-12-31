@@ -125,15 +125,16 @@ Feature: Event receiver - one coordinator for every event handler
   @C-2368
   Scenario Outline: An event that failed in one copy and was handled by another leaves no dead letter
     Given two copies of <handler>, competing for its events over <event bus>, both handling the event at sequence 5 of order "order-1"
-    When the second copy handles it, and the first then fails on it for good
+    When <what happens>
     Then no dead letter is kept for the event, and the position of <handler> is past it
 
     Examples:
-      | handler                                          | event bus |
-      | the projector "OrderSummary"                     | NATS      |
-      | the policy "OrderToInventory"                    | NATS      |
-      | the reactor "ReceiptMailer", declared idempotent | NATS      |
-      | the projector "OrderSummary"                     | RabbitMQ  |
+      | handler                                          | event bus | what happens                                                        |
+      | the projector "OrderSummary"                     | NATS      | the second copy handles it, and the first then fails on it for good |
+      | the projector "OrderSummary"                     | NATS      | the first copy fails on it for good, and the second then handles it |
+      | the policy "OrderToInventory"                    | NATS      | the second copy handles it, and the first then fails on it for good |
+      | the reactor "ReceiptMailer", declared idempotent | NATS      | the first copy fails on it for good, and the second then handles it |
+      | the projector "OrderSummary"                     | RabbitMQ  | the first copy fails on it for good, and the second then handles it |
 
   @event_receiver
   @parked

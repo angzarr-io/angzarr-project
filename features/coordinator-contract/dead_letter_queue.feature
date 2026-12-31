@@ -41,15 +41,14 @@ Feature: The dead letter queue - what a handler failed on, until it is given aga
   # check in front.
 
   @BUS-STUCK-003
-  Rule: A dead letter alerts an operator, and holds through a restart the event or the delete that failed, its handler, how often it crashed, when, and why; it leaves the DLQ as soon as its event is given again, and an event that then fails for good leaves a new one
+  Rule: A dead letter alerts an operator, and holds through a restart the event or the delete that failed, its handler, when, and why; it leaves the DLQ as soon as its event is given again, and an event that then fails for good leaves a new one
 
     An event that is given again is like any other, whatever has it given again
     (BUS-STUCK-009): nothing is added up from one dead letter to the next. When
-    and why are those of the failure that put it on the DLQ. How often says how
-    many crashes were counted before that: as many as the platform sets where a
-    crash put it there, and for a permanent failure mostly none (C-2622). It leaves
-    the DLQ in one write with the note that it is still to be handled, so it
-    is never on neither: C-2633. Nothing groups or holds back an alert:
+    and why are those of the failure that put it on the DLQ. That its event is given
+    again is saved before the try, so a crash does not lose it: C-2633. With several copies,
+    the event may be handled by one after another wrote its dead letter, which then
+    goes too: C-2368. Nothing groups or holds back an alert:
     monitoring does that. The cost: while a bug lasts, each new event of such a
     stream makes a new dead letter and a new alert. A dead letter goes with its
     stream when that is deleted (C-1347), and an operator can throw one out:
@@ -98,24 +97,12 @@ Feature: The dead letter queue - what a handler failed on, until it is given aga
     And "OrderSummary" still crashes on it each time
     When <what has it given again>
     Then dead letter 11 is gone, and the event is tried again after a pause each time it crashes
-    And after three crashes one new dead letter holds it, which says that it crashed three times, and an alert is raised
+    And after three crashes one new dead letter holds it, and an alert is raised
 
     Examples:
       | what has it given again                |
       | the operator puts dead letter 11 back  |
       | order "order-1" records OrderConfirmed |
-
-  @C-2622
-  Scenario Outline: A dead letter says how often its event had crashed before it was given up
-    Given the projector "OrderSummary", set to three crashes, which <what happened> on the OrderPlaced event of order "order-1"
-    When the operator lists the DLQ
-    Then the dead letter of that event says that it crashed <how often>, and why it was given up: <why>
-
-    Examples:
-      | what happened                                                | how often   | why             |
-      | crashed three times                                          | three times | the crash       |
-      | crashed twice, and then failed for good with LEDGER_MISMATCH | twice       | LEDGER_MISMATCH |
-      | failed for good with LEDGER_MISMATCH at the first try        | never       | LEDGER_MISMATCH |
 
   @catch_up @event_receiver
   @C-1477
@@ -143,10 +130,8 @@ Feature: The dead letter queue - what a handler failed on, until it is given aga
     repair helped: whoever wants to know looks at the DLQ afterwards.
     What the stream recorded after the event waits behind it, and follows once it is
     handled, with no further event of the stream (C-1159). A failure that can pass
-    is tried until it is handled (C-2618), and for a suspended handler the event
-    waits as any other (C-1180, C-2623).
-    An ingester's fact goes back to its place in the ingester's buffer, in the write
-    that takes its dead letter away, since nothing else holds it (C-2624). An event
+    is tried until it is handled (C-2618). While a handler is suspended nothing of it is
+    put back: it is resumed first (C-1180). An event
     that its handler went on past (BUS-STUCK-008) is given without those after it, and
     holds up nothing this time either (C-2504, C-2626).
 
@@ -191,26 +176,13 @@ Feature: The dead letter queue - what a handler failed on, until it is given aga
       | the policy "OrderToInventory" |
       | the reactor "ShipmentBooker"  |
 
-  @delivery_configurations
-  @parked
-  @C-2625
-  Scenario Outline: Nor is it lost where another program holds the event and the broker has it no more
-    Given the projector "OrderArchive" of aggregate "order", in a program of its own with a store of its own, fed over <event bus>, a broker
-    And dead letter 21 of "OrderArchive" holds the last event of order "order-1", which the broker holds no more
-    And "OrderArchive" can handle it now
-    When the operator puts back dead letter 21, and the program of "OrderArchive" crashes before it is given the event, and starts again
-    Then "OrderArchive" handles that event
-
-    Examples:
-      | event bus |
-      | NATS      |
-      | RabbitMQ  |
-
   @MANAGE-DISCARD-001
   Rule: An operator may throw out a dead letter
 
     The entry and its alert go, and nothing else changes. It is an explicit
-    choice, one dead letter at a time. It clears the queue and mends nothing:
+    choice, one dead letter at a time. It clears the queue and mends nothing. Behind a
+    broker the event may be tried once more when the broker next brings it, and so
+    leave one new dead letter (proposed). For
     the event stays in its stream, and whatever waited behind it goes on
     waiting until a release copes with the event. Nobody can have a
     handler pass over an event (BUS-STUCK-001). An ingester's fact is in no

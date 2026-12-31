@@ -194,7 +194,7 @@ with no payload included) or as one whose payload does not decode (DATA_LOSS
 ANGZARR_REASON_PAYLOAD_UNDECODABLE, decision 14.160), is not tried again: the
 same bytes would fail the same way. The handler that sent it produced bad
 output: its step fails as the handler's bug, and its trigger is
-dead-lettered as rejected_events with the destination's reason (C-0992,
+dead-lettered with the destination's reason (C-0992,
 C-1167).
 
 **One exception:** a fact that any aggregate may take

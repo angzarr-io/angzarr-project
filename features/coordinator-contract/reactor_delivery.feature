@@ -5,7 +5,7 @@ Feature: A reactor asks before it acts
   docs/design/reactors.md.
 
   Background:
-    Given a reactor "ShipmentBooker" that books a carrier for each "OrderPlaced" of aggregate "order" and records "ShipmentBooked" on aggregate "shipping"
+    Given a reactor "ShipmentBooker" that books a carrier for each "OrderPlaced" of aggregate "order" and sends "RecordShipmentBooked" to aggregate "shipping", which records "ShipmentBooked"
     And "ShipmentBooker" is not declared idempotent
     And order "0192a6b0-0000-7000-8000-000000000090" recorded "OrderPlaced" at sequence 3
 
@@ -31,7 +31,7 @@ Feature: A reactor asks before it acts
     Given a carrier booking for the trigger's key exists outside, naming carrier <carrier>
     And <before>
     When the order's "OrderPlaced" is delivered to "ShipmentBooker"
-    Then "ShipmentBooker" answers SKIP, carrying "ShipmentBooked" naming carrier <carrier>
+    Then "ShipmentBooker" answers SKIP, carrying "RecordShipmentBooked" naming carrier <carrier>
     And no carrier booking is made
     And shipping holds "ShipmentBooked" for the order once, naming carrier <recorded>
     And the trigger is handled: "ShipmentBooker" is past sequence 3 of the order
@@ -45,7 +45,7 @@ Feature: A reactor asks before it acts
   @reactor_delivery
   @C-1709
   Scenario Outline: What an effect still owes is brought by the answer that it is done, and what had arrived is not repeated
-    Given "ShipmentBooker" booked a carrier for the order's "OrderPlaced", and answered "ReserveStock" for "inventory" "inv-7" and then "ShipmentBooked"
+    Given "ShipmentBooker" booked a carrier for the order's "OrderPlaced", and answered "ReserveStock" for "inventory" "inv-7" and then "RecordShipmentBooked"
     And "inventory" "inv-7" handled "ReserveStock", and <what stopped it>
     When <it comes back>, and "ShipmentBooker" answers SKIP, carrying <messages>
     Then "ShipmentBooker" was asked for its verdict before anything was sent again, and no carrier booking is made
@@ -53,11 +53,11 @@ Feature: A reactor asks before it acts
     And the trigger is handled: "ShipmentBooker" is past sequence 3 of the order
 
     Examples:
-      | what stopped it                                                         | it comes back                                | messages                                        |
-      | "ShipmentBooker" crashed before "ShipmentBooked" was sent               | the order's "OrderPlaced" is delivered again | "ReserveStock" and then "ShipmentBooked"        |
-      | "ShipmentBooker" crashed before "ShipmentBooked" was sent               | the order's "OrderPlaced" is delivered again | "ShipmentBooked" and then "ReserveStock"        |
-      | "ShipmentBooker" crashed before "ShipmentBooked" was sent               | the order's "OrderPlaced" is delivered again | "ShipmentBooked" alone, all that it still finds |
-      | shipping could not be reached for "ShipmentBooked", so the event waited | shipping can be reached                      | "ReserveStock" and then "ShipmentBooked"        |
+      | what stopped it                                                               | it comes back                                | messages                                              |
+      | "ShipmentBooker" crashed before "RecordShipmentBooked" was sent               | the order's "OrderPlaced" is delivered again | "ReserveStock" and then "RecordShipmentBooked"        |
+      | "ShipmentBooker" crashed before "RecordShipmentBooked" was sent               | the order's "OrderPlaced" is delivered again | "RecordShipmentBooked" and then "ReserveStock"        |
+      | "ShipmentBooker" crashed before "RecordShipmentBooked" was sent               | the order's "OrderPlaced" is delivered again | "RecordShipmentBooked" alone, all that it still finds |
+      | shipping could not be reached for "RecordShipmentBooked", so the event waited | shipping can be reached                      | "ReserveStock" and then "RecordShipmentBooked"        |
 
   @reactor_delivery
   @C-1291
@@ -284,10 +284,10 @@ Feature: A reactor asks before it acts
 
     Examples:
       | event bus | what takes long                                                              |
-      | NATS      | shipping, asked to record "ShipmentBooked",                                  |
+      | NATS      | shipping, asked to record "RecordShipmentBooked",                            |
       | NATS      | the cancelling of the booking, after "inventory" refused its "ReserveStock", |
       | NATS      | the booking itself, for which its platform set no limit,                     |
-      | RabbitMQ  | shipping, asked to record "ShipmentBooked",                                  |
+      | RabbitMQ  | shipping, asked to record "RecordShipmentBooked",                            |
       | RabbitMQ  | the cancelling of the booking, after "inventory" refused its "ReserveStock", |
       | RabbitMQ  | the booking itself, for which its platform set no limit,                     |
 

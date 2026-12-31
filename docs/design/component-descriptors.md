@@ -10,8 +10,7 @@ business process is. The coordinator pulls it from the business process
 §3); holding it is what makes the component registered
 ([component-registration.md](component-registration.md) §4). Never stored.
 
-ComponentKind names a kind of component as a bare tag: in a dead
-letter (AngzarrDeadLetter.handler_kind, stored), and as a reason's
+ComponentKind names a kind of component as a bare tag: as a reason's
 component_kind arg. A
 declaration and a descriptor say their kind by the case of their `kind`
 oneof (decision 14.78), and each language derives this tag from it, one

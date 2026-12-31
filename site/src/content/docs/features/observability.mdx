@@ -59,7 +59,7 @@ send_command(
 
 ## Dead Letter Queues
 
-Failed events don't disappear. What a handler failed on stays on the bus's [dead letter queue](/glossary/dlq) until its event is given again, with the event itself, the handler, how often it crashed, when, and why.
+Failed events don't disappear. What a handler failed on stays on the bus's [dead letter queue](/glossary/dlq) until its event is given again, with the event itself, the handler, when, and why.
 
 Once you've fixed the cause, put it back: one dead letter, all of one handler, or all of one stream. Each leaves the queue at once, and the handler is given the event again, in order with what followed it. If it fails for good again, that is a new dead letter.
 

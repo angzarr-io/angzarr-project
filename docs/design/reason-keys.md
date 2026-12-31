@@ -794,7 +794,7 @@ ANGZARR_REASON_NO_INPUT_AGGREGATE (§10.14). Decision 14.157.
 ### 10.59 `ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN`
 
 ReplayDeadLetters of a dead letter whose handler (`component`, of
-`component_kind`, both the dead letter's) no running component is: there is
+`component_kind`) no running component is: there is
 nowhere to give it. It is why that dead letter is not put back, never the call's
 status; nothing is tried and the dead letter stays as it was
 ([dead-letters.md](dead-letters.md) §7). FAILED_PRECONDITION
@@ -1036,6 +1036,12 @@ It names what would be lost: the fact's type (`fact_type`), the stream that it i
 its id (`fact_id`), and never its content. FAILED_PRECONDITION. A release of its aggregate that can record it frees it;
 the same call with `lose_only_copy` loses the fact for good
 ([ingesters.md](ingesters.md) §5). Never a dead letter's reason.
+
+### 10.98 `ANGZARR_REASON_DEAD_LETTER_HANDLER_SUSPENDED`
+
+ReplayDeadLetters of a dead letter whose handler (`component`) is suspended there. It is why that dead letter is not
+put back, never the call's status: resume the handler first, then put it back
+([dead-letters.md](dead-letters.md) §7). FAILED_PRECONDITION. Never a dead letter's reason.
 
 ## 11. The local-process transport's keys
 

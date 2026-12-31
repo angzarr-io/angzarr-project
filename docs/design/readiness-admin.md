@@ -149,7 +149,7 @@ Progress and failures are reported here, never through readiness.
               at that head or past it.
   LEVEL       nothing was owed (a named stream the receiver was level
               with).
-  FAILED      an event failed: its dead letter is written, or counted once more,
+  FAILED      an event failed: its dead letter is written,
               and the position stays before it. The next stream is caught
               up.
   SUSPENDED   the receiver is suspended there (bus-interface.md §6.1):

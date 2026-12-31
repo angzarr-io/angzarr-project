@@ -174,9 +174,11 @@ meanwhile. The fact is given again before the feed's next one, or when an operat
 back. So write facts
 that an aggregate can take, and check in the ingester what can be checked there.
 
-**A fact is always in one of two places,** the buffer or its dead letter. As it is given again, put back by an operator or
-brought by what its feed takes in next, one write takes the dead letter away and has the fact in the buffer again, at its place in the feed (C-2624). Until it has
-failed for good again it cannot be thrown out.
+**The dead letter holds the fact until it is recorded**, also while it is given again ([dead-letters.md](dead-letters.md) §5). It keeps its place in the feed.
+From when it is given again until it has failed for good it is on no list, and cannot be thrown out.
+
+**A fact whose aggregate always says "unavailable" holds up its feed until that aggregate is mended** `[proposed]`. It is no dead letter, since such a failure can pass, so
+nobody can throw it out. "Falls behind" and the alert on a target that keeps failing show it.
 
 **A fact that no release will ever record.** Its dead letter is the only copy. An operator can throw it out, and then the fact is lost for good.
 
