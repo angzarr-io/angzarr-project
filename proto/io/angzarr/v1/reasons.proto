@@ -208,12 +208,14 @@ enum AngzarrReason {
     grpc_status: INTERNAL
   }];
   // Raised by the coordinator.
-  // The business logic of `aggregate` gave no answer: its process could not be
-  // reached, or its call ran past its limit, or an earlier call for `stream`
-  // that did still runs. `cause` says which.
+  // Business logic gave no answer: its process could not be reached, or its
+  // call ran past its limit, or an earlier call for `stream` that did still
+  // runs. `cause` says which. An answer names one of two: an aggregate's logic
+  // by `aggregate`, the name of its streams; an event handler's by `component`,
+  // the handler's own name.
   // docs/design/reason-keys.md §10.8.
   ANGZARR_REASON_HANDLER_UNAVAILABLE = 21 [(reason) = {
-    args: ["stream", "aggregate", "cause"]
+    args: ["stream", "aggregate", "component", "cause"]
     grpc_status: UNAVAILABLE
   }];
   // Raised by the coordinator.

@@ -331,8 +331,10 @@ malformed input, never this. (Decision 14.49.)
 
 ### 10.8 `ANGZARR_REASON_HANDLER_UNAVAILABLE`
 
-The coordinator could not reach the business process that handles `aggregate`:
-its process is not running, the stream of the call ended without its proper
+The coordinator could not reach a business process. An answer names whose it
+is under one of two args: an aggregate's by `aggregate`, the name of its streams,
+which a sender uses too; an event handler's by `component`, the handler's own name.
+The process is not running, the stream of the call ended without its proper
 close ([handler-contract.md](handler-contract.md) §9), or the
 call timed out before an answer (`cause`, the transport's failure, a
 third-party library's text as `cause.ext_err_txt`). The logic may have run, but

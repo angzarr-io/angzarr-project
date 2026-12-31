@@ -419,6 +419,12 @@ class CheckReasonKeysTest(unittest.TestCase):
 
     def test_decision_14_65_pins_its_keys_their_statuses_and_args(self) -> None:
         pinned = {
+            # An aggregate by the name of its streams, an event handler by its
+            # own name: each under an argument of its own
+            "ANGZARR_REASON_HANDLER_UNAVAILABLE": (
+                "UNAVAILABLE",
+                ["stream", "aggregate", "component", "cause"],
+            ),
             # 14.177: a stream that was ended alone
             "ANGZARR_REASON_STREAM_ENDED": ("FAILED_PRECONDITION", ["stream"]),
             # 14.156: a busy or stopped component, and a passed deadline,
