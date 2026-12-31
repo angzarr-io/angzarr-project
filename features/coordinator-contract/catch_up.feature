@@ -425,6 +425,41 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | RabbitMQ  | one of the copies is started again              | the events at sequences 5, 6 and 7    |
       | RabbitMQ  | an operator puts the dead letter back           | the events at sequences 5, 6 and 7    |
 
+  @BUS-FEED-008
+  Rule: A handler works on eight streams at once, or on the number that its platform sets for it
+
+    That goes for each copy. One that waits long for something outside, as for a mail
+    server, gets through more with a higher number. Behind a broker a copy never works on
+    more streams than it may hold events: BUS-FEED-005. An aggregate has no such number:
+    commands are no events, and each caller waits for his own.
+
+  @catch_up
+  @C-2604
+  Scenario Outline: A handler works on as many streams at once as its platform says
+    Given the platform of the projector "OrderSummary" <setting>
+    And "OrderSummary" is long about each event
+    When each of 30 orders records an event
+    Then "OrderSummary" is at work on the events of <at once> orders, and the others wait
+    And when it is done with one of them, it begins with one that waited
+
+    Examples:
+      | setting         | at once |
+      | names no number | 8       |
+      | sets 1          | 1       |
+      | sets 20         | 20      |
+
+  @catch_up
+  @C-2605
+  Scenario Outline: A number of streams that means nothing is refused
+    Given the platform sets <number> streams at once for <component>
+    When it starts the application
+    Then the start fails, and the platform is told which setting is wrong, and why
+
+    Examples:
+      | number | component                    |
+      | 0      | the projector "OrderSummary" |
+      | 20     | the aggregate "order"        |
+
   @BUS-ORDER-001
   Rule: A handler is given a stream's events in order, beginning with any it missed, and each one only when it has handled the one before
 

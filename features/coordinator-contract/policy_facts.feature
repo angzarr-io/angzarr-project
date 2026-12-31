@@ -31,7 +31,6 @@ Feature: When an event counts as handled, for the messages a policy answers
       | handler                       | command path |
       | the policy "OrderToInventory" | in process   |
       | the policy "OrderToInventory" | gRPC         |
-      | the policy "OrderToInventory" | NATS         |
       | the reactor "ShipmentBooker"  | in process   |
 
   @policy_facts

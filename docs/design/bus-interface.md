@@ -327,7 +327,7 @@ them in their streams, and no dead letter is written (BUS-AWAY-001).
 
 | What the target's side says | It is |
 |---|---|
-| it cannot be connected to; over a command bus, nobody listens | away |
+| it cannot be connected to | away |
 | it is stopping (`ANGZARR_REASON_COMPONENT_STOPPED`) | away |
 | it has too much to do (`ANGZARR_REASON_COMPONENT_BUSY`) | away: so peaks are evened out |
 | its business logic cannot be reached (`ANGZARR_REASON_HANDLER_UNAVAILABLE` with one of the causes that say so, [reason-keys.md](reason-keys.md) §10.8), or is not described yet | away |
@@ -924,6 +924,15 @@ joins later too. An event holds its place until the broker has its answer.
 - The accepted cost: while a copy's 256 all wait behind failing events, it takes nothing
   new until some of them have gone back.
 - It cannot lock up: a gap is read from the event store, never waited for from the broker.
+
+**Streams at once** (BUS-FEED-008; ruling 857). A copy of a handler works on eight streams at
+once, one event of each, over every bus. Its host may set another number for it, 1 or more.
+
+- There is no upper limit. Behind a broker a number above the prefetch does nothing more, for a
+  copy holds no more unfinished events.
+- **A number that cannot be is refused at the start**: 0, or one for a component that
+  handles no events.
+- What sends events to the broker is no handler. It works on eight streams, and that is fixed.
 
 **An event that this copy does not read** is told "again later", never "done"
 (BUS-FEED-003; ruling 461). In a rolling release the new copies may follow an aggregate that the

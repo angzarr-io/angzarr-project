@@ -4,8 +4,8 @@
 
 What only the distributed transport adds around the core books: who may
 call which coordinator RPC, what the coordinators of policies and projectors do
-with an event, how the event bus carries books (and oversized payloads), how a
-command bus carries commands and facts, and whose the dead letters behind a broker are. The command RPCs' per-RPC
+with an event, how the event bus carries books (and oversized payloads), how
+commands and facts reach another process, and whose the dead letters behind a broker are. The command RPCs' per-RPC
 behaviour is docs/design/command-handling.md §10; queries and
 subscriptions are docs/design/queries-and-subscriptions.md; the DLQ of
 angzarr's own bus is docs/design/dead-letters.md, the readiness admin service
@@ -214,26 +214,18 @@ Scenarios: C-2370 to C-2373, C-2375 to C-2377, C-2379, C-2380 and C-2383 to
 C-2389 (`delivery_configurations.feature`); C-2390 (`concurrency.feature`),
 C-2391 (`fact_flow.feature`) and C-2392 (`store_transfer.feature`).
 
-### 4.1 The command bus
+### 4.1 Commands and facts between processes
 
-A command or a fact for an aggregate in another process goes by a gRPC call. There is
-also a command bus, over NATS. Build nothing new on it: it is removed once its last user
-has left it. Until then it works as follows, and business logic is told no difference
-(C-2300).
+A command or a fact for an aggregate in another process goes by a gRPC call to its
+coordinator's Handle or Record, over the connection that the platform supplies, and no
+broker carries it. Business logic is told no difference.
 
-It is request-reply with a queue group. The subject names the stream. One of the
-processes that hold the stream takes the message and calls its coordinator's
-Handle or Record, and the answer comes back the same way.
+- **Nothing keeps it on its way.** If the target cannot be reached it is away: the event that led to the
+  message waits ([bus-interface.md](bus-interface.md) §2.2).
+- **No limit of size.** angzarr sets none on such a call or on its answer. No scenario holds this: the test
+  `ten_mebibytes_cross_every_call_of_a_coordinator` of angzarr's crate `angzarr-embedded-serve` shows it.
 
-- **It keeps nothing.** If nobody listens, the sender is told so at once, and the target
-  is away: the event that led to the message waits, as for a call
-  ([bus-interface.md](bus-interface.md) §2.2).
-- **Too large.** There is no claim check here, since a command is stored nowhere
-  that a reference could name. A message larger than the bus is set to carry is not sent, and
-  is its sender's error. If the answer is too large, the command stands, and the
-  sender is told that it was recorded.
-
-The scenarios are C-2300 to C-2304 (`application.feature`).
+The scenarios are C-2101, C-2102, C-2300, C-2301 and C-2303 (`application.feature`).
 
 ## 5. Dead letters behind a broker
 
@@ -271,7 +263,7 @@ cover:
 | Way | Place |
 |---|---|
 | a gRPC call: a command, a fact, a delete, or a call to business logic in another process | the call's metadata |
-| a NATS message, of the command bus or the event bus | the message's headers |
+| a NATS message | the message's headers |
 | events sent over a subscription | beside each book in the answer, since one long call carries the events of many traces: `SubscribeResponse.trace`, a `TraceContext` with the same two values |
 | in process | no header: the trace is handed on with the object |
 
