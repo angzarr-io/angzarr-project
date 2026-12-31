@@ -76,12 +76,27 @@ Feature: Handling a delivered command or fact - what the client library's router
       | condition                                                                                      | status        | reason                              | metadata                                                    |
       | the state fold fails on a persisted event at sequence 3                                        | INTERNAL      | ANGZARR_REASON_FOLD_FAILED          | sequence "3" and state_type_url                             |
       | the state fold fails on an event the command emitted at sequence 4                             | INTERNAL      | ANGZARR_REASON_FOLD_FAILED_EMITTED  | sequence "4" and state_type_url                             |
+      | the state fold fails on an event the fact emitted at sequence 4                                | INTERNAL      | ANGZARR_REASON_FOLD_FAILED_EMITTED  | sequence "4" and state_type_url                             |
       | a command of type "/orders.v1.Unknown" arrives                                                 | INTERNAL      | ANGZARR_REASON_UNKNOWN_COMMAND_TYPE | type_url "/orders.v1.Unknown"                               |
       | a fact of type "/orders.v1.Unheard" arrives                                                    | INTERNAL      | ANGZARR_REASON_NO_FACT_HANDLER      | type_url "/orders.v1.Unheard"                               |
       | a policy written by hand with no refusal callback is given a refusal of a ReserveStock it sent | INTERNAL      | ANGZARR_REASON_NO_REFUSAL_HANDLER   | command_type "/orders.v1.ReserveStock"                      |
       | a policy is dispatched to the business process hosting the "order" aggregate                   | UNIMPLEMENTED | ANGZARR_REASON_NO_COMPONENT_OF_KIND | no other metadata                                           |
       | the router is built with the "order" aggregate and then a "payment" aggregate                  | INTERNAL      | ANGZARR_REASON_DUPLICATE_COMPONENT  | registered "order" and refused "payment"                    |
       | a fact RecordItemDelivery arrives whose payload does not decode                                | DATA_LOSS     | ANGZARR_REASON_PAYLOAD_UNDECODABLE  | kind "fact" and message_type "orders.v1.RecordItemDelivery" |
+
+  @error_keys
+  @C-2603
+  Scenario Outline: A state fold that crashes on a new event is answered as a crash, and its events are not
+    # The coordinator records what it is answered, so what the state cannot
+    # take must never be answered: AGG-STATE-003.
+    When the state fold crashes on an event the <message> emitted at sequence 4
+    Then it is refused UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, which is also its status message
+    And the refusal's error info carries cause "ANGZARR_REASON_HANDLER_PANICKED"
+
+    Examples:
+      | message |
+      | command |
+      | fact    |
 
   # ===========================================================================
   # When the input was accepted (decision 14.37)

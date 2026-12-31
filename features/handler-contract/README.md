@@ -30,7 +30,7 @@ Those are the coordinator's, in [`../coordinator-contract/`](../coordinator-cont
 
 | Feature | Covers |
 |---|---|
-| `handling.feature` | Refusing a second component (`registered`, `refused`); errors as a key and an argument map, never English, one reason key per condition (14.37; panics and the unclassified error, 14.42); reading when the input was accepted (`recorded_at`, 14.37) |
+| `handling.feature` | Refusing a second component (`registered`, `refused`); errors as a key and an argument map, never English, one reason key per condition (14.37; a new event that the state cannot take, of a command or a fact, C-0670, C-2603; panics and the unclassified error, 14.42); reading when the input was accepted (`recorded_at`, 14.37) |
 | `context.feature` | Appliers seeing sequences, handlers their cover, projector folds their place; a policy handler and a projector fold reading the event's whole metadata (14.61) |
 | `policy_dispatch.feature` | The OrderPolicy: the handler seeing its trigger's sequence |
 

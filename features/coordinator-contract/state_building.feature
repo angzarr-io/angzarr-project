@@ -89,6 +89,68 @@ Feature: State - what business logic decides on
       | the "order" aggregate declares OrderNoteAdded, and does not use it for its state | the command is accepted, decided on the state that the other event gives                                                                                                      |
       | the "order" aggregate does not declare OrderNoteAdded, and no upcaster takes it  | the call fails UNAVAILABLE, naming the type OrderNoteAdded, business logic is not asked, nothing is recorded, and the command's log line says so; sent again once the release is one that declares it, the command is accepted |
 
+  @AGG-STATE-003
+  Rule: An event that its aggregate cannot work into its state is not recorded
+
+    Once in the history it would fail every later loading of its stream, and
+    history is never corrected. So a decision is recorded only if the state
+    can take all its events: all of them, or none. That holds for the release
+    that decides; an event that a later one cannot apply: C-0293. Handlers have
+    no say in it. To its sender it is a failure of the business logic like any
+    other: AGG-FAIL-001, PLATFORM-FAIL-001.
+
+  @C-2600
+  Scenario Outline: If the state cannot take one event of a decision, none of them is recorded, and the client is told
+    Given order "order-1" holds OrderCreated and ItemAdded "apple"
+    And the projector "OrderSummary" follows "order", and has handled both
+    And business logic answers <message> with <events>, and <trouble> when it applies the DiscountApplied
+    When a client sends <message> to order "order-1"
+    Then order "order-1" holds OrderCreated and ItemAdded "apple", and nothing more
+    And no event waits for "OrderSummary"
+    And the call fails <error>, which tells it <repeat>
+    And an alert is raised, naming "order"
+    When a client sends an AddNote command to order "order-1"
+    Then its OrderNoteAdded event is the next that "OrderSummary" is handed, and the only one
+
+    Examples:
+      | message                   | events                             | trouble | error                                                                                                      | repeat                               |
+      | an AddItem command        | a DiscountApplied                  | fails   | INTERNAL with reason ANGZARR_REASON_FOLD_FAILED_EMITTED, sequence "2"                                      | not to send the same again           |
+      | a RecordItemDelivery fact | a DiscountApplied                  | fails   | INTERNAL with reason ANGZARR_REASON_FOLD_FAILED_EMITTED, sequence "2"                                      | not to send the same again           |
+      | an AddItem command        | a DiscountApplied                  | crashes | UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR and cause "ANGZARR_REASON_HANDLER_PANICKED" | that sending the same again may help |
+      | a RecordItemDelivery fact | a DiscountApplied                  | crashes | UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR and cause "ANGZARR_REASON_HANDLER_PANICKED" | that sending the same again may help |
+      | an AddItem command        | an ItemAdded and a DiscountApplied | fails   | INTERNAL with reason ANGZARR_REASON_FOLD_FAILED_EMITTED, sequence "3"                                      | not to send the same again           |
+      | a RecordItemDelivery fact | an ItemAdded and a DiscountApplied | crashes | UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR and cause "ANGZARR_REASON_HANDLER_PANICKED" | that sending the same again may help |
+
+  @C-2601
+  Scenario Outline: The next message is decided on the state as it was
+    Given order "order-1" holds OrderCreated and ItemAdded "apple"
+    And business logic answers an AddItem command with an ItemAdded and a DiscountApplied, and <trouble> when it applies the DiscountApplied
+    And a client's AddItem command to order "order-1" has failed on that
+    When a client sends a RecordItemDelivery fact to order "order-1"
+    Then it is decided on the state of an order with the items "apple"
+    And its event is recorded at sequence 2
+
+    Examples:
+      | trouble |
+      | fails   |
+      | crashes |
+
+  @C-2602
+  Scenario Outline: A handler's message whose event the state cannot take leaves the event that led to it on the DLQ
+    Given order "order-1" holds OrderCreated and ItemAdded "apple"
+    And business logic answers <message> with a DiscountApplied, and <trouble> when it applies the DiscountApplied
+    And the policy "ShipmentToOrder" of aggregate "shipping", set to three tries, answers ShipmentDelayed with <message> for order "order-1"
+    When shipping "ship-1" records ShipmentDelayed
+    Then order "order-1" holds OrderCreated and ItemAdded "apple", and nothing more
+    And the message was decided <times>, and one dead letter of "ShipmentToOrder" holds the ShipmentDelayed event, with <reason>
+    And an alert is raised once
+
+    Examples:
+      | message                   | trouble | times       | reason                             |
+      | an AddItem command        | fails   | once        | ANGZARR_REASON_FOLD_FAILED_EMITTED |
+      | a RecordItemDelivery fact | fails   | once        | ANGZARR_REASON_FOLD_FAILED_EMITTED |
+      | an AddItem command        | crashes | three times | ANGZARR_REASON_HANDLER_PANICKED    |
+
   @PLATFORM-CALL-001
   Rule: With each message, business logic is told its stream, its correlation if it has one, the message that caused it, its sequence once it has one, and when it was recorded or accepted
 
