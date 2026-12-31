@@ -292,7 +292,7 @@ and in NATS's headers is ours.
   dead letter. An event read from the store is handled in the trace of what caused it to be
   read, or in a new one where nothing with a trace did, and `EventMeta.correlation_id`
   joins it to its own request (MANAGE-TRACE-002). The call that reads it carries that same trace.
-- **What an operator searches by**, and the names of it, stand on Management's page, under *Traces*.
+- **What an operator searches by**, stands in MANAGE-TRACE-003, the names of it in [logging.md](logging.md) §2.
 - **What a broker gives again** has its headers still, and stays in its trace
   `[proposed]` (C-2406).
 - **A platform that supplies nothing for traces** has angzarr read no such header and send

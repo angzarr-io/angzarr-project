@@ -189,7 +189,7 @@ Its HTTP path is `POST /v1/admin/readiness/{component}:catch-up`.
 
 All measures in one table: [measures.md](measures.md).
 
-Two pairs of gauges for each handler (rulings 725 and 726), beside `angzarr.handler.suspended`. The attribute is `handler`; no stream, id or
+Two pairs of gauges for each handler (rulings 725 and 726), beside `angzarr.handler.suspended`. The attribute is `angzarr.handler.name`; no stream, id or
 word of a message is in one.
 
 | Name | Unit | What it says |
@@ -216,7 +216,7 @@ word of a message is in one.
 
 ### 6.1 Events that came twice
 
-`angzarr.event.duplicates`, a counter in `{event}` (ruling 729; rule MANAGE-MEASURE-004). Its attributes are `handler` and `outcome`:
+`angzarr.event.duplicates`, a counter in `{event}` (ruling 729; rule MANAGE-MEASURE-004). Its attributes are `angzarr.handler.name` and `angzarr.outcome`:
 
 | `outcome` | What happened | Where it is known |
 |---|---|---|
