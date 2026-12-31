@@ -28,7 +28,7 @@ Feature: Component discovery - the coordinator asks the business process what it
     Then the coordinator reports itself not ready
     When the coordinator connects to the <binary> business binary
     Then the coordinator asks it to describe its component
-    And <component> is registered at rules version "1.4.2+build.7"
+    And <component> is registered at program version "1.4.2+build.7"
     And the coordinator reports itself ready
 
     Examples:
@@ -59,11 +59,11 @@ Feature: Component discovery - the coordinator asks the business process what it
   @C-0563
   Scenario Outline: A reconnected business process is described again before it gets more work
     # The reactor's row is proposed.
-    Given <component> is registered at rules version "1.4.2+build.7"
+    Given <component> is registered at program version "1.4.2+build.7"
     And the <binary> business binary restarts as version "1.5.0+build.9"
     When the coordinator's connection to the <binary> business binary comes back up
     Then the coordinator asks it to describe its component again
-    And <component> is registered at rules version "1.5.0+build.9"
+    And <component> is registered at program version "1.5.0+build.9"
     And the next <work> is delivered only after that answer
 
     Examples:
@@ -116,7 +116,7 @@ Feature: Component discovery - the coordinator asks the business process what it
     # coordinator, never by the router or the component host (decisions
     # 14.42, 14.101, 14.102). The kind is a oneof whose arms hold only what
     # each kind has (decision 14.78), so a state on
-    # anything but an aggregate cannot be described. A rules version need not be SemVer (decision
+    # anything but an aggregate cannot be described. A program version need not be SemVer (decision
     # 14.104, C-0836). COMPONENT_KIND_UPCASTER is an upcaster sidecar's,
     # never a business process's (decision 14.155). An aggregate
     # with no state type is not refused: it declares no state, and
@@ -131,7 +131,7 @@ Feature: Component discovery - the coordinator asks the business process what it
 
     Examples:
       | fault                                                       | reason                                 |
-      | has an empty rules version                                  | ANGZARR_REASON_MISSING_RULES_VERSION   |
+      | has an empty program version                                | ANGZARR_REASON_MISSING_PROGRAM_VERSION |
       | sets no kind arm                                            | ANGZARR_REASON_DESCRIPTOR_NO_KIND      |
       | is an aggregate naming no aggregate                         | ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE |
       | is a policy with no input aggregate                         | ANGZARR_REASON_NO_INPUT_AGGREGATE      |
@@ -142,13 +142,13 @@ Feature: Component discovery - the coordinator asks the business process what it
   @discovery
   @parked
   @C-0836
-  Scenario: A rules version that is not SemVer is accepted at registration
-    # Decision 14.104 reverses 14.88's SemVer refusal: any non-empty rules
+  Scenario: A program version that is not SemVer is accepted at registration
+    # Decision 14.104 reverses 14.88's SemVer refusal: any non-empty program
     # version registers; snapshots of a non-SemVer version are offered by
-    # exact string equality (rules_version.feature).
+    # exact string equality (program_version.feature).
     Given an "order" business binary built as version "nightly-2026-11-02"
     When the coordinator connects to the "order" business binary
-    Then the "order" aggregate is registered at rules version "nightly-2026-11-02"
+    Then the "order" aggregate is registered at program version "nightly-2026-11-02"
     And the coordinator reports itself ready
 
   @discovery

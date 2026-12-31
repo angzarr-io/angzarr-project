@@ -186,9 +186,9 @@ enum AngzarrReason {
     grpc_status: INTERNAL
   }];
   // Raised by the coordinator.
-  // A component's descriptor with no rules version.
+  // A component's descriptor with no program version.
   // docs/design/reason-keys.md §10.3.
-  ANGZARR_REASON_MISSING_RULES_VERSION = 18 [(reason) = {
+  ANGZARR_REASON_MISSING_PROGRAM_VERSION = 18 [(reason) = {
     args: ["component"]
     readiness: {}
   }];
@@ -232,10 +232,10 @@ enum AngzarrReason {
     grpc_status: UNAVAILABLE
   }];
   // Raised by the coordinator.
-  // A handler's answer whose rules_version (`reported`) is not the version
+  // A handler's answer whose program_version (`reported`) is not the version
   // the component registered (`registered`). docs/design/reason-keys.md
   // §10.11.
-  ANGZARR_REASON_RULES_VERSION_MISMATCH = 24 [(reason) = {
+  ANGZARR_REASON_PROGRAM_VERSION_MISMATCH = 24 [(reason) = {
     args: ["stream", "component", "registered", "reported"]
     grpc_status: INTERNAL
   }];

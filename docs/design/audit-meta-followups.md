@@ -47,7 +47,7 @@ deleted outright, with no `reserved` statements.
   - The transient outbox.
   - Reaction provenance stamping, and correlation that is never empty.
   - Business output as payloads only.
-  - `ComponentDescriptor.rules_version`.
+  - `ComponentDescriptor.program_version`.
   - Edition sink suppression, and the edition in the CloudEvent id.
   - `Outcome.projector_failures`, `DELIVERY_OUTCOME_PARKED`, and one
     retryable status set (stale sequence is now `ABORTED`).
@@ -68,7 +68,7 @@ deleted outright, with no `reserved` statements.
     never-created editions refused; `DeleteEditionEvents` retired.
   - The reservation policy in `proto/buf.yaml`.
   - `ContextualCommand.conflict_nonce` (AGGREGATE_HANDLES safety).
-  - `Snapshot.rules_version`, and discard-and-replay on a mismatch.
+  - `Snapshot.program_version`, and discard-and-replay on a mismatch.
   - `AggregateRoot`, `Synchronize` and `AngzarrDeadLetter.cover` deleted;
     `ComponentKind` in `types.proto` and used by the descriptor and the dead
     letters; `Projection.next_sequence`.
@@ -161,14 +161,14 @@ deleted outright, with no `reserved` statements.
   - **Normative pipeline order**: validate, assign ids, dedup, resolve
     Handling, business code.
   - **`EventMeta` = `{command_id 13, causation_id 15, fact 16,
-    correlation_id 14, recorded_at 5, rules_version 7}`**; `Provenance`,
+    correlation_id 14, recorded_at 5, program_version 7}`**; `Provenance`,
     the actor and `base_sequence` are deleted. **No actor anywhere**
     (`Edition.created_by` and `DeadLetterReplay.operator` too): who-did-it
     goes to security logs.
-  - **`rules_version` per response**: `CommandHandlerService.Handle`
-    returns `CommandHandlerResponse { events, rules_version,
+  - **`program_version` per response**: `CommandHandlerService.Handle`
+    returns `CommandHandlerResponse { events, program_version,
     snapshot_refused }`; snapshot validity is checked in the client library.
-    `ComponentDescriptor.rules_version` is deleted.
+    `ComponentDescriptor.program_version` is deleted.
   - **State options**: `(state)` = `StateOptions { repeated
     ConflictResolution conflict_resolutions }` (50106, replacing the bool);
     `ComponentDescriptor.state` = `StateDescriptor { type_url, options }`;
@@ -195,7 +195,7 @@ deleted outright, with no `reserved` statements.
     on `CommandPage.causation_id` (transport and trace metadata) and goes
     to OpenTelemetry traces. Forward causation from `CorrelationQuery` is
     exact for process events, by correlation for reaction commands' events.
-  - **Event handler re-runs: no switch.** Reaction ids never include the rules
+  - **Event handler re-runs: no switch.** Reaction ids never include the program
     version, so re-runs dedupe; checkpoint resets are for recovery; repairs
     are new commands; standard re-drive commands are backlog RD-1.
   - **No reacting-component field**: source control says what makes what.
@@ -218,8 +218,8 @@ deleted outright, with no `reserved` statements.
   - **The coordinator pulls the descriptor** (`ComponentService.Describe` →
     `ComponentDescriptor`) on connect and every reconnect; nothing is
     delivered before, and it is `SERVING` only after a successful Describe.
-  - **`rules_version` is the build version**, reported per response and at
-    registration (`ComponentDescriptor.rules_version` 4, required), stamped
+  - **`program_version` is the build version**, reported per response and at
+    registration (`ComponentDescriptor.program_version` 4, required), stamped
     in full; a response reporting another version is refused as a handler
     bug.
   - **The coordinator selects snapshots**, and queries use the same rule:
@@ -336,10 +336,10 @@ markers can go wrong.
   which consumes no stream, needs none.
 - **The parked-fact answer** (pass 5): a `DeliveryOutcome` value, not an
   `Outcome` field.
-- **Where `rules_version` comes from** (pass 5, revised in passes 12 and
+- **Where `program_version` comes from** (pass 5, revised in passes 12 and
   14): it is the business binary's full build version, reported with every
-  response (`CommandHandlerResponse.rules_version`) and at registration
-  (`ComponentDescriptor.rules_version`), and stamped in full.
+  response (`CommandHandlerResponse.program_version`) and at registration
+  (`ComponentDescriptor.program_version`), and stamped in full.
 - **Who decides snapshot validity** (pass 12, revised in pass 14): the
   coordinator, against the registered state type and the aggregate's
   version-compatibility rule (major.minor by default; configurable accept

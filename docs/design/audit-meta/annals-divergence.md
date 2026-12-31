@@ -62,25 +62,25 @@ is recorded once, below.
 
 ## Where angzarr-embedded follows angzarr
 
-- **`rules_version` is the same** (decision 14.104, which closes
+- **`program_version` is the same** (decision 14.104, which closes
   its divergence). In both runtimes it is the business binary's
   full build version (e.g. `"1.4.2+build.7"`), baked in at build time,
   reported with every response and at registration
-  (`ComponentDescriptor.rules_version`), and stamped in full. Both accept
+  (`ComponentDescriptor.program_version`), and stamped in full. Both accept
   a version that is not SemVer at registration, and both offer a snapshot
   under the same rule (`docs/design/snapshots.md` §4): strip one leading `v` or
   `V`, then equal major.minor when both parse as SemVer 2.0.0, otherwise
   exact equality of the versions as recorded. The proto comment on
-  `EventMeta.rules_version` no longer notes a divergence.
+  `EventMeta.program_version` no longer notes a divergence.
 - **`EventMeta` is the same** (pass 13, revised by 14.31): `causation`
   (a oneof, decision 14.102: `command` with its `command_id`, or
   `fact` with its `command_id` and origin; a PM is a domain with no
   triggers, so `triggering_event` is deleted), `correlation_id`,
-  `recorded_at` and `rules_version`. There is no actor (who-did-it goes to
+  `recorded_at` and `program_version`. There is no actor (who-did-it goes to
   security logs in both), no origin beyond a fact's, no base sequence, and no copy of a
   reaction command's `causation_id`.
 - **Event handler re-runs** (pass 13): the same derivation, with no
-  `rules_version` in it, so a re-run dedupes in angzarr-embedded too, and repairs are
+  `program_version` in it, so a re-run dedupes in angzarr-embedded too, and repairs are
   new commands (decision 13.4).
 - **The same pipeline order** (`docs/design/pipeline.md` §2): validate,
   assign ids, load the stream then the dedup lookup, check the expected
@@ -114,7 +114,7 @@ is recorded once, below.
   input, through `angzarr_proto::ids`. `external_id` stays a string.
 - **Derived roots** are `angzarr_proto::ids::compute_root(domain, key)`.
 - Facts use an infallible `ingest`, which gets a read-only context (the
-  recorded time, the correlation, the fact source and the rules version). A
+  recorded time, the correlation, the fact source and the program version). A
   Fact carries no Handling (decision 14.79). Strict replay: an unknown event
   type URL fails, naming it.
 - **Commands may be upcast**, with the same discouragement (decision 12.11).

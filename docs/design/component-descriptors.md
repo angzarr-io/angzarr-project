@@ -26,7 +26,7 @@ dead letters (its rule bug is its component's;
 
 Generated, then validated (decisions 14.42 and 14.146). angzarr-cli
 generates the whole descriptor at build time from the component's protos
-(its marker, and the commands, facts, events and state that it names), with rules_version the build's baked-in
+(its marker, and the commands, facts, events and state that it names), with program_version the build's baked-in
 version, and a policy's and a projector's sources derived from the events
 they follow ([component-options.md](component-options.md) §4; decision
 14.78). The proto is the only place a declaration lives, so the
@@ -113,7 +113,7 @@ The COORDINATOR validates what a type cannot hold to, and refuses (see
 [component-registration.md](component-registration.md) §6) a descriptor
 that has:
 
-- an empty rules_version (`ANGZARR_REASON_MISSING_RULES_VERSION`);
+- an empty program_version (`ANGZARR_REASON_MISSING_PROGRAM_VERSION`);
 - no kind, the oneof unset (`ANGZARR_REASON_DESCRIPTOR_NO_KIND`);
 - an aggregate with no aggregate name
   (`ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE`). One with no state is not
@@ -144,9 +144,9 @@ component of its kind: another aggregate or sources, or
 a restarted child's other name or routing
 (`ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT`).
 
-rules_version is the business binary's full version, baked in when it is
+program_version is the business binary's full version, baked in when it is
 built: the same value the component reports on every answer. Because the
-coordinator refuses a descriptor with an empty rules_version, a binary
+coordinator refuses a descriptor with an empty program_version, a binary
 built without a version is never registered and never delivered to
 ([component-registration.md](component-registration.md) §6 for how the
 refusal surfaces). The coordinator checks
@@ -154,8 +154,8 @@ snapshot versions against it before offering a snapshot
 ([snapshots.md](snapshots.md) §3), and refuses an answer that reports any
 other version.
 
-An answer whose rules_version or state type is not the registered one is
-the coordinator's to refuse (`ANGZARR_REASON_RULES_VERSION_MISMATCH`,
+An answer whose program_version or state type is not the registered one is
+the coordinator's to refuse (`ANGZARR_REASON_PROGRAM_VERSION_MISMATCH`,
 `ANGZARR_REASON_STATE_TYPE_MISMATCH`). The state type is checked only for an
 aggregate that registered one; an answer's state from one that registered
 none is not checked, and is neither written nor cached (decision 14.170).
@@ -177,9 +177,9 @@ off. The checks:
     ANGZARR_REASON_REACTOR_VERDICT_INVALID (component, verdict).
 ```
 
-The answer's rules_version is compared FIRST: the declarations belong to
+The answer's program_version is compared FIRST: the declarations belong to
 the registered build, so an answer from another build is
-ANGZARR_REASON_RULES_VERSION_MISMATCH, never an undeclared answer. Each
+ANGZARR_REASON_PROGRAM_VERSION_MISMATCH, never an undeclared answer. Each
 violation is the component's bug, INTERNAL and fatal, and takes the
 component's existing fatal-bug path, as ANGZARR_REASON_FOLD_FAILED_EMITTED
 does: a waiting caller is answered the status, an input nobody waits for

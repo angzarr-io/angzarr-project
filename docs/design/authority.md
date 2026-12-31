@@ -65,7 +65,7 @@ destination, and nothing checks how many aggregates its sends name
 | correlation_id | the coordinator when absent; a produced output takes its cause's; a client may supply its own | identity-and-streams.md §6.2 |
 | causation | the coordinator stamps produced provenance and every event's EventMeta | identity-and-streams.md §6.3; handler-contract.md §7 |
 | sequence | the coordinator, at the head it loaded, when the event is persisted | identity-and-streams.md §5.2; handler-contract.md §7 |
-| rules version | filled by the client library from the build, stamped by the coordinator | handler-contract.md §7 |
+| program version | filled by the client library from the build, stamped by the coordinator | handler-contract.md §7 |
 
 ## 4. Storage
 

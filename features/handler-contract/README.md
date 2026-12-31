@@ -18,7 +18,7 @@ router; this tier holds what only a router's own answer shows.
 The router does only dispatch: routing by type URL, folding the starting
 state and the pages it is given, running a command's or a fact's handler, a policy's
 reaction and its one refusal callback, and a
-projector, reporting the rules version and the state, answering a typed
+projector, reporting the program version and the state, answering a typed
 refusal in the refused arm, and turning what escaped business code into a key and its args. It never
 upcasts (14.39), never loads a snapshot (14.40), and never admits, guards an
 envelope, builds or checks a descriptor, checks an expected sequence,

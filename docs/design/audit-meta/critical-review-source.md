@@ -52,7 +52,7 @@ annals atomic chain being CASCADE by another name.
   for … custom covers". Standards: Axon upcasters can't change identifiers or timestamps; Wolverine wraps
   returned plain objects itself. Direction: business output is payloads (+ an optional snapshot); refuse
   set meta/sequence/foreign cover.
-- **W8 rules_version has no source** (not in config, ComponentDescriptor, or the handler response; only
+- **W8 program_version has no source** (not in config, ComponentDescriptor, or the handler response; only
   W7's forbidden path). annals makes it load-bearing (Rulebook). Direction: declare it once at
   registration; the coordinator stamps it; state whether it is explanatory or load-bearing.
 - **W9 DLQ replay rewrites correlation, and its lineage can't be expressed:** a "NEW correlation_id"
@@ -125,7 +125,7 @@ Removing CASCADE, compensation and speculation is fine for angzarr itself.
 2. CommandResponse.events is a single EventBook, but a chain yields a set; CommandResponse lives in
    command_handler.proto, which the angzarr-proto leaf crate doesn't compile.
 3. Metadata mismatches: request on every event vs exclusive origin; correlation always set vs optional;
-   recorded_at sampled per command vs server-stamped at persist; rules_version load-bearing vs explanatory.
+   recorded_at sampled per command vs server-stamped at persist; program_version load-bearing vs explanatory.
 4. Dedup: annals dedups request commands via CommandId; angzarr didn't.
 5. AGGREGATE_HANDLES: annals checks strictly; hatpick wants the overlap-only window.
 6. Stale against current protos: annals-angzarr pins 9cfed59 and uses Cover.correlation_id, CommandMeta,

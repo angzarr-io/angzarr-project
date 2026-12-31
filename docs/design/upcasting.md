@@ -193,7 +193,7 @@ rpc, coordinator calls it on startup and then routes appropriately").
 - **Describe.** The sidecar serves ComponentService beside
   UpcasterService, and answers Describe with a ComponentDescriptor whose
   kind is the upcaster arm (COMPONENT_KIND_UPCASTER), UpcasterDescriptor:
-  the name of the component it belongs to; its own build's rules_version; and its
+  the name of the component it belongs to; its own build's program_version; and its
   rules.
   Each rule (UpcastRule) is a type it takes (from_type) and the one type it
   makes of it (to_type), each by its fully-qualified name (decision 14.101). What serves the upcaster (the
@@ -213,7 +213,7 @@ rpc, coordinator calls it on startup and then routes appropriately").
   and refuses it, with an alert, for:
   - the checks every descriptor has
     ([component-descriptors.md](component-descriptors.md) §4): an empty
-    rules_version, `ANGZARR_REASON_MISSING_RULES_VERSION`; no kind, or a
+    program_version, `ANGZARR_REASON_MISSING_PROGRAM_VERSION`; no kind, or a
     kind other than COMPONENT_KIND_UPCASTER,
     `ANGZARR_REASON_DESCRIPTOR_NO_KIND`;
   - an upcaster of no component, or of another:
@@ -253,7 +253,7 @@ rpc, coordinator calls it on startup and then routes appropriately").
   coordinator learns what it talks to, with its lifecycle (pulled on
   connect and reconnect, checked, refused, asked again); an upcaster arm reuses
   all of it, but for the alert, which is one for one outage `[proposed]`.
-- **Its version.** What serves the upcaster may make its rules_version from the
+- **Its version.** What serves the upcaster may make its program_version from the
   types of its rules alone, and then a rule whose code changed leaves it as it was.
   Nothing decides by it. In a pod the image's tag tells two builds apart
   `[proposed]`.

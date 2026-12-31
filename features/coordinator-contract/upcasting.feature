@@ -196,7 +196,7 @@ Feature: Upcasting - readers and handlers only ever see current shapes
 
     Examples:
       | fault                                                         | reason                                     |
-      | has an empty rules version                                    | ANGZARR_REASON_MISSING_RULES_VERSION       |
+      | has an empty program version                                  | ANGZARR_REASON_MISSING_PROGRAM_VERSION     |
       | is of another kind than COMPONENT_KIND_UPCASTER               | ANGZARR_REASON_DESCRIPTOR_NO_KIND          |
       | is an upcaster naming no component                            | ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT  |
       | is an upcaster of another component                           | ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT  |

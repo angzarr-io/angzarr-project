@@ -36,8 +36,8 @@ owner's CQRS principles rulings of 2026-12-10 (P1).
 3. [Racing writers and the race re-run cap](#3-racing-writers-and-the-race-re-run-cap)
 4. [The client's expected sequence](#4-the-clients-expected-sequence)
 5. [Conflict modes and business rules](#5-conflict-modes-and-business-rules)
-6. [What your handler returns: events, the state and the rules
-version](#6-what-your-handler-returns-events-the-state-and-the-rules-version)
+6. [What your handler returns: events, the state and the program
+version](#6-what-your-handler-returns-events-the-state-and-the-program-version)
 7. [Snapshots](#7-snapshots) 8. [Versioning commands](#8-versioning-commands)
 9. [Re-running event handlers](#9-re-running-event-handlers) 10. [What an
 event carries: intent plus
@@ -240,7 +240,7 @@ A fact can never be refused. A fact handler records the fact on whatever
 the current state is, flagging oddities with events of its own (a payment
 received for an unknown order, say).
 
-## 6. What your handler returns: events, the state and the rules version
+## 6. What your handler returns: events, the state and the program version
 
 Your handler returns a list of events, applied in order, or, for a command, a
 typed refusal (`docs/design/command-handling.md` §9).
@@ -249,12 +249,12 @@ The client library fills the rest of the answer:
 
 - `state` (`Accepted.state`): the state with the answer's events folded
   in. Never set by business code.
-- `rules_version`: the full version of your business binary, baked in when
+- `program_version`: the full version of your business binary, baked in when
   it is built (for example `1.4.2+build.7`), the same value your component
-  registered (`ComponentDescriptor.rules_version`). The coordinator stamps
-  it onto every event (`EventMeta.rules_version`) and any snapshot written
+  registered (`ComponentDescriptor.program_version`). The coordinator stamps
+  it onto every event (`EventMeta.program_version`) and any snapshot written
   from the answer. An answer reporting another version is refused,
-  INTERNAL `ANGZARR_REASON_RULES_VERSION_MISMATCH`, and nothing is
+  INTERNAL `ANGZARR_REASON_PROGRAM_VERSION_MISMATCH`, and nothing is
   persisted (`docs/design/handler-contract.md` §7). An answer whose state
   is not the registered state type is refused the same way,
   `ANGZARR_REASON_STATE_TYPE_MISMATCH`.
@@ -278,11 +278,11 @@ A snapshot is offered only when both hold (`docs/design/snapshots.md` §3,
 
 1. its state type equals the `StateDescriptor.type_name` your component
    registered; and
-2. its rules version is exactly the registered one: any new release, a patch
+2. its program version is exactly the registered one: any new release, a patch
    included, starts from the events.
 
 Otherwise the delivery carries no snapshot and every page from 0, and the
-client library folds the full history. So a state-schema change or a rules
+client library folds the full history. So a state-schema change or a program
 change never needs a snapshot migration: the next load replays, and the
 next snapshot is written under the new version.
 
@@ -324,7 +324,7 @@ their upcasters are permanent.
 ## 9. Re-running event handlers
 
 You shipped a policy with a bug, fixed it, and released a new build (so a
-new `rules_version`, which is the build's version). The events it caused
+new `program_version`, which is the build's version). The events it caused
 are wrong. Re-running the policy will **not** fix them, by design. The
 normative text is `docs/design/identity-and-streams.md` §7.4 (Handler
 re-runs); the reasoning is decision 13.4 and
@@ -335,7 +335,7 @@ id: UUIDv5 of the trigger event, the policy's registered component name, the
 target stream, the message's type and its place among those of that type to
 that stream
 (`docs/design/identity-and-streams.md` §3.2). Nothing about the policy's
-code or `rules_version` goes in. So if you reset the policy's checkpoint
+code or `program_version` goes in. So if you reset the policy's checkpoint
 and let it run over triggers it already handled, it emits the same ids,
 and every destination aggregate answers DUPLICATE with
 the events the first, buggy run produced. If the fixed code
@@ -345,7 +345,7 @@ it.
 
 **History is never lost.** Nothing in angzarr overwrites, deletes or
 re-sequences an event. The buggy-era events stay in
-their streams, and stay readable, with the `rules_version` that produced
+their streams, and stay readable, with the `program_version` that produced
 them.
 
 **Checkpoint resets are for recovery only**: re-delivering triggers whose
@@ -353,7 +353,7 @@ output was never sent (for example after restoring a position store). Do not
 use them to repair.
 
 **How to repair: issue new commands.**
-1. Find what to fix. `EventMeta.rules_version` tells you which events the buggy
+1. Find what to fix. `EventMeta.program_version` tells you which events the buggy
    version decided, and `EventMeta.correlation_id` which workflow each belongs
    to; a projection by correlation shows a whole workflow at once. The cause on
    each event names what led to it (`docs/design/identity-and-streams.md` §6).

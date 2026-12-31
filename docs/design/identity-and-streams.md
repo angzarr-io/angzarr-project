@@ -146,7 +146,7 @@ A delete that an event handler sends
 destination deduplicates on, as any input's, though a deleted root
 already writes nothing again.
 
-The name never includes the handler's rules_version or anything else
+The name never includes the handler's program_version or anything else
 about its code, so a re-run reproduces the same ids (§7.4).
 
 The name holds no incarnation: the root is the stream's incarnation
@@ -352,14 +352,14 @@ causation, correlation_id and recorded_at are always recorded. causation
 is the event's DIRECT cause (§6), one of three arms. An end or a delete that a
 client or a person asked for names that request (RequestCause: the id that the caller gave
 it); a delete that an event handler sent has a CommandCause, from another process too
-(DeleteStreamRequest.produced). Neither has a rules_version, since no business logic decided it. For an aggregate's
+(DeleteStreamRequest.produced). Neither has a program_version, since no business logic decided it. For an aggregate's
 event it is the producing input's kind, its id and its provenance
 (decisions 14.102 and 14.127): CommandCause (a command's command_id and
 its client or produced provenance, without Handling) or FactCause (a
 fact's fact_id and its external or produced provenance); the id is the
 deduplication key on the stream (§7). Because a
 produced input's provenance names the event that caused it, the store holds the
-whole causation chain, event to input to event. rules_version is
+whole causation chain, event to input to event. program_version is
 recorded from the business logic's report.
 
 The event's own identity is the EventRef of its page (its stream plus
@@ -382,18 +382,18 @@ share one recorded_at. Because of this, the events recorded at or before
 any time T are always a prefix of the stream
 ([queries-and-subscriptions.md](queries-and-subscriptions.md) §3).
 
-rules_version is the full version of the business binary that decided
+program_version is the full version of the business binary that decided
 (or ingested) the event (e.g. "1.4.2+build.7"): baked in when the binary
 is built (e.g. by versionator), never a label chosen by hand. It is
 reported by the business logic with every answer and stamped in full by the coordinator from that response, so
 during a rolling deployment each event names the build that decided it.
 Business code never sets it on an event. The framework never reads it
 back to decide anything: it explains a historical decision. The checks
-that use a rules version read other copies of it: the snapshot rule reads
-the snapshot's own Snapshot.rules_version ([snapshots.md](snapshots.md)
+that use a program version read other copies of it: the snapshot rule reads
+the snapshot's own Snapshot.program_version ([snapshots.md](snapshots.md)
 §3), and the per-answer check
-(`ANGZARR_REASON_RULES_VERSION_MISMATCH`; decision 14.56) reads the
-answer's rules_version, each against the version the
+(`ANGZARR_REASON_PROGRAM_VERSION_MISMATCH`; decision 14.56) reads the
+answer's program_version, each against the version the
 component registered.
 
 ## 6. Input identity
@@ -572,7 +572,7 @@ stream, before the handler runs (§6.4).
 
 A reaction id depends only on the cause, the component, the target stream,
 the type and the place among those (§3.2), and a refusal callback's output id
-on the same with the refused command for the cause (§3.3), never on the handler's rules_version or code. So a handler run
+on the same with the refused command for the cause (§3.3), never on the handler's program_version or code. So a handler run
 again over an event it already handled (a position reset) sends the same
 ids, which every destination answers DUPLICATE; and the command it sends
 again, refused again, carries the same id, so the refusal callback's
@@ -620,7 +620,7 @@ operator or principal: not events, not commands, not the
 dead-letter records. Every coordinator authenticates its caller (a client
 principal, or a framework component by its mTLS identity) and writes who
 called what, and when, with the command_id, to a separate security log
-owned by the deployment. Events record why and under which rules
+owned by the deployment. Events record why and under which program version
 (EventMeta); the security log records who. Keeping identity out of the
 event store keeps personal data out of immutable history, so erasing or
 rotating it never rewrites an event (decision 12.3).

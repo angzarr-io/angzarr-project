@@ -299,9 +299,9 @@ stamped one. Refused by the handler's coordinator, the trigger
 dead-lettered and alerted, nothing delivered. Bug, fatal (decision 14.37).
 (`docs/design/policies.md` §2.)
 
-### 10.3 `ANGZARR_REASON_MISSING_RULES_VERSION`
+### 10.3 `ANGZARR_REASON_MISSING_PROGRAM_VERSION`
 
-A component's descriptor with no rules version. Readiness.
+A component's descriptor with no program version. Readiness.
 
 ### 10.6 `ANGZARR_REASON_RETRY_CAP_EXHAUSTED`
 
@@ -384,11 +384,11 @@ event's tries `[proposed]` ([upcasting.md](upcasting.md) §6). A rule that fails
 a handler bug, never this. Class: by its status, UNAVAILABLE, bug,
 retryable. (Decision 14.51.)
 
-### 10.11 `ANGZARR_REASON_RULES_VERSION_MISMATCH`
+### 10.11 `ANGZARR_REASON_PROGRAM_VERSION_MISMATCH`
 
 A handler's answer (io.angzarr.component.v1.HandleResponse) whose
-rules_version (`reported`, an empty one included) is not the version the
-component registered (`registered`: its ComponentDescriptor.rules_version).
+program_version (`reported`, an empty one included) is not the version the
+component registered (`registered`: its ComponentDescriptor.program_version).
 Bug, fatal (decision 14.37): refused and nothing persisted; a caller of
 Handle or HandleSync is answered it, a reaction delivery
 dead-lettered with it as its dead letter's reason, and an alert raised
@@ -445,8 +445,8 @@ it. Bug, fatal (decision 14.37): refused, nothing persisted; a caller of
 Handle or HandleSync is answered it, any other delivery dead-lettered with
 it and alerted. The coordinator's equivalent of the retired host check
 (decision 14.102: the coordinator owns every descriptor check),
-beside ANGZARR_REASON_RULES_VERSION_MISMATCH, which is the equivalent for
-the rules version.
+beside ANGZARR_REASON_PROGRAM_VERSION_MISMATCH, which is the equivalent for
+the program version.
 
 ### 10.18 `ANGZARR_REASON_SYNC_HANDLER_FAILED`
 
@@ -477,7 +477,7 @@ included. Business, fatal (decision 14.37): nothing runs. (Decision
 
 ### 10.21 `ANGZARR_REASON_UNDECLARED_REFUSAL`
 
-A command's handler answered refused with a refusal (`refusal_type`) that the command (`command_type`) does not list in its refuses (decision 14.124): the command's refuses is the whole set it may answer, so this is a bug in the component. INTERNAL, fatal. The coordinator checks it against the aggregate's descriptor, after the answer's rules version (§10.11), so another build's refusal is ANGZARR_REASON_RULES_VERSION_MISMATCH; nothing is recorded, and the refusal is not passed on (decision 14.146).
+A command's handler answered refused with a refusal (`refusal_type`) that the command (`command_type`) does not list in its refuses (decision 14.124): the command's refuses is the whole set it may answer, so this is a bug in the component. INTERNAL, fatal. The coordinator checks it against the aggregate's descriptor, after the answer's program version (§10.11), so another build's refusal is ANGZARR_REASON_PROGRAM_VERSION_MISMATCH; nothing is recorded, and the refusal is not passed on (decision 14.146).
 
 ### 10.22 `ANGZARR_REASON_UNDECLARED_OUTPUT`
 
@@ -515,7 +515,7 @@ to it is dead-lettered with this reason and alerted, and the handler goes on
 
 ### 10.31 `ANGZARR_REASON_UNDECLARED_EVENT`
 
-A component (`component`) answered an input (`input_type`: a command or a fact) with an event (`event_type`) that the input's emits does not list (decision 14.146): a bug. INTERNAL, fatal. The coordinator checks every answer against the registered descriptor, after the answer's rules version (§10.11), and nothing of the answer is recorded or sent. It takes the component's fatal-bug path, as ANGZARR_REASON_UNDECLARED_REFUSAL and ANGZARR_REASON_UNDECLARED_OUTPUT do: a waiting caller is answered it, for one an event handler sent, its event is dead-lettered with it and alerted.
+A component (`component`) answered an input (`input_type`: a command or a fact) with an event (`event_type`) that the input's emits does not list (decision 14.146): a bug. INTERNAL, fatal. The coordinator checks every answer against the registered descriptor, after the answer's program version (§10.11), and nothing of the answer is recorded or sent. It takes the component's fatal-bug path, as ANGZARR_REASON_UNDECLARED_REFUSAL and ANGZARR_REASON_UNDECLARED_OUTPUT do: a waiting caller is answered it, for one an event handler sent, its event is dead-lettered with it and alerted.
 
 ### 10.32 `ANGZARR_REASON_NOT_ITS_STREAM`
 
@@ -902,7 +902,7 @@ terminal meta-event closes the write that appends it, so business code
 deciding one decides it last ([event-receivers.md](event-receivers.md)
 §2.2; [identity-and-streams.md](identity-and-streams.md) §9.2). Malformed:
 a bug. INTERNAL, fatal. The coordinator checks every answer, after the
-answer's rules version (§10.11), and nothing of the answer is recorded
+answer's program version (§10.11), and nothing of the answer is recorded
 or sent: no event, and the stream does not end. It takes the component's
 fatal-bug path, as ANGZARR_REASON_UNDECLARED_EVENT (§10.31) does. Not
 ANGZARR_REASON_UNDECLARED_EVENT, because every event of the answer may

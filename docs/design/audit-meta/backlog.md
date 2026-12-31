@@ -270,7 +270,7 @@ dead-lettering from core is PR-6.
 - What: stamp `EventMeta` on every page the coordinator writes, in its
   pass-14 shape: `causation` (`command_id`, for every event, a PM's
   included; `triggering_event` is deleted by 14.31), `fact` (facts),
-  `correlation_id`, `recorded_at`, and `rules_version` (from the response,
+  `correlation_id`, `recorded_at`, and `program_version` (from the response,
   RV-1). No actor, origin or base sequence, and no copy of a reaction
   command's `causation_id` (it goes to traces, PS-6).
 - Why: passes 1, 12 and 13 (decisions 12.4, 13.1 and 13.3).
@@ -353,7 +353,7 @@ dead-lettering from core is PR-6.
 - Why: BO-1 would refuse them.
 - Settled when: the example suites pass against BO-1.
 
-## RV: rules_version reporting and snapshot selection (passes 5, 12 and 14, W8)
+## RV: program_version reporting and snapshot selection (passes 5, 12 and 14, W8)
 
 **RV-1** [core] **Registration, stamping and version skew.**
 - What: call `ComponentService.Describe` on the business process when the
@@ -362,19 +362,19 @@ dead-lettering from core is PR-6.
   component behind this coordinator) replaces the held one. Deliver nothing
   while no descriptor is held (`UNAVAILABLE` to a waiting caller; queued
   and reaction deliveries stay queued). Refuse a descriptor with an empty
-  `rules_version`: hold nothing, log an error
+  `program_version`: hold nothing, log an error
   naming the process and component, alert, and stay `NOT_SERVING`. Log
   every failed Describe call, and alert only once it has kept failing past
   `describe_alert_grace_period` (configuration, default 2 minutes). Report
   `SERVING` (grpc.health.v1 and the readiness probe) only after a
-  successful Describe. Read `rules_version` from every `CommandHandlerResponse` and
+  successful Describe. Read `program_version` from every `CommandHandlerResponse` and
   `ProcessManagerHandleResponse`: if it differs from the registered version
   (empty included), refuse the response as a handler bug (persist and send
   nothing; `INTERNAL` to a `Handle`/`HandleSync` caller; dead-letter and
   alert an asynchronous or reaction delivery, a PM trigger included).
   Otherwise stamp it, unaltered, on that response's events
-  (`EventMeta.rules_version`) and any snapshot written from it
-  (`Snapshot.rules_version`).
+  (`EventMeta.program_version`) and any snapshot written from it
+  (`Snapshot.program_version`).
 - Why: decisions 14.1, 14.5, 14.6, 14.10 and 14.11 (superseding 12.6).
 - Settled when: scenarios C-0518 to C-0521, C-0558, C-0559 and C-0561 to
   C-0564, C-0566 and C-0567 pass:
@@ -385,7 +385,7 @@ dead-lettering from core is PR-6.
 **RV-2** [clients, router] **Report the build version.**
 - What: bake the business binary's full version in at build time (e.g. from
   versionator) and put it on every response and in the component's
-  descriptor (`ComponentDescriptor.rules_version`); refuse to build or start
+  descriptor (`ComponentDescriptor.program_version`); refuse to build or start
   without one. Serve `ComponentService.Describe` with the one component's
   generated descriptor; business code never implements it. A business
   process hosts exactly one component: drop any multi-component host or
@@ -393,7 +393,7 @@ dead-lettering from core is PR-6.
   declaration in business code. Remove any client-side snapshot check and any
   `snapshot_refused` handling.
 - Why: decisions 14.1, 14.6 and 14.10.
-- Settled when: every SDK fills `rules_version` on every response and in
+- Settled when: every SDK fills `program_version` on every response and in
   every Describe descriptor with the same build version, and folds whatever
   snapshot it is delivered, and a host or router refuses a second
   component. Scenarios C-0533 to C-0536, C-0565, C-0579 and C-0580.
@@ -402,7 +402,7 @@ dead-lettering from core is PR-6.
 - What: before offering a snapshot with a delivery (aggregate or PM), or
   returning one from `EventQueryService` (a `TemporalQuery` included),
   check its state type URL against the registered `StateDescriptor.type_url`
-  and its `rules_version` against the registered version under the
+  and its `program_version` against the registered version under the
   domain's compatibility rule: by default, after stripping one leading
   `v`/`V`, equal major.minor when both parse as SemVer 2.0.0, otherwise
   exact equality; nothing replaces that rule (no accept or reject
@@ -549,7 +549,7 @@ dead-lettering from core is PR-6.
   (field 5) on every response;
   no business-code hook decides when. Core persists it per the domain's
   storage policy (SN-2; default newest only), stamping `sequence` and
-  `rules_version`, and offers the stored bytes unchanged with the next
+  `program_version`, and offers the stored bytes unchanged with the next
   delivery (subject to RV-3 and SN-1).
 - Why: decisions 14.12 and 14.14.
 - Settled when: scenarios C-0568 to C-0571 pass.
@@ -922,7 +922,7 @@ and of `EventMeta`'s `causation` oneof, `correlation_id` and `fact`.
   re-drive is a NEW client command (a fresh `command_id`) addressed to a
   stream or reactor, naming what to reprocess (for example a trigger
   `EventRef`, or a range of a source stream), whose events the reactor
-  reacts to under its current rules version. Because its ids are new, its
+  reacts to under its current program version. Because its ids are new, its
   output applies and appends after the buggy-era events, which stay. Not a
   checkpoint reset (resets are for recovery only, and their output
   deduplicates). Define the command types (in the angzarr protos or a
@@ -1242,7 +1242,7 @@ no-op implementations only.
     (`Cover`), the command type URL, the arm (command or fact), the
     `command_id`, `correlation_id`, `causation_id` or fact source,
     `Handling` as received and as resolved, the RPC (mode), the receive
-    time, the duration, the rules version, and optionally the payload bytes (configurable,
+    time, the duration, the program version, and optionally the payload bytes (configurable,
     since a payload may hold personal data). The outcome is one of: APPLIED
     (with the sequence range), DUPLICATE, PARKED, a rejection (the gRPC code
     and message: a business rejection, a stale sequence, a
@@ -1444,7 +1444,7 @@ in place with their disposition but not counted.
 | OB: transient reactor outbox | 6 |
 | PS: provenance stamping and correlation | 6 |
 | BO: business output is payloads only | 3 |
-| RV: rules_version reporting and snapshot selection | 3 |
+| RV: program_version reporting and snapshot selection | 3 |
 | MD: the three RPC modes and the Outcome | 6 |
 | ST: status codes | 2 |
 | ED: editions, external sinks, CloudEvent id | 4 |

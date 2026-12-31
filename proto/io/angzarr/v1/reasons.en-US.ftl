@@ -37,7 +37,7 @@ ANGZARR_REASON_REMOTE_SOURCE = { $component } reads the events of aggregate { $a
 ## Raised by the coordinator.
 
 ANGZARR_REASON_POLICY_COMMAND_NO_ROOT = an event handler sent a { $command_type } to aggregate { $aggregate } whose Cover lacks a root: a bug in the handler, which names the root of every output
-ANGZARR_REASON_MISSING_RULES_VERSION = component "{ $component }": its descriptor has no rules version
+ANGZARR_REASON_MISSING_PROGRAM_VERSION = component "{ $component }": its descriptor has no program version
 ANGZARR_REASON_RETRY_CAP_EXHAUSTED = gave up after { $attempts ->
         [one] one run
        *[other] { $attempts } runs
@@ -46,7 +46,7 @@ ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE = a policy sent a { $command_typ
 ANGZARR_REASON_HANDLER_UNAVAILABLE = the handler of aggregate { $aggregate } gave no answer for { $stream }: run it again
 ANGZARR_REASON_STORE_UNAVAILABLE = the event store did not answer: send it again
 ANGZARR_REASON_UPCASTER_UNAVAILABLE = the upcaster of component "{ $component }" is not serving: send it again
-ANGZARR_REASON_RULES_VERSION_MISMATCH = component "{ $component }" answered as rules version "{ $reported }", not "{ $registered }", the version it is registered at, for { $stream }: a bug in the component; nothing was kept
+ANGZARR_REASON_PROGRAM_VERSION_MISMATCH = component "{ $component }" answered as program version "{ $reported }", not "{ $registered }", the version it is registered at, for { $stream }: a bug in the component; nothing was kept
 ANGZARR_REASON_NO_INPUT_AGGREGATE = component "{ $component }": a { $component_kind } names no aggregate it reads
 ANGZARR_REASON_DESCRIPTOR_NO_KIND = component "{ $component }": its descriptor names no kind, or one its coordinator does not take from what answered it
 ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE = component "{ $component }": a { $component_kind } names no aggregate

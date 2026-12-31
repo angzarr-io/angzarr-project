@@ -41,7 +41,7 @@ direction:
     coordinator built (CommandBook, ReferenceBook, EventBook), with every
     id, cover, sequence, provenance and EventMeta it stamped or loaded.
   - A response carries only what business code decides: payloads, the
-    post-decision state, a typed refusal, the rules version, and an
+    post-decision state, a typed refusal, the program version, and an
     output's destination root. It has no other field the coordinator
     stamps (a sequence, an id, EventMeta), so there is nothing for the
     coordinator to correct, save one: an output names its destination
@@ -189,7 +189,7 @@ not list is a bug in the component: the coordinator answers INTERNAL
 ANGZARR_REASON_UNDECLARED_REFUSAL and records nothing; so is an accepted
 answer with an event the input's emits does not list, INTERNAL
 ANGZARR_REASON_UNDECLARED_EVENT. Both are checked after the answer's
-rules_version ([component-descriptors.md](component-descriptors.md) §4). Where a refusal
+program_version ([component-descriptors.md](component-descriptors.md) §4). Where a refusal
 goes:
 
 ```text
@@ -214,28 +214,28 @@ few tries for what may pass ([command-handling.md](command-handling.md) §3).
     event i as an EventPage under the input's cover, at sequence head + i,
     with one EventMeta for the write: the input's id and provenance as its
     causation (CommandCause or FactCause), correlation_id from the input's
-    page, recorded_at, and rules_version from this answer. An event of
+    page, recorded_at, and program_version from this answer. An event of
     type io.angzarr.v1.StreamEnded, the terminal meta-event that ends
     the stream, goes in the page's meta_event arm, and must be the
     answer's last (identity-and-streams.md §9.2; decision 14.177).
   - State. The accepted state is filled by the client library on every
     answer of an aggregate that declares its state, never by business
     code, and on none of one that declares none (decision 14.170). The
-    coordinator persists it as a Snapshot (sequence, state, rules_version)
+    coordinator persists it as a Snapshot (sequence, state, program_version)
     per the aggregate's storage policy, in the write that holds the
     answer's events ([snapshots.md](snapshots.md) §2; decision 14.183);
     business code never decides whether or when.
-  - Rules version. The full version of the business binary that produced
+  - Program version. The full version of the business binary that produced
     the answer, baked in when the binary is built: the same value the
-    component registered (ComponentDescriptor.rules_version). The client
+    component registered (ComponentDescriptor.program_version). The client
     library fills it on every answer. The coordinator stamps it onto every
-    event (EventMeta.rules_version) and any snapshot written from this
+    event (EventMeta.program_version) and any snapshot written from this
     answer.
 ```
 
 The coordinator persists nothing from an answer it cannot accept: a
-rules_version other than the registered one (an empty one included) is a
-handler bug, ANGZARR_REASON_RULES_VERSION_MISMATCH (decision 14.56), and so
+program_version other than the registered one (an empty one included) is a
+handler bug, ANGZARR_REASON_PROGRAM_VERSION_MISMATCH (decision 14.56), and so
 are an undeclared refusal and an event after a terminal meta-event
 (ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST). A caller of Handle, HandleSync, Record or
 RecordSync is answered INTERNAL, and an alert is raised; for a command an event

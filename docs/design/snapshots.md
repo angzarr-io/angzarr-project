@@ -1,6 +1,6 @@
 # Snapshots: where they come from and when one is offered
 
-**Status:** normative (decisions 14.40, 14.66; as amended by decision 14.104, reversing 14.88's refusal; snapshotted only when its state is declared, decision 14.170; a snapshot in the step's one write, decision 14.183). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a snapshot is for, how the coordinator writes and offers one, and the validity checks (state type and rules version) that decide whether it may be used. The message is `types.proto`'s `aggregate_snapshot` region (`Snapshot`); the registration it is checked against is `ComponentDescriptor` ([component-descriptors.md](component-descriptors.md)), and rules_version on events is [identity-and-streams.md](identity-and-streams.md) §5.4.
+**Status:** normative (decisions 14.40, 14.66; as amended by decision 14.104, reversing 14.88's refusal; snapshotted only when its state is declared, decision 14.170; a snapshot in the step's one write, decision 14.183). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a snapshot is for, how the coordinator writes and offers one, and the validity checks (state type and program version) that decide whether it may be used. The message is `types.proto`'s `aggregate_snapshot` region (`Snapshot`); the registration it is checked against is `ComponentDescriptor` ([component-descriptors.md](component-descriptors.md)), and program_version on events is [identity-and-streams.md](identity-and-streams.md) §5.4.
 
 ## 1. A framework optimisation
 
@@ -28,7 +28,7 @@ the post-command state on EVERY answer
 one that declares none it returns no state, and the coordinator writes no
 snapshot. The
 coordinator persists it in place of the one before, setting sequence (the last event folded in) and
-rules_version (the response's, in full, stamped by the coordinator, never
+program_version (the response's, in full, stamped by the coordinator, never
 by business code), and offers the stored bytes, unchanged, with the next
 delivery to that stream, subject to the validity checks (§3).
 
@@ -49,8 +49,8 @@ given (decision 14.40).
 ## 3. Validity
 
 A snapshot records what produced it: the state's type (the type URL of
-`state`) and the rules version reported with the response that returned
-the state (rules_version, the business binary's full version). The
+`state`) and the program version reported with the response that returned
+the state (program_version, the business binary's full version). The
 coordinator, never the business logic, decides whether a snapshot may be
 used. It is never upcast. The coordinator offers a snapshot with a delivery
 (the first part of the stream that Handle or Record is handed,
@@ -59,16 +59,16 @@ io.angzarr.component.v1.HandleRequest or RecordRequest) only if both hold:
 1. the fully-qualified name its state's type URL ends in (the text after
    its last "/") equals the type_name of the StateDescriptor the
    component registered; and
-2. its rules_version is the one the component registered
-   (ComponentDescriptor.rules_version), byte for byte (§4).
+2. its program_version is the one the component registered
+   (ComponentDescriptor.program_version), byte for byte (§4).
 
 A snapshot that fails either check is simply not offered: the delivery
 carries no snapshot and every page from sequence 0, and business code
 folds the full history. The business logic declares no snapshot
 compatibility and never checks or refuses a delivered snapshot. A
-state-schema change or a rules change therefore never needs a snapshot
+state-schema change or a program change therefore never needs a snapshot
 migration: the next load replays, and the next snapshot is written under
-the current rules version.
+the current program version.
 
 One whose content does not decode is not used either. The coordinator cannot
 see that, the business process does, and answers DATA_LOSS

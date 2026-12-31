@@ -34,7 +34,7 @@ Events evolve by adding fields; a field's meaning never changes, and readers ign
 Events are wrapped in an [EventPage](/glossary/event-page) containing:
 - Its body: the aggregate's `event` (an `Any`), or a framework `meta_event` (the end of a stream), which business code never sees
 - Sequence number (position in the stream)
-- `EventMeta`: its causation, correlation, `recorded_at` and rules version
+- `EventMeta`: its causation, correlation, `recorded_at` and program version
 
 Events are stored in the [Event Store](/glossary/event-store) and are the source of truth for aggregate state.
 

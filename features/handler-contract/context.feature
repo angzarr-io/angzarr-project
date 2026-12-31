@@ -4,7 +4,7 @@ Feature: Handler context
   knows where each event sits. A policy handler and a projector fold read
   the event's whole metadata, as delivered: its cover and sequence, and
   every field of its EventMeta (its cause with the input's id and
-  provenance, correlation, rules version and recording instant), none
+  provenance, correlation, program version and recording instant), none
   withheld (decisions 14.61 and 14.127).
   The ledger aggregate, order policy and tracking projector are built over
   the fixture's CounterState (fixture/FIXTURE.md). Roots, command ids and
@@ -36,12 +36,12 @@ Feature: Handler context
   @C-0757
   Scenario: A policy handler reads its trigger's whole metadata
     Given an order policy delivering to "inventory"
-    When an Increased event of counter root "counter-1" at sequence 7 is dispatched, recorded by command "cmd-1" in correlation "corr-1" from fact "pi_1234" under rules version "1.4.2+build.7" at second 1700000000
-    Then the policy handler saw root "counter-1" at sequence 7, recorded by command "cmd-1" in correlation "corr-1" from fact "pi_1234" under rules version "1.4.2+build.7" at second 1700000000
+    When an Increased event of counter root "counter-1" at sequence 7 is dispatched, recorded by command "cmd-1" in correlation "corr-1" from fact "pi_1234" under program version "1.4.2+build.7" at second 1700000000
+    Then the policy handler saw root "counter-1" at sequence 7, recorded by command "cmd-1" in correlation "corr-1" from fact "pi_1234" under program version "1.4.2+build.7" at second 1700000000
 
   @context
   @C-0758
   Scenario: A projector fold reads each event's whole metadata
     Given a tracking projector
-    When an Increased event of counter root "counter-1" at sequence 4 is projected, recorded by command "cmd-1" in correlation "corr-1" from fact "pi_1234" under rules version "1.4.2+build.7" at second 1700000000
-    Then the projector saw root "counter-1" at sequence 4, recorded by command "cmd-1" in correlation "corr-1" from fact "pi_1234" under rules version "1.4.2+build.7" at second 1700000000
+    When an Increased event of counter root "counter-1" at sequence 4 is projected, recorded by command "cmd-1" in correlation "corr-1" from fact "pi_1234" under program version "1.4.2+build.7" at second 1700000000
+    Then the projector saw root "counter-1" at sequence 4, recorded by command "cmd-1" in correlation "corr-1" from fact "pi_1234" under program version "1.4.2+build.7" at second 1700000000

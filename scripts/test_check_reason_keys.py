@@ -32,7 +32,7 @@ DISTRIBUTED_KEYS = (
     "DISTRIBUTED_REASON_ADMIN_REFLECTION_FAILED",
 )
 ANGZARR_KEY = "ANGZARR_REASON_UNDECLARED_REFUSAL"
-READINESS_KEY = "ANGZARR_REASON_MISSING_RULES_VERSION"
+READINESS_KEY = "ANGZARR_REASON_MISSING_PROGRAM_VERSION"
 
 # Decision 14.157, written out apart from the checker's table so a key
 # dropped from either is caught: every misconfiguration a runtime refuses
@@ -402,8 +402,8 @@ class CheckReasonKeysTest(unittest.TestCase):
             sorted(crk.STREAM_KEYS),
             [
                 "ANGZARR_REASON_HANDLER_UNAVAILABLE",
+                "ANGZARR_REASON_PROGRAM_VERSION_MISMATCH",
                 "ANGZARR_REASON_RETRY_CAP_EXHAUSTED",
-                "ANGZARR_REASON_RULES_VERSION_MISMATCH",
                 "ANGZARR_REASON_STATE_TYPE_MISMATCH",
                 "ANGZARR_REASON_STREAM_ENDED",
                 "ANGZARR_REASON_SYNC_HANDLER_FAILED",

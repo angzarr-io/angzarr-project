@@ -13,7 +13,7 @@ router's complete contract. Every router's CI (angzarr-router's, and
 client-python's native router's) runs it.
 This tier never restates dispatch behaviour; a scenario that would is added
 to the conformance suite instead. The `CommandHandlerService.Handle`
-contract the conformance suite binds by ID (the rules version and state
+contract the conformance suite binds by ID (the program version and state
 it reports, unknown types, typed refusals as gRPC statuses) is written in
 [`../handler-contract/`](../handler-contract/).
 

@@ -1,11 +1,11 @@
-Feature: Rules version - recording who decided, and choosing snapshots
+Feature: Program version - recording who decided, and choosing snapshots
   A business binary's version is fixed when it is built, given when its
   coordinator asks it to describe its component, and reported with every
   answer. How versions are compared: docs/design/snapshots.md §4. A query
   answers no snapshot [proposed].
 
   Background:
-    Given an "order" aggregate registered with state type "orders.v1.OrderState" and rules version "1.4.2+build.7"
+    Given an "order" aggregate registered with state type "orders.v1.OrderState" and program version "1.4.2+build.7"
 
   # C-0554 to C-0556 (a query's result carrying a snapshot, or none) are
   # retired: a query answers no snapshot [proposed].
@@ -26,7 +26,7 @@ Feature: Rules version - recording who decided, and choosing snapshots
     Given a snapshot of order "order-1" is due with its next events, and its last event is at sequence 2
     When <message> records two events on it
     Then order "order-1" has a snapshot at sequence 4, holding the state that all its events give
-    And the snapshot names the state's type, OrderState, and rules version "1.4.2+build.7"
+    And the snapshot names the state's type, OrderState, and program version "1.4.2+build.7"
 
     Examples:
       | message                    |
@@ -52,7 +52,7 @@ Feature: Rules version - recording who decided, and choosing snapshots
   @snapshot_selection
   @C-0568
   Scenario Outline: A decision from a snapshot is the one the whole stream gives, and less is read
-    Given the "order" aggregate is registered with rules version "<version>"
+    Given the "order" aggregate is registered with program version "<version>"
     And order "order-1" holds events at sequences 0 to 7, and a snapshot of its state at sequence <at>, recorded under that version
     When a client sends an AddItem command to order "order-1"
     Then business logic is given the snapshot and <later>
@@ -67,8 +67,8 @@ Feature: Rules version - recording who decided, and choosing snapshots
   @snapshot_selection
   @C-0524
   Scenario Outline: A snapshot that does not fit is not used, and the command is decided on the events
-    Given the "order" aggregate is registered with rules version "1.4.2+build.7"
-    And order "order-1" holds events at sequences 0 to 7, and a snapshot at sequence 5 of type <type>, recorded under rules version "<recorded>"
+    Given the "order" aggregate is registered with program version "1.4.2+build.7"
+    And order "order-1" holds events at sequences 0 to 7, and a snapshot at sequence 5 of type <type>, recorded under program version "<recorded>"
     When a client sends an AddItem command to order "order-1"
     Then business logic is given no snapshot, and the events at sequences 0 to 7
     And the command is accepted
@@ -109,7 +109,7 @@ Feature: Rules version - recording who decided, and choosing snapshots
   @C-1260
   Scenario: An aggregate declaring no state is never snapshotted
     Given the "order" aggregate declares no state
-    And order "order-1" has a snapshot at sequence 5 of state type "/orders.v1.OrderState" recorded under rules version "1.4.2+build.7"
+    And order "order-1" has a snapshot at sequence 5 of state type "/orders.v1.OrderState" recorded under program version "1.4.2+build.7"
     And order "order-1" has events at sequences 0 to 7
     When the coordinator delivers an AddItem command for order "order-1"
     Then business code receives no snapshot

@@ -52,13 +52,13 @@ Every code consequence is in the [backlog](backlog.md).
 
 ## Pass 1 (9cfed59, 17bc1cd): provenance, sequences, one command per book
 
-> **Amended by 12.4 (pass 12):** `EventMeta` is now `command_id`, `causation_id`, `fact`, `correlation_id`, `recorded_at` and `rules_version`; no actor, no origin, no base sequence.
+> **Amended by 12.4 (pass 12):** `EventMeta` is now `command_id`, `causation_id`, `fact`, `correlation_id`, `recorded_at` and `program_version`; no actor, no origin, no base sequence.
 >
-> **Amended by 13.1 and 13.3 (pass 13):** `EventMeta` is now `oneof causation { command_id 17 | triggering_event 18 }`, `fact`, `correlation_id`, `recorded_at` and `rules_version`; `causation_id` is no longer on events.
+> **Amended by 13.1 and 13.3 (pass 13):** `EventMeta` is now `oneof causation { command_id 17 | triggering_event 18 }`, `fact`, `correlation_id`, `recorded_at` and `program_version`; `causation_id` is no longer on events.
 
 **1.1 Every persisted event carries `EventMeta`.** The fields are
 `Provenance` (actor, correlation), the origin (request, causation or fact),
-`recorded_at`, the base sequence, and `rules_version`.
+`recorded_at`, the base sequence, and `program_version`.
 - Why: any event must be explainable after the fact: who caused it, why, when,
   against what state and under which rules.
 - Cost: bytes on every event, and stamping work in every coordinator.
@@ -355,15 +355,15 @@ hatch is removed from `CommandOptions.emits`.
   and asynchronous and reaction paths dead-letter. It is never a business
   rejection.
 
-> **Superseded by 12.6 (pass 12):** the business logic reports `rules_version` with every response; `ComponentDescriptor.rules_version` is deleted.
+> **Superseded by 12.6 (pass 12):** the business logic reports `program_version` with every response; `ComponentDescriptor.program_version` is deleted.
 
-> **Partly restored by 14.1 (pass 14):** `ComponentDescriptor.rules_version` is back, as the binary's full build version, alongside the per-response report.
+> **Partly restored by 14.1 (pass 14):** `ComponentDescriptor.program_version` is back, as the binary's full build version, alongside the per-response report.
 
-**5.9 `rules_version` is declared at registration and stamped by the
+**5.9 `program_version` is declared at registration and stamped by the
 coordinator (W8).**
-- Pass-5 choice: it is declared on `ComponentDescriptor.rules_version` (field
+- Pass-5 choice: it is declared on `ComponentDescriptor.program_version` (field
   4). That is the runtime self-description a component gives when it
-  registers, and the rules version changes per deployment, not per proto.
+  registers, and the program version changes per deployment, not per proto.
   `ComponentOptions` in `options.proto` is a compile-time annotation and the
   wrong lifetime.
 - annals treats the value as load-bearing; see
@@ -574,16 +574,16 @@ the command as stale (`ABORTED`).
 - Aligns with: Axon, which fails a command when conflicting events exist and
   the handler never examined them.
 
-> **Amended by 12.6 (pass 12):** validity is checked in the client library, where the state is decoded, against the reported rules version; a refused snapshot is answered `snapshot_refused` and the coordinator re-delivers without it.
+> **Amended by 12.6 (pass 12):** validity is checked in the client library, where the state is decoded, against the reported program version; a refused snapshot is answered `snapshot_refused` and the coordinator re-delivers without it.
 
 > **Amended by 14.1 (pass 14):** the coordinator checks validity before offering a snapshot, against the registered state type and the domain's version-compatibility rule; a snapshot that fails is not offered.
 
-**6.8 Snapshots record what produced them (D8).** `Snapshot.rules_version`
+**6.8 Snapshots record what produced them (D8).** `Snapshot.program_version`
 (field 5; 4 was pass 2's retention field) is stamped by the framework, and
 the state type is the `Any` type URL. On load, a mismatch with the current
-registration (state type or `ComponentDescriptor.rules_version`) discards the
+registration (state type or `ComponentDescriptor.program_version`) discards the
 snapshot and replays from events.
-- Cost: a deployment that changes `rules_version` replays every stream on its
+- Cost: a deployment that changes `program_version` replays every stream on its
   next load. That is the price of never migrating snapshots.
 - Aligns with: snapshots as caches (Marten, Axon, Eventuous), invalidated
   rather than upcast.
@@ -1082,7 +1082,7 @@ outright and stored data is wiped. `buf breaking` against fd61f93 reports
 exactly the deliberate breaks:
 - the deleted, unreserved fields `EventMeta.provenance` (1), `origin` (12)
   and `base_sequence` (6); `CommandPage.provenance` (2) and `origin` (7);
-  `ComponentDescriptor.rules_version` (4); `Edition.created_by` (5);
+  `ComponentDescriptor.program_version` (4); `Edition.created_by` (5);
   `DeadLetterReplay.operator` (1) and `retention_overridden` (4); and
   `ReplayDeadLetterRequest.override_retention` (3);
 - `CommandHandlerService.Handle` returning `CommandHandlerResponse` instead
@@ -1209,7 +1209,7 @@ deployment. The principle is stated once, in the `security_logs` region of
 > **Superseded in part by 13.1 and 13.3 (pass 13):** `command_id` (13) and `causation_id` (15) are replaced by `oneof causation { command_id 17 | triggering_event 18 }`.
 
 **12.4 `EventMeta` is `{command_id, causation_id, fact, correlation_id,
-recorded_at, rules_version}`.** The fields are 13, 15, 16, 14, 5 and 7.
+recorded_at, program_version}`.** The fields are 13, 15, 16, 14, 5 and 7.
 `Provenance` is deleted (correlation is inline), and so are `origin` and
 `base_sequence`.
 - `base_sequence` is deleted because it is derivable: the head a decision
@@ -1225,24 +1225,24 @@ original's commit is never applied twice under READ COMMITTED. A retry of an app
 with a now-stale sequence is therefore DUPLICATE, never ABORTED (T6). The
 order is written once, in the `handling` region of `types.proto`.
 
-> **Superseded by 14.1 (pass 14):** `rules_version` is the business binary's full build version, also carried on `ComponentDescriptor.rules_version`; the coordinator, not the client library, decides snapshot validity, and `snapshot_refused` is removed.
+> **Superseded by 14.1 (pass 14):** `program_version` is the business binary's full build version, also carried on `ComponentDescriptor.program_version`; the coordinator, not the client library, decides snapshot validity, and `snapshot_refused` is removed.
 
-**12.6 `rules_version` is reported per response.**
+**12.6 `program_version` is reported per response.**
 `CommandHandlerService.Handle` returns `CommandHandlerResponse { EventBook
-events = 1; string rules_version = 2; bool snapshot_refused = 3; }`.
-`ProcessManagerHandleResponse` gains `rules_version` (3) and
+events = 1; string program_version = 2; bool snapshot_refused = 3; }`.
+`ProcessManagerHandleResponse` gains `program_version` (3) and
 `snapshot_refused` (4). The coordinator stamps the reported version onto
-events and snapshots. `ComponentDescriptor.rules_version` is deleted.
-`rules_version` is a short label that the domain's author chooses (for
+events and snapshots. `ComponentDescriptor.program_version` is deleted.
+`program_version` is a short label that the domain's author chooses (for
 example `"v3"`), bumped when decide, ingest or apply semantics change.
 - **Snapshot validity is checked where the state is decoded**, in the
-  client library, by comparing the state type URL and the rules version.
+  client library, by comparing the state type URL and the program version.
   **Judgement call, the mechanism**: on a mismatch the library answers
   `snapshot_refused` without running business code, and the coordinator
   re-delivers with no snapshot and every page from 0, and stops offering
   that snapshot. Without a signal the library could not obtain the earlier
   pages.
-- Why: a rolling deployment runs two rules versions at once. A per-response
+- Why: a rolling deployment runs two program versions at once. A per-response
   report stamps each event with the rules that actually decided it, with no
   separate registration handshake. It also resolves T13: the coordinator
   needed a "registered state type" it never had.
@@ -1392,7 +1392,7 @@ on every persisted event. Field 13 is deleted, unreserved.
 deduplicate on it.** The PM's coordinator stamps each process event with
 `causation.triggering_event` (the trigger's `EventRef`, the same event its
 commands' `causation_id` names), the trigger's `correlation_id`,
-`recorded_at` and the response's `rules_version`; never a `command_id` or a
+`recorded_at` and the response's `program_version`; never a `command_id` or a
 fact. "Already applied?" for a trigger is "the PM's stream holds events whose
 `triggering_event` is this trigger", on a (stream, `triggering_event`)
 index; on a hit nothing is appended. A PM writes at most one process write
@@ -1435,7 +1435,7 @@ transport and trace metadata, not persisted on its events.
 
 **13.4 Reactor re-runs: no switch; repairs are new commands.** A reaction
 `command_id` depends only on (trigger, component, index), never on the
-reactor's `rules_version` or code. A re-run over a handled trigger (a
+reactor's `program_version` or code. A re-run over a handled trigger (a
 checkpoint reset) re-derives the same ids, which every destination answers
 DUPLICATE, and a PM's process events dedupe on `triggering_event`.
 Checkpoint resets are for recovery only. Repairing what a buggy reactor did
@@ -1446,11 +1446,11 @@ reprocessing (backlog RD-1). Resolves T8. The guide's "Re-running reactors"
 (`docs/guide/state-and-conflicts.md`) and [idempotency.md](idempotency.md)
 document it.
 - Considered and dropped: a per-reactor configuration switch putting the
-  reactor's `rules_version` into the derivation, so a re-run after a
+  reactor's `program_version` into the derivation, so a re-run after a
   version bump would yield new ids and apply. It made toggling the switch,
   or bumping the version, silently change every id derived afterwards, and
   made a reset a repair mechanism with no record of intent. With it gone,
-  the question of where a saga reports its `rules_version` is moot.
+  the question of where a saga reports its `program_version` is moot.
 - Why: deduplication stays one simple rule (an id applies once, forever),
   and every repair is an explicit command with its own id and audit trail,
   as in the event-sourcing practice of compensating rather than rewriting.
@@ -1476,22 +1476,22 @@ field.
 
 > **Amended by 14.39 and 14.40 (pass 14):** the client library's steps in `Handle` are dispatch, then conflicts: the coordinator has upcast the payload (14.39) and dropped the pages the snapshot covers (14.40), so the library folds the starting state and every page it is given.
 
-**14.1 `rules_version` is the build version, and the coordinator decides
+**14.1 `program_version` is the build version, and the coordinator decides
 snapshot validity.** Supersedes 12.6; amends 6.8; partly restores 5.9.
 - **The business logic declares no snapshot compatibility.** It implements
   the gRPC protocol and reports its version, nothing more.
 - **The version is the business binary's full version**, baked in at build
   time (e.g. by versionator), never a label chosen by hand. It is still
   reported on every `CommandHandlerResponse` and
-  `ProcessManagerHandleResponse` (`rules_version`), and the coordinator
-  stamps it **in full** on `EventMeta.rules_version` and
-  `Snapshot.rules_version`, per response, so a rolling deployment stamps
+  `ProcessManagerHandleResponse` (`program_version`), and the coordinator
+  stamps it **in full** on `EventMeta.program_version` and
+  `Snapshot.program_version`, per response, so a rolling deployment stamps
   each event with the build that decided it.
-- **`ComponentDescriptor.rules_version` (4) is back**: the registration
+- **`ComponentDescriptor.program_version` (4) is back**: the registration
   hello a component sends its coordinator on startup carries the same full
   version.
 - **The coordinator offers a snapshot only if** its state type URL equals
-  the registered `StateDescriptor.type_url` and its `rules_version` passes
+  the registered `StateDescriptor.type_url` and its `program_version` passes
   the domain's compatibility rule against the registered version.
   - Default rule: both versions parse as SemVer 2.0.0 and their major and
     minor numbers are equal. If either does not parse, exact string
@@ -1550,7 +1550,7 @@ sequence 0. Owner ruling, 2026-10-19.
 - Cost: a query for an unregistered domain replays from 0.
 
 **14.5 Version skew is a handler bug.** A `CommandHandlerResponse` or
-`ProcessManagerHandleResponse` whose `rules_version` differs from the
+`ProcessManagerHandleResponse` whose `program_version` differs from the
 version in the component's registration (an empty one included) is
 refused: nothing is persisted or sent; a caller of `Handle` or
 `HandleSync` is answered `INTERNAL`; an asynchronous or reaction delivery
@@ -1563,7 +1563,7 @@ handler bug (5.8). Owner ruling, 2026-10-19.
 > **Amended by 14.10 (pass 14):** the coordinator pulls the descriptor, so a versionless one is refused in the coordinator's readiness (NOT_SERVING, error log, alert), not with `INVALID_ARGUMENT`.
 
 **14.6 A registration must carry a version.** A `ComponentDescriptor` with
-an empty `rules_version` is refused `INVALID_ARGUMENT`, so a binary built
+an empty `program_version` is refused `INVALID_ARGUMENT`, so a binary built
 without a baked version cannot register. With 14.5, an empty version on a
 response is refused too. Owner ruling, 2026-10-19.
 
@@ -1613,7 +1613,7 @@ each successful answer replaces the held descriptors, and holding one is
 what "registered" means. Nothing (command, fact, trigger, event) is
 delivered to a component without a held descriptor: a waiting caller is
 answered `UNAVAILABLE`, and queued and reaction deliveries stay queued. An
-answer with an empty `rules_version` is refused as a whole: the
+answer with an empty `program_version` is refused as a whole: the
 coordinator holds nothing from it, logs an error naming the process and
 the component, raises an alert and stays `NOT_SERVING`. The coordinator
 reports `SERVING` (grpc.health.v1 and its readiness probe) only after a
@@ -1658,7 +1658,7 @@ process manager's post-reaction state as `snapshot.state` on the last
 `process_events` book (a book with no pages when the reaction wrote no
 process events). Business code never decides when, and there is no
 request flag or ask. The coordinator persists it per the domain's storage
-policy (default: newest only), stamping `sequence` and `rules_version`,
+policy (default: newest only), stamping `sequence` and `program_version`,
 and offers the stored bytes unchanged with the next delivery, subject to
 14.1's checks and the window bound. Owner ruling, 2026-10-19 (the PM
 placement is the spec's: the response has no other state slot).
@@ -1683,7 +1683,7 @@ is never a `PayloadReference`. Owner ruling, 2026-10-19.
 14.12. `ProcessManagerHandleResponse` gains `Snapshot process_state = 5`,
 the counterpart of the request's `process_state`: the client library sets
 `process_state.state` to the post-reaction state on every response, and
-the coordinator stamps `sequence` and `rules_version` and persists it per
+the coordinator stamps `sequence` and `program_version` and persists it per
 the PM domain's storage policy. The `process_events` books carry payloads
 only; a snapshot on them is refused like any other non-payload output.
 Field 5, not 4, so bytes from the deleted `snapshot_refused` (4, a bool)
@@ -1745,7 +1745,7 @@ several components) is deleted. Owner ruling, 2026-10-20.
   the same day.
 - Why: in event-sourcing terms, co-hosting couples independent
   subscribers (one's failure, deploy or backlog stalls the others), and it
-  forces one `rules_version` on components that change independently. One
+  forces one `program_version` on components that change independently. One
   component per process keeps each subscriber's position, version and
   readiness its own.
 - Cost: more processes and coordinators to deploy; a small example runs
@@ -2095,7 +2095,7 @@ and 14.30.
   PM should declare as starting every input that can arrive first.
   `starts` on an aggregate's entry fails generation; a PM with no starting
   input draws a generator warning (the owner's ruling); a non-PM descriptor listing
-  `starting_types` is refused like one with an empty `rules_version`.
+  `starting_types` is refused like one with an empty `program_version`.
 - **Deduplication and the handler context.** By `command_id` and by fact
   id (a fact's `command_id`, derived from its `fact_origin`), on the PM's
   stream, before the handler runs, as for any domain. One handler context
@@ -2762,7 +2762,7 @@ carry the full english text, but the key and the map".
   unknown type is `ROUTER_REASON_UNKNOWN_COMMAND_TYPE`, the rest `ROUTER_REASON_NO_COMPONENT_OF_KIND`
   and `POLICY_SOURCE_OUTSIDE_INPUT_DOMAIN`; owner ruling, 2026-10-29). The codes that
   were already one per condition keep their key and lose their English
-  constant: `COORDINATOR_REASON_MISSING_RULES_VERSION`, `COORDINATOR_REASON_MISSING_STATE_TYPE`,
+  constant: `COORDINATOR_REASON_MISSING_PROGRAM_VERSION`, `COORDINATOR_REASON_MISSING_STATE_TYPE`,
   `COORDINATOR_REASON_STARTING_TYPES_ON_NON_PM`, `DUPLICATE_COMMAND_HANDLER`,
   `ROUTER_REASON_NO_HANDLERS_REGISTERED`, `MISSING_COMMAND_BOOK`, `MISSING_COMMAND_PAGE`,
   `MISSING_COMMAND_PAYLOAD`, `MISSING_EVENT_BOOK_COVER`,
@@ -3138,7 +3138,7 @@ is given.** Owner ruling, 2026-10-29. Amends 14.1 and 14.12, and the
   say the coordinator drops the covered pages.
 - **Writing.** The coordinator decides when to write a snapshot. It works
   from the state the router returns on every answer (14.12), applies the
-  domain's storage policy, and stamps `sequence` and `rules_version`. The
+  domain's storage policy, and stamps `sequence` and `program_version`. The
   router never decides.
 - **Wire: none.** On a delivery, `EventBook.snapshot` is the starting state.
 - **Confirmed by the owner (2026-10-29):** the router has no covered-page
@@ -3268,7 +3268,7 @@ language.
     a `CommandRefused` with no `on_refused_<Command>`.
   - It folds the starting state and every page it is given (14.40).
   - It runs decide or ingest, and answers the events, the state and the
-    rules version.
+    program version.
   - It reports a stale command's conflicts (below).
   - It runs a policy's handlers once per page and answers their commands
     grouped by triggering page.
@@ -3287,10 +3287,10 @@ language.
   14.41 applies this in angzarr-embedded's host.
 - **Descriptor.** angzarr-cli generates the whole `ComponentDescriptor` at
   build time from the protos, with the build's baked-in version as its
-  `rules_version`. The business process answers `Describe` with it
+  `program_version`. The business process answers `Describe` with it
   unchanged, and the router holds no descriptor logic. The coordinator
   validates it and refuses, as a readiness failure:
-  - an empty version (`COORDINATOR_REASON_MISSING_RULES_VERSION`);
+  - an empty version (`COORDINATOR_REASON_MISSING_PROGRAM_VERSION`);
   - starting types on a kind that is not a process manager
     (`COORDINATOR_REASON_STARTING_TYPES_ON_NON_PM`);
   - an aggregate or process manager with no state (`COORDINATOR_REASON_MISSING_STATE_TYPE`);
@@ -3441,9 +3441,9 @@ language.
   coordinator validates it exactly as a generated one. The business
   process still answers `Describe` with it unchanged, and the router still
   holds no descriptor logic. The client library's component host checks
-  one thing at registration: the descriptor's `rules_version` must be the
+  one thing at registration: the descriptor's `program_version` must be the
   version the component's answers report, else it refuses at once,
-  `HOST_REASON_DESCRIPTOR_RULES_VERSION_MISMATCH` (14.44, amended; C-0743).
+  `HOST_REASON_DESCRIPTOR_PROGRAM_VERSION_MISMATCH` (14.44, amended; C-0743).
   `types.proto` (`ComponentDescriptor`, its `state`) and `component.proto`
   (`ComponentService`) say so.
 
@@ -3586,13 +3586,13 @@ standard names.** Owner rulings, 2026-10-30. Amends 14.37 and 14.42.
   one refused (C-0579 in `parity/client/hosting.feature`). Its value
   comment in `reasons.proto` says so.
 - **Amended, 2026-10-31 (owner ruling: every refusal carries a spec
-  key).** `HostReason` gains `HOST_REASON_DESCRIPTOR_RULES_VERSION_MISMATCH`
+  key).** `HostReason` gains `HOST_REASON_DESCRIPTOR_PROGRAM_VERSION_MISMATCH`
   (INTERNAL; args `component`, `described`, `reported`): the component
-  host refuses, at registration, a descriptor whose `rules_version`
+  host refuses, at registration, a descriptor whose `program_version`
   (`described`) is not the version its component's answers report
   (`reported`), so nothing the coordinator would refuse is served
   (14.42, amended; C-0743). client-python raised it under a client-local
-  code, `DESCRIPTOR_RULES_VERSION_MISMATCH`. Its
+  code, `DESCRIPTOR_PROGRAM_VERSION_MISMATCH`. Its
   `DESCRIPTOR_RESOLUTION_UNSPECIFIED` is no host refusal and gets no key
   here: `describe()`, the client library's descriptor builder, raises it
   for an UNSPECIFIED conflict resolution before any host is involved.
@@ -4237,7 +4237,7 @@ kept its events in angzarr-embedded's SQLite store since 2026-10-31.
   start raised as the language's configuration error; args `component`.
   In `HostReason` because the component host refuses it where it
   registers the component, as it refuses
-  `HOST_REASON_DESCRIPTOR_RULES_VERSION_MISMATCH` (14.44, amended). A
+  `HOST_REASON_DESCRIPTOR_PROGRAM_VERSION_MISMATCH` (14.44, amended). A
   client whose `describe()` builds the descriptor from the dispatch table
   refuses such a table there with the same key. angzarr-embedded's host,
   which refuses a child projector describing no input, answers it too.
@@ -4250,18 +4250,18 @@ kept its events in angzarr-embedded's SQLite store since 2026-10-31.
 - Cost: every client library's host and descriptor builder refuse one
   more case under one more key.
 
-**14.56 A response of another rules version is refused under a key.**
+**14.56 A response of another program version is refused under a key.**
 Owner ruling, 2026-10-31. Follows 14.37 and 14.51.
 - **The rule.** `command_handler.proto` already has the coordinator
-  refuse a CommandHandlerResponse whose `rules_version` differs from the
+  refuse a CommandHandlerResponse whose `program_version` differs from the
   version registered for its component, and persist nothing. The refusal
   now carries a key.
-- **`COORDINATOR_REASON_RULES_VERSION_MISMATCH`**: INTERNAL, bug, fatal;
-  args `component`, `registered` (the descriptor's `rules_version`) and
+- **`COORDINATOR_REASON_PROGRAM_VERSION_MISMATCH`**: INTERNAL, bug, fatal;
+  args `component`, `registered` (the descriptor's `program_version`) and
   `reported` (the response's, an empty one included). A caller of Handle
   or HandleSync is answered it; an asynchronous or reaction delivery is
   dead-lettered with it as its reason (14.48) and alerted.
-- C-0748 in `rules_version.feature` asserts the status, key and args;
+- C-0748 in `program_version.feature` asserts the status, key and args;
   C-0558 and C-0559 keep the refusal's consequences.
   `scripts/check_reason_keys.py` pins the key. The proto prose agrees:
   `reasons.proto`'s value comment and `command_handler.proto`'s Handle.
@@ -4403,7 +4403,7 @@ by the owner, 2026-10-31, as architecture-fixes D3 (review polyglot 4:
 - **The rule.** A policy's handler and a projector's fold are given the
   event as delivered with all of its context: its book's cover, the page's
   sequence, and the page's whole `EventMeta`, its causation (the producing
-  command's id), correlation, fact origin, rules version and
+  command's id), correlation, fact origin, program version and
   `recorded_at`, none withheld. A runtime may wrap them in a typed
   context, but every field is reachable from it, and the same fields are
   reachable in every language. A binding whose policy or projector API
@@ -4414,7 +4414,7 @@ by the owner, 2026-10-31, as architecture-fixes D3 (review polyglot 4:
   with. Every router binds both.
 - Why: an aggregate's handler got its whole command context, but a
   policy's and a projector's were curated in Rust (no causation, fact
-  origin or rules version) and defaulted away in Python (`(event, cover)`
+  origin or program version) and defaulted away in Python (`(event, cover)`
   and `(projection, event)`), so one component ported between languages
   saw different facts.
 - Cost: none on the wire; bindings whose default form dropped the context
@@ -4602,7 +4602,7 @@ protos into four packages". Restores 1.12, and amends 14.60's one catalog.
     coordinator raises them. None was renamed.
   - **Stay in core:** every `RouterReason` key; `HostReason`'s
     `UPCASTER_WITH_COMPONENT`, `NO_COMPONENTS_REGISTERED`,
-    `DESCRIPTOR_RULES_VERSION_MISMATCH` and `PROJECTOR_NO_INPUT_DOMAIN`
+    `DESCRIPTOR_PROGRAM_VERSION_MISMATCH` and `PROJECTOR_NO_INPUT_DOMAIN`
     (configuration and composition, which a Rust-only application can hit);
     and every other `CoordinatorReason` key, the kernel's as much as
     core's coordinator's, `EDITION_REMOVAL_FAILED` among them (the system
@@ -4675,7 +4675,7 @@ Amends 14.60.
   `CONFLICT_OVERLAP`, `PM_NO_INSTANCE`, `EXPECTED_SEQUENCE_STALE`,
   `RETRY_CAP_EXHAUSTED`, `EXPECTED_SEQUENCE_AHEAD`,
   `EDITION_REMOVAL_FAILED`, `HANDLER_UNAVAILABLE`, `STORE_CONFLICT`,
-  `RULES_VERSION_MISMATCH` and the two keys below, each `stream` first; the
+  `PROGRAM_VERSION_MISMATCH` and the two keys below, each `stream` first; the
   catalog names it. A key about a reaction command (`POLICY_COMMAND_*`), a
   refusal fact, a component's readiness or a store or sidecar as a whole
   concerns no one stream and names none. Adding an arg breaks nothing on
@@ -5169,10 +5169,10 @@ layers/more proto ...") and its rulings Q1-Q3, Q5-Q7, #2-#5 (2026-11-02).
   read-only, the books (the owner: "ensure that the business logic inputs
   carry the angzarr metadata as well (command books, event books)"). A
   response carries only what business code decides: payloads, the
-  post-decision state, the rules version, a conflict report, a refusal.
+  post-decision state, the program version, a conflict report, a refusal.
 - **Messages.** `DecideRequest { CommandBook command; EventBook history;
   recorded_at }` -> `DecideResponse { oneof result { Decided decided;
-  Refusal refused; Diagnostic aborted }; rules_version }` (Q2: in band;
+  Refusal refused; Diagnostic aborted }; program_version }` (Q2: in band;
   REVERSED by 14.95: success only, errors as gRPC statuses);
   `IngestRequest` -> `IngestResponse`; `ReactRequest { EventBook trigger }`
   (one page, one call per trigger, Q3) -> `ReactResponse { repeated Output
@@ -5304,8 +5304,8 @@ each component's current name once. Amends 14.50.
 
 **14.88 F9's four items.** The owner's ruling F9: the breaking-gate
 exception mechanism is removed (amends 14.70); a non-SemVer
-`rules_version` is refused at registration
-(`COORDINATOR_REASON_RULES_VERSION_NOT_SEMVER`), dropping the
+`program_version` is refused at registration
+(`COORDINATOR_REASON_PROGRAM_VERSION_NOT_SEMVER`), dropping the
 string-equality fallback; a readiness marker replaces
 `REASON_STATUS_READINESS` (100, reserved; the marker became a oneof arm in
 14.91);
@@ -5313,7 +5313,7 @@ string-equality fallback; a readiness marker replaces
 set (`registered`, `refused`). taskloom's `defers`/`initial` item is
 taskloom code and is not here.
 
-> **Reversed in part by 14.104 (ruled 2026-11-02):** the SemVer refusal (item 2) is REVERSED: a non-SemVer `rules_version` is accepted at registration, and snapshots of a non-SemVer version are offered by exact string equality, as angzarr-embedded does. `COORDINATOR_REASON_RULES_VERSION_NOT_SEMVER` is retired. The other three items stand.
+> **Reversed in part by 14.104 (ruled 2026-11-02):** the SemVer refusal (item 2) is REVERSED: a non-SemVer `program_version` is accepted at registration, and snapshots of a non-SemVer version are offered by exact string equality, as angzarr-embedded does. `COORDINATOR_REASON_PROGRAM_VERSION_NOT_SEMVER` is retired. The other three items stand.
 
 > **Amended by 14.126 (ruled 2026-12-09):** event handlers that send commands declare `sends`; the refusal callback's type is narrowed to the sent commands' refusals.
 
@@ -5472,8 +5472,8 @@ ruling, 2026-11-02. Amends 14.92 and 14.93.
 only.** The owner's review, 2026-11-02: "grpc should carry the error (both
 retryable and not)". REVERSES decision 46's Q2 (14.78); amends 14.37's
 untyped rejection, 14.52's default status and 14.89's Ingest oneof.
-- **Success only.** `DecideResponse { Decided decided; rules_version }` and
-  `IngestResponse { Ingested ingested; rules_version }`: no result oneofs,
+- **Success only.** `DecideResponse { Decided decided; program_version }` and
+  `IngestResponse { Ingested ingested; program_version }`: no result oneofs,
   no `aborted` arms. `COORDINATOR_REASON_ANSWER_NO_RESULT` (44) is retired
   and reserved.
 - **Every other outcome is a gRPC status** (AIP-193, 14.37): a refusal is
@@ -5553,7 +5553,7 @@ trigger event.
   break buf refuses.
 - **`HandleRequest { CommandBook input; EventBook history; recorded_at;
   causation }`**: the input book's page holds the command or the fact arm.
-  **`HandleResponse { repeated Any events; Any state; rules_version }`.**
+  **`HandleResponse { repeated Any events; Any state; program_version }`.**
   `DecideRequest`, `DecideResponse`, `Decided`, `IngestRequest`,
   `IngestResponse` and `Ingested` (all new on this branch) are gone.
 - **Only a command's handling may refuse** (a gRPC status, 14.95); a fact's
@@ -5651,10 +5651,10 @@ owner's review round 6, 2026-11-02.
   raised by more than one component): the router raises it for a handler's
   refusal, the coordinator for its `ExpectedSequenceMismatch`, and it is a
   dead letter's implied refusal key.
-- **The rules_version divergence**, verified against angzarr-embedded
+- **The program_version divergence**, verified against angzarr-embedded
   origin/main 06c59a9: its production (the build version), its check of
   every answer and its full stamping match the spec. It still differs in
-  two points, which the note on `EventMeta.rules_version` now states,
+  two points, which the note on `EventMeta.program_version` now states,
   pending the owner's review: it accepts a non-SemVer version at
   registration (14.88 refuses it), and it offers a snapshot by exact
   equality when either version is not SemVer (14.88 has no equality
@@ -5664,16 +5664,16 @@ owner's review round 6, 2026-11-02.
   retired-key check): `check-reason-keys` and `check-reason-names` no longer
   require or read reservations, and their retired-key tables are gone.
 - **The coordinator owns every descriptor check.**
-  `HOST_REASON_DESCRIPTOR_RULES_VERSION_MISMATCH` and
+  `HOST_REASON_DESCRIPTOR_PROGRAM_VERSION_MISMATCH` and
   `HOST_REASON_STATE_TYPE_MISMATCH` are retired; the coordinator's
-  equivalents are `COORDINATOR_REASON_RULES_VERSION_MISMATCH` (existing) and
+  equivalents are `COORDINATOR_REASON_PROGRAM_VERSION_MISMATCH` (existing) and
   the new `COORDINATOR_REASON_STATE_TYPE_MISMATCH` (an answer whose state is
   not the registered type).
 - **The baseline:** a new dated draft branch cut from the approved commit,
   with the justfile's `DRAFT_BRANCH` pointed at it, when the owner
   approves.
 
-> **Amended by 14.104 (ruled 2026-11-02):** the rules_version divergence is closed, by the spec moving to angzarr-embedded's rule (14.88's SemVer refusal reversed); the note on `EventMeta.rules_version` is dropped.
+> **Amended by 14.104 (ruled 2026-11-02):** the program_version divergence is closed, by the spec moving to angzarr-embedded's rule (14.88's SemVer refusal reversed); the note on `EventMeta.program_version` is dropped.
 
 **14.103 Narrative is not proto.** The owner: "If its
 narrative/normative text, why is it proto?"
@@ -5729,13 +5729,13 @@ the reasons review, 2026-11-02.
   accepted cost: a step that always continues never terminates, a handler
   bug with no framework guard (`docs/design/command-handling.md` §9).
 - **The SemVer refusal is reversed** (14.88's item 2). A non-SemVer
-  `rules_version` is accepted at registration, and snapshots of a
+  `program_version` is accepted at registration, and snapshots of a
   non-SemVer version are offered by exact string equality of the versions
   as recorded, as angzarr-embedded does
   (`crates/angzarr-embedded/src/catalog.rs`, `compatible`).
-  `COORDINATOR_REASON_RULES_VERSION_NOT_SEMVER` is retired, the
-  divergence note on `EventMeta.rules_version` is dropped, and
-  `annals-divergence.md` lists `rules_version` where the runtimes agree.
+  `COORDINATOR_REASON_PROGRAM_VERSION_NOT_SEMVER` is retired, the
+  divergence note on `EventMeta.program_version` is dropped, and
+  `annals-divergence.md` lists `program_version` where the runtimes agree.
 - **Old to new, for clients and the importer:** every old key string maps
   to its new one by prefix (`ROUTER_REASON_`, `HOST_REASON_` and
   `COORDINATOR_REASON_` of core to `ANGZARR_REASON_`; the embedded
@@ -5769,7 +5769,7 @@ the reasons review, 2026-11-02.
   | `HOST_REASON_REMOTE_SOURCE` | `ANGZARR_REASON_REMOTE_SOURCE` |
   | `COORDINATOR_REASON_PM_NO_INSTANCE` | `ANGZARR_REASON_PM_NO_INSTANCE` |
   | `COORDINATOR_REASON_POLICY_COMMAND_NO_ROOT` | `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT` |
-  | `COORDINATOR_REASON_MISSING_RULES_VERSION` | `ANGZARR_REASON_MISSING_RULES_VERSION` |
+  | `COORDINATOR_REASON_MISSING_PROGRAM_VERSION` | `ANGZARR_REASON_MISSING_PROGRAM_VERSION` |
   | `COORDINATOR_REASON_MISSING_STATE_TYPE` | `ANGZARR_REASON_MISSING_STATE_TYPE` |
   | `COORDINATOR_REASON_POLICY_NO_OUTPUT_DOMAIN` | `ANGZARR_REASON_POLICY_NO_OUTPUT_DOMAIN` |
   | `COORDINATOR_REASON_RETRY_CAP_EXHAUSTED` | `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` |
@@ -5779,7 +5779,7 @@ the reasons review, 2026-11-02.
   | `COORDINATOR_REASON_CHAIN_TOO_DEEP` | `ANGZARR_REASON_CHAIN_TOO_DEEP` |
   | `COORDINATOR_REASON_STORE_UNAVAILABLE` | `ANGZARR_REASON_STORE_UNAVAILABLE` |
   | `COORDINATOR_REASON_UPCASTER_UNAVAILABLE` | `ANGZARR_REASON_UPCASTER_UNAVAILABLE` |
-  | `COORDINATOR_REASON_RULES_VERSION_MISMATCH` | `ANGZARR_REASON_RULES_VERSION_MISMATCH` |
+  | `COORDINATOR_REASON_PROGRAM_VERSION_MISMATCH` | `ANGZARR_REASON_PROGRAM_VERSION_MISMATCH` |
   | `COORDINATOR_REASON_EDITION_NOT_FORKED` | `ANGZARR_REASON_EDITION_NOT_FORKED` |
   | `COORDINATOR_REASON_POLICY_TARGETS_ITS_TRIGGER` | `ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER` |
   | `COORDINATOR_REASON_NO_INPUT_DOMAIN` | `ANGZARR_REASON_NO_INPUT_DOMAIN` |
@@ -5795,7 +5795,7 @@ the reasons review, 2026-11-02.
   | `COORDINATOR_REASON_COMMANDS_NOT_SERVED` | `DISTRIBUTED_REASON_COMMANDS_NOT_SERVED` |
   | `COORDINATOR_REASON_PAYLOAD_UNAVAILABLE` | `DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE` |
   | `ROUTER_REASON_TOO_MANY_STEPS` | retired (no step cap) |
-  | `COORDINATOR_REASON_RULES_VERSION_NOT_SEMVER` | retired (14.88's refusal reversed) |
+  | `COORDINATOR_REASON_PROGRAM_VERSION_NOT_SEMVER` | retired (14.88's refusal reversed) |
 
 **14.105 One response per command RPC; a failed synchronous
 projector is a retryable error.** The owner's review round 8, from the
@@ -6689,7 +6689,7 @@ A8, A9, A12, A18, A24 and A26, 2026-12-09.
   formula. Generation also refuses two components with the same name in
   one application.
 - **A9 (14.88):** no breaking-gate exception file (deliberate breaks move
-  the baseline); `rules_version` is any string, compared exactly (the
+  the baseline); `program_version` is any string, compared exactly (the
   SemVer refusal stays reversed, 14.104); standard gRPC codes for
   readiness; `DUPLICATE_COMPONENT` is owned by the router at run time,
   beside A8's generation check.
@@ -6814,7 +6814,7 @@ its producing input) for process managers, which take events only
   Output's `cause` does (14.118): `ProcessManagerResponse.causes`, one per
   event, in order. The coordinator stamps each event's EventCause from it,
   so the pages of one process manager write share correlation,
-  recorded_at and rules_version but not their cause.
+  recorded_at and program_version but not their cause.
 - **Translate.** An event a process manager answers from its refusal
   callback is caused by the event that caused the refused command.
 - Scenarios C-1077 and C-1062; `docs/design/identity-and-streams.md`
@@ -7022,8 +7022,8 @@ is always generated.** The owner's ruling "Run-time declaration checks",
 - Following R9, the descriptor is always the generated one: the spec no
   longer lets business code write its own. Hand-written code registers
   against its component's generated descriptor.
-- The answer's rules version is compared before any declaration, so an
-  answer from another build is `ANGZARR_REASON_RULES_VERSION_MISMATCH`,
+- The answer's program version is compared before any declaration, so an
+  answer from another build is `ANGZARR_REASON_PROGRAM_VERSION_MISMATCH`,
   never an undeclared answer.
 - Scenarios C-1089 to C-1094, C-1034, C-1035 and C-0716;
   `component-descriptors.md` §2 to §4, `component-options.md` §6 and §7,
@@ -7258,7 +7258,7 @@ is always generated).
   `ComponentService.Describe` beside `UpcasterService`, answering a
   `ComponentDescriptor` whose kind is a new arm, `UpcasterDescriptor
   upcaster = 7`, of a new kind, `COMPONENT_KIND_UPCASTER = 5` (the owner,
-  on the draft: a first-class kind, not an arm with none): its component's name, its own build's rules_version, the
+  on the draft: a first-class kind, not an arm with none): its component's name, its own build's program_version, the
   aggregate it upcasts for and its rules, each an `UpcastRule { from_type;
   repeated to_types }` (to_types several for a split, 14.123), every type
   a fully-qualified name (14.101). What serves the upcaster (the client
@@ -7269,8 +7269,8 @@ is always generated).
 - **At start-up and on every reconnect,** the coordinator describes the
   sidecar as it does its business process, and checks the description
   against the component's registered descriptor whenever either is
-  described. Refused, as readiness keys: an empty rules_version
-  (`ANGZARR_REASON_MISSING_RULES_VERSION`); no kind, or another kind than
+  described. Refused, as readiness keys: an empty program_version
+  (`ANGZARR_REASON_MISSING_PROGRAM_VERSION`); no kind, or another kind than
   `COMPONENT_KIND_UPCASTER` (`ANGZARR_REASON_DESCRIPTOR_NO_KIND`); no
   aggregate (`ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE`); an upcaster of
   another component or aggregate (`ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT`);
@@ -9522,7 +9522,7 @@ is the owner's rulings as relayed on 2026-12-16, not quoted.
   14.154 and 14.166 marked amended. Scenarios C-1257,
   C-1258, C-1259 (`codegen/component_options.feature`), C-1261
   (`codegen/descriptor.feature`) and C-1260
-  (`coordinator-contract/rules_version.feature`) added; C-0687's two
+  (`coordinator-contract/program_version.feature`) added; C-0687's two
   MISSING_STATE_TYPE rows removed (`component_discovery.feature`);
   C-0716's rows carry a state no longer.
 
@@ -11041,7 +11041,7 @@ takes).
   aggregate table structure, but the persist/ser/deser code". The state is
   a `Snapshot` message on the wire and in storage (`sequence` the last
   event of the source stream the reactor handled, `state`,
-  `rules_version` the answer's), one per (reactor, source stream), kept
+  `program_version` the answer's), one per (reactor, source stream), kept
   apart from the aggregates' and process managers' snapshots, so it never
   meets the source aggregate's snapshot of that stream or another
   reactor's state for it. It is held in the state cache as an aggregate's
@@ -11064,9 +11064,9 @@ takes).
   purged stream, with its position on it (`bus-interface.md` §7).
 - **Private caches stay allowed**, rebuildable, never declared and never
   snapshotted, as 14.173 had them; rebuilding one runs no I/O.
-- **No rules-version check** (the owner's ruling, 2026-12-22). That check
-  discards state computed under old rules so that it is refolded, and
-  nothing refolds this. `rules_version` is still recorded. The state is
+- **No program-version check** (the owner's ruling, 2026-12-22). That check
+  discards state computed under an old program version so that it is refolded, and
+  nothing refolds this. `program_version` is still recorded. The state is
   upcast as stored; if its type then is not the declared one, or it does
   not decode, that is the reactor's failure under its failure setting, no
   effect run, never silently no state: INTERNAL
@@ -11222,7 +11222,7 @@ kept state; the rule is now every kind's.
   `authority.md` §4, the state guide's §7
   (`docs/guide/state-and-conflicts.md`) and `FUTURE.md`'s snapshot line;
   `event-receivers.md` §2 and `process-managers.md` §2 already say it. No
-  wire change. Scenario C-1435 (`rules_version.feature`) added; none
+  wire change. Scenario C-1435 (`program_version.feature`) added; none
   rewritten or retired.
 
 > **Corrected (2026-12-22, a repair of the text, not a ruling):** the cost is not always one failed step. A snapshot refused for its size fails every later step of the stream that has one due, until the storage policy or the state changes; a reactor's kept state, written on every answer, has no policy to leave it out (`snapshots.md` §2 and §6).

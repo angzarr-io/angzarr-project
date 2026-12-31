@@ -71,9 +71,9 @@ message HandleResponse {
     google.protobuf.Any refused = 2;
   }
   // The full version of the business binary that answered; the value the
-  // component registered (ComponentDescriptor.rules_version). Filled by the
+  // component registered (ComponentDescriptor.program_version). Filled by the
   // client library. docs/design/handler-contract.md §7.
-  string rules_version = 3;
+  string program_version = 3;
   // Of every business message in this answer, its events, its state or its
   // refusal: one answer is written in one format. Filled by the client library.
   io.angzarr.v1.Serialization serialization = 4;
@@ -98,7 +98,7 @@ message FactToRecord {
 // What Record answers: accepted only.
 message RecordResponse {
   Accepted accepted = 1;
-  string rules_version = 2; // As HandleResponse.rules_version
+  string program_version = 2; // As HandleResponse.program_version
   io.angzarr.v1.Serialization serialization = 3; // As HandleResponse.serialization
 }
 

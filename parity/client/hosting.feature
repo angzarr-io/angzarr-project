@@ -93,10 +93,10 @@ Feature: Component host - serving its registered component over gRPC
     Then starting fails with reason ANGZARR_REASON_DUPLICATE_COMPONENT, registered "order" and refused "payment"
     And no service is served
 
-  # C-0743 (a host refusing a descriptor whose rules version is not the one
+  # C-0743 (a host refusing a descriptor whose program version is not the one
   # its component reports) and C-0747 (a host refusing a projector that
   # names no input aggregate) are retired: the coordinator owns every
   # descriptor check (decisions 14.101 and 14.102). Its equivalents are the
-  # per-answer refusal ANGZARR_REASON_RULES_VERSION_MISMATCH
+  # per-answer refusal ANGZARR_REASON_PROGRAM_VERSION_MISMATCH
   # (coordinator-contract answer_declarations.feature, C-1089) and the readiness
   # key ANGZARR_REASON_NO_INPUT_AGGREGATE (component_discovery.feature, C-0687).

@@ -82,8 +82,8 @@ c4b87ed.
 | `UUID` | `value`=1 | `value`=1 | same |
 | `FactOrigin` | `external_id`=1, `description`=2 | same | same |
 | `EventPage` | `payload`=3 (Any), `meta`=8, `sequence`=9 (varint) | `body`: `event`=1 (Any) / `meta_event`=4; `meta`=2; `sequence`=3 (`Sequence{sequence=1}`) | `payload` -> `body.event`; `meta` 8 -> 2; `sequence` 9 -> `Sequence{sequence}` at 3; `meta_event` never set |
-| `EventMeta` | `causation.command_id`=17 (UUID, always set), `fact`=16 (FactOrigin, set iff the producer was a Fact), `correlation_id`=14, `recorded_at`=5, `rules_version`=7 | `causation`: `command`=1 (`CommandCause{command_id=1, provenance: client=2 / produced=3}`) / `fact`=2 (`FactCause{fact_id=1, provenance: external=2 / produced=3}`); `correlation_id`=3; `recorded_at`=4; `rules_version`=5 | `fact` unset: `causation.command = CommandCause{command_id}`, provenance unset; `fact` set: `causation.fact = FactCause{fact_id: command_id, external: fact}`; 14 -> 3; 5 -> 4; 7 -> 5 |
-| `Snapshot` | `sequence`=2 (varint), `state`=3 (Any), `rules_version`=5 | `sequence`=1 (`Sequence`), `state`=2, `rules_version`=3 | 2 -> `Sequence{sequence}` at 1; 3 -> 2; 5 -> 3 |
+| `EventMeta` | `causation.command_id`=17 (UUID, always set), `fact`=16 (FactOrigin, set iff the producer was a Fact), `correlation_id`=14, `recorded_at`=5, `rules_version`=7 | `causation`: `command`=1 (`CommandCause{command_id=1, provenance: client=2 / produced=3}`) / `fact`=2 (`FactCause{fact_id=1, provenance: external=2 / produced=3}`); `correlation_id`=3; `recorded_at`=4; `program_version`=5 | `fact` unset: `causation.command = CommandCause{command_id}`, provenance unset; `fact` set: `causation.fact = FactCause{fact_id: command_id, external: fact}`; 14 -> 3; 5 -> 4; 7 -> 5 |
+| `Snapshot` | `sequence`=2 (varint), `state`=3 (Any), `rules_version`=5 | `sequence`=1 (`Sequence`), `state`=2, `program_version`=3 | 2 -> `Sequence{sequence}` at 1; 3 -> 2; 5 -> 3 |
 | `AngzarrDeadLetter`, `CommandBook` | whole-message rewrites (oneofs, provenance, `CommandPage` renumbered) | | **not mapped**: transient |
 | `Any`, `Timestamp` | well-known | | unchanged |
 

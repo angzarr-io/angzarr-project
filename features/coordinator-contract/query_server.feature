@@ -22,7 +22,7 @@ Feature: Query server - reading the event store with no component behind it
   @C-0589
   Scenario Outline: A standalone query server never returns a snapshot
     Given a standalone query server over the "order" event store with no component behind it
-    And order "order-1" has a snapshot at sequence 5 of state type "/orders.v1.OrderState" recorded under rules version "1.4.2+build.7"
+    And order "order-1" has a snapshot at sequence 5 of state type "/orders.v1.OrderState" recorded under program version "1.4.2+build.7"
     And order "order-1" has events at sequences 0 to 9
     When a client queries order "order-1" <how>
     Then the result carries no snapshot and events 0 to <last>

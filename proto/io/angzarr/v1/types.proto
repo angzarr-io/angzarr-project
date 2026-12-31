@@ -126,7 +126,7 @@ message EventPage {
     // A framework meta-event.
     MetaEvent meta_event = 4;
   }
-  EventMeta meta = 2; // Provenance: which command, why, when recorded, under which rules (see EventMeta)
+  EventMeta meta = 2; // Provenance: which command, why, when recorded, under which program version (see EventMeta)
   // The event's position in its stream (aggregate, edition, root), assigned
   // by the framework when the event is persisted. With the stream, the event's identity (EventRef).
   Sequence sequence = 3;
@@ -303,7 +303,7 @@ message EventMeta {
   // business logic's answer. docs/design/identity-and-streams.md §5.4;
   // docs/design/snapshots.md §3. Empty on an end or a delete that was asked for:
   // no business logic decided it.
-  string rules_version = 5;
+  string program_version = 5;
 }
 
 // An event's cause when a command produced it.
@@ -344,7 +344,7 @@ message RequestCause {
 // region aggregate_snapshot
 // Snapshot of an aggregate's state at a given sequence number, of one that
 // declares a state (decision 14.170): a framework optimisation, never business data. Where snapshots come from and when
-// one is offered (state type and rules version checks):
+// one is offered (state type and program version checks):
 // docs/design/snapshots.md.
 message Snapshot {
   // Sequence of the last event folded into `state`
@@ -353,10 +353,10 @@ message Snapshot {
   // The folded state. The name its type URL ends in is the state type
   // recorded with the snapshot (docs/design/snapshots.md §3).
   google.protobuf.Any state = 2;
-  // The rules version reported with the answer that returned `state`,
+  // The program version reported with the answer that returned `state`,
   // stamped in full by the coordinator, never by business code
   // (docs/design/snapshots.md §3).
-  string rules_version = 3;
+  string program_version = 3;
   Serialization serialization = 4; // Of `state`
 }
 // endregion
@@ -628,9 +628,9 @@ message ComponentDescriptor {
   string name = 1;
   // The business binary's full version, baked in when it is built: the same
   // value the component reports on every answer. Required
-  // (ANGZARR_REASON_MISSING_RULES_VERSION).
+  // (ANGZARR_REASON_MISSING_PROGRAM_VERSION).
   // docs/design/component-descriptors.md §4.
-  string rules_version = 2;
+  string program_version = 2;
   // Which kind of component, and what that kind has (decision 14.78).
   oneof kind {
     AggregateDescriptor aggregate = 3;

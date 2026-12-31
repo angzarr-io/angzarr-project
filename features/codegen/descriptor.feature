@@ -7,7 +7,7 @@ Feature: The generated component descriptor
   make its id) and every
   one of its events (each with the events it commutes with); a policy's derived input aggregate and its sends;
   a projector's derived input aggregates; with the build's baked-in version as
-  its rules version. The descriptor is always the generated one: no
+  its program version. The descriptor is always the generated one: no
   business process writes its own (decision 14.146). The coordinator checks
   every answer against it: an event an input's emits do not list, a refusal a command does not list, an output a
   handler's sends does not list, a stale command by its conflict mode
@@ -31,7 +31,7 @@ Feature: The generated component descriptor
     Given an aggregate component "order" owning aggregate "order" whose state message is "orders.v1.OrderState"
     And the business binary is built as version "1.4.2+build.7"
     When the component's descriptor is generated
-    Then the descriptor carries rules version "1.4.2+build.7"
+    Then the descriptor carries program version "1.4.2+build.7"
     And its aggregate arm carries aggregate "order" and state type_name "orders.v1.OrderState"
 
   @descriptor
@@ -41,8 +41,8 @@ Feature: The generated component descriptor
     Given an "order" business binary built as version "1.4.2+build.7" from its generated descriptor
     When the coordinator asks the "order" business binary to describe its component
     Then the answer describes one component:
-      | name  | kind      | aggregate | rules version | state type_name      |
-      | order | aggregate | order  | 1.4.2+build.7 | orders.v1.OrderState |
+      | name  | kind      | aggregate | program version | state type_name      |
+      | order | aggregate | order  | 1.4.2+build.7   | orders.v1.OrderState |
     And the answer is the generated descriptor, unchanged
     And business code is not invoked
 

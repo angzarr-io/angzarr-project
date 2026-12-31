@@ -212,7 +212,7 @@ message HandleRequest {
 message HandleResponse {                  // success only
   repeated google.protobuf.Any events = 1; // payloads; the coordinator wraps and sequences them
   google.protobuf.Any state = 2;           // filled by the client library
-  string rules_version = 3;                // filled by the client library
+  string program_version = 3;              // filled by the client library
 }
 
 service CommandHandlerService {
@@ -235,9 +235,9 @@ func (s *ProductAggregate) Handle(ctx context.Context, req *handlerv1.HandleRequ
         return nil, err // a typed refusal as a business status, or a bug
     }
     return &handlerv1.HandleResponse{
-        Events:       events,
-        State:        s.fold(state, events),
-        RulesVersion: buildVersion,
+        Events:         events,
+        State:          s.fold(state, events),
+        ProgramVersion: buildVersion,
     }, nil
 }
 
