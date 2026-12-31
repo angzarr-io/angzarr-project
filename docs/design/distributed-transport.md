@@ -222,7 +222,8 @@ broker carries it. Business logic is told no difference.
 
 - **Nothing keeps it on its way.** If the target cannot be reached it is away: the event that led to the
   message waits ([bus-interface.md](bus-interface.md) §2.2).
-- **No limit of size.** angzarr sets none on such a call or on its answer.
+- **No limit of size.** angzarr sets none on such a call or on its answer. No scenario holds this: the test
+  `ten_mebibytes_cross_every_call_of_a_coordinator` of angzarr's crate `angzarr-embedded-serve` shows it.
 
 The scenarios are C-2101, C-2102, C-2300, C-2301 and C-2303 (`application.feature`).
 
