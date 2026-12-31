@@ -47,27 +47,10 @@ enum EmbeddedReason {
     grpc_status: INVALID_ARGUMENT
   }];
   // Raised by whatever runs a child process (the component host), as a
-  // refusal to start.
-  // A component (`component`) in a language (`language`) that is not one
-  // of the languages loaded (`loaded`). docs/design/reason-keys.md §11.5.
-  EMBEDDED_REASON_LANGUAGE_NOT_LOADED = 5 [(io.angzarr.v1.reason) = {
-    args: ["component", "language", "loaded"]
-    grpc_status: INTERNAL
-  }];
-  // Raised by whatever runs a child process (the component host), as a
-  // refusal to start; and by `angzarr lint app`, before the build.
-  // A component (`component`) to run as a child, in a language
-  // (`language`) with no default launch command, given none.
-  // docs/design/reason-keys.md §11.6.
-  EMBEDDED_REASON_NO_LAUNCH = 6 [(io.angzarr.v1.reason) = {
-    args: ["component", "language"]
-    grpc_status: INTERNAL
-  }];
-  // Raised by whatever runs a child process (the component host), as a
   // refusal to start; and by `angzarr lint app`, before the build.
   // A component (`component`) given a launch command with no program in
   // it. docs/design/reason-keys.md §11.7.
-  EMBEDDED_REASON_LAUNCH_EMPTY = 7 [(io.angzarr.v1.reason) = {
+  EMBEDDED_REASON_LAUNCH_EMPTY = 5 [(io.angzarr.v1.reason) = {
     args: ["component"]
     grpc_status: INTERNAL
   }];
@@ -76,7 +59,7 @@ enum EmbeddedReason {
   // A socket directory (`socket_dir`) too long for a child's socket path
   // to fit the protocol's path limit: at most `max_bytes` bytes.
   // docs/design/reason-keys.md §11.8.
-  EMBEDDED_REASON_SOCKET_DIR_TOO_LONG = 8 [(io.angzarr.v1.reason) = {
+  EMBEDDED_REASON_SOCKET_DIR_TOO_LONG = 6 [(io.angzarr.v1.reason) = {
     args: ["socket_dir", "max_bytes"]
     grpc_status: INTERNAL
   }];

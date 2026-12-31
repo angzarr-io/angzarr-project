@@ -12550,3 +12550,17 @@ owner's ruling, 2026-12-30 (788). Amends 14.206 for a store that other copies us
 - Accepted: somebody in a hurry can lose a payment for good.
 - Consequences in the spec: `ingesters.md` §5, `dead-letters.md` §5, `reason-keys.md` §10.97; C-2599 new;
   the title of INGEST-STUCK-001 `[proposed]`, and that of MANAGE-DISCARD-001, in the owner's words (843).
+
+**14.238 A component is configured by its one name, and says itself what it is.** The owner's
+rulings, 2026-12-31 (880 and 887). Amends 14.157.
+- An application's configuration has one entry for each component, under the component's own
+  registered name. A child with another name is refused with
+  `ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT`, which now names both: `described_component` `[proposed]`.
+- The entry of a program of its own has its whole launch command; one without runs inside the
+  application. So `EMBEDDED_REASON_LANGUAGE_NOT_LOADED` and `EMBEDDED_REASON_NO_LAUNCH` are gone.
+- The entry says neither language nor kind: the description does. So
+  `ANGZARR_REASON_CONFIGURED_NOT_REGISTERED` has no `component_kind` any more `[proposed]`.
+- The scheduler's component is `agg-scheduler`. Its streams keep the name `scheduler`: no stored
+  record holds the component name of an aggregate.
+- Consequences in the spec: `child-protocol.md` §7 and §9, `component-options.md` §14,
+  `reason-keys.md` §10.42, §10.48, §10.49 and §11.4.
