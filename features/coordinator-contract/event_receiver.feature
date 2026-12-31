@@ -15,12 +15,15 @@ Feature: Event receiver - one coordinator for every event handler
     And a projector "OrderSummary" of aggregate "order"
 
   @BUS-ORDER-002
-  Rule: A handler is given an event again only if its handling was not saved as finished; a message that does not reach its target is sent again a few times without asking the handler
+  Rule: A handler is given an event again only if its handling was not saved as finished; the messages of its answer are then sent again under the same ids
 
+    # The title is [proposed].
     Business code need not ask "have I seen this?", except about an outside
-    effect that a crash may repeat. A replay that an operator asks for is not
-    covered here. That a message is sent again is shown by C-1166. A target
-    that stays away for longer: the event is given again, BUS-AWAY-001.
+    effect that a crash, or a failure after it, may repeat. A replay that an
+    operator asks for is not covered here. Who had a message already knows it by
+    its id, so of an answer with several messages none is recorded twice, though
+    one of them had to wait: C-1166, C-2457. A reactor declared idempotent
+    repeats its act with each try.
 
   @event_receiver @already_handled
   @C-1238

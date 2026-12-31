@@ -183,6 +183,14 @@ Feature: The scheduler - an aggregate is told that a time it waits for has come
       | NATS      | just after the alarm was recorded as fired, before the broker had that |
       | RabbitMQ  | just after the alarm was recorded as fired, before the broker had that |
 
+  @scheduler
+  @C-2615
+  Scenario: An alarm is not lost when putting it on the scheduler's list takes too long
+    # An order that nobody pays records nothing more: nobody would bring it back.
+    Given the alarm "pay" of order "order-1" is set for 10:15, and the scheduler's list did not take it in the time that a step may last
+    When the list can be written again, and nobody does anything more
+    Then order "order-1" is given the RecordAlarm fact of "pay", not before 10:15, and records it once
+
   @SCHED-FIRE-003
   Rule: When alarms came due while the scheduler was not running, each fires once after the next start
 

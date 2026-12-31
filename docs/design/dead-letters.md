@@ -3,7 +3,7 @@
 **Status:** normative. Covers what a dead letter holds, why it is there, which
 reason each failure records, how dead letters are listed and put back, how one
 leaves, and what is measured. The rules are `@BUS-STUCK-002`, `@BUS-STUCK-003`,
-`@BUS-STUCK-005` and `@MANAGE-SEE-001` to `@MANAGE-MEASURE-001`; what a failure
+`@BUS-STUCK-009` and `@MANAGE-SEE-001` to `@MANAGE-MEASURE-001`; what a failure
 stops is [bus-interface.md](bus-interface.md) §6. The message is `types.proto`'s
 `dead_letter` region (`AngzarrDeadLetter`); the service is
 `transport/distributed/v1/dead_letter_queue.proto`'s `DeadLetterQueueService`.
@@ -38,6 +38,9 @@ for a command, a fact and a compensation alike. A target that never existed is n
 over: its first message starts it, and its logic decides.
 
 Never on the DLQ:
+
+- an event whose failure may pass, however long that takes: it waits, and is tried
+  until it is handled (`@BUS-STUCK-002`);
 
 - a client's command or fact: the client is answered a status and tries again
   (`@AGG-FAIL-001`);
@@ -101,16 +104,16 @@ Why it failed is exactly one of two things, and never text (decision 14.37):
   `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`,
   `ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE` and the others. One past the hop
   limit records `ANGZARR_REASON_HOP_COUNT_EXCEEDED`.
-- A command that lost its write race at every try records
-  `ANGZARR_REASON_RETRY_CAP_EXHAUSTED`, with args attempts and cap. That key is
-  for write races only.
+
 - An event that does not decode records `ANGZARR_REASON_PAYLOAD_UNDECODABLE`, its
   `kind` `event`, after one try: another cannot make bytes decode.
 
-Whether a failure may pass is the key's declared status (ReasonOptions'
+Whether a failure may pass, and so leaves no dead letter, is the key's declared status (ReasonOptions'
 grpc_status; [reason-keys.md](reason-keys.md) §5).
 
 Never a dead letter's reason:
+
+- `ANGZARR_REASON_RETRY_CAP_EXHAUSTED`: a lost write race passes;
 
 - the readiness keys, the component host's keys,
   `ANGZARR_REASON_NO_HANDLERS_REGISTERED`, `ANGZARR_REASON_DUPLICATE_COMPONENT`
@@ -203,9 +206,8 @@ on the DLQ is NOT_FOUND `ANGZARR_REASON_DEAD_LETTER_NOT_FOUND`; and while the st
 that keeps the handler's records is away, every call answers UNAVAILABLE
 `ANGZARR_REASON_STORE_UNAVAILABLE`.
 
-angzarr also puts dead letters back by itself where the platform asks for it, once
-one has reached the age that the platform gives (`@BUS-STUCK-005`). What waits behind
-it follows in the same way.
+angzarr puts none back by its age. Whoever wants the crashed ones tried again by the clock calls
+`ReplayDeadLetters` from a job of his own.
 
 ## 8. What is measured
 

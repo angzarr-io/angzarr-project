@@ -138,7 +138,7 @@ nothing of a stream whose events are all older. Each
 stream is read from the receiver's position, from sequence 0 where it holds none
 (a policy or a reactor from its start time, where one is given), to the head read at the stream's
 start, and its events are handed in order, as an arriving event's catch-up hands
-them: the same call, the same positions, the same few tries. One `StreamCatchUp`
+them: the same call, the same positions, one try of each event. One `StreamCatchUp`
 is streamed as each stream's catch-up ends: its cover, the receiver's position
 before and after, its outcome, the dead letters it wrote, and the progress, `done` of
 `total`, the streams found behind at the start (1 of 1 for a named stream).
@@ -162,8 +162,9 @@ Progress and failures are reported here, never through readiness.
 ```
 
 **A failure partway** is an event's failure as anywhere
-([bus-interface.md](bus-interface.md) §6): a bug at once, and what can pass
-after a few tries, leaves a dead letter, alerted and counted in `dead_lettered`. A
+([bus-interface.md](bus-interface.md) §6): a bug at once, and a third crash,
+leaves a dead letter, alerted and counted in `dead_lettered`. After what can pass the event waits, and
+is tried again by itself; the stream's outcome is AWAY `[proposed]`. A
 stream that had a dead letter already has its failed event tried first. The other
 streams go on.
 

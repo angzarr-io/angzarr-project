@@ -91,18 +91,18 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
   @C-1477
   Scenario Outline: A restart keeps a dead letter, and tries nothing by itself
     Given <handler> of aggregate "order" has handled the events at sequences 0 to 2 of order "order-2"
-    And it failed on the event at sequence 3 with its own code <code>, <kind>, and a dead letter was saved
+    And it <failed> on the event at sequence 3, and a dead letter was saved
     When the coordinator crashes and restarts
-    Then <handler> is handed nothing of that order, and the dead letter still holds the event and its reason <code>
+    Then <handler> is handed nothing of that order, and the dead letter still holds the event and its reason <reason>
     When <handler> can handle it, and that order records an event at sequence 4
     Then <handler> is handed the events at sequences 3 and 4 of it, in that order, and the dead letter has left the DLQ
 
     Examples:
-      | handler                       | code            | kind                |
-      | the projector "OrderSummary"  | LEDGER_OFFLINE  | which may pass      |
-      | the projector "OrderSummary"  | LEDGER_MISMATCH | a permanent failure |
-      | the policy "OrderToInventory" | LEDGER_OFFLINE  | which may pass      |
-      | the reactor "ShipmentBooker"  | LEDGER_OFFLINE  | which may pass      |
+      | handler                       | failed                                       | reason                                 |
+      | the projector "OrderSummary"  | crashed three times                          | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+      | the projector "OrderSummary"  | failed for good with its own LEDGER_MISMATCH | LEDGER_MISMATCH                        |
+      | the policy "OrderToInventory" | crashed three times                          | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+      | the reactor "ShipmentBooker"  | crashed three times                          | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
 
   @MANAGE-REPLAY-001
   Rule: An operator can have one dead letter, or all those of one handler or of one stream, put back on the bus: the handler is given the event once more, and the operator is told what became of it

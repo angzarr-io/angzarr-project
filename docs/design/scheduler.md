@@ -57,7 +57,7 @@ a dead letter, with an alert (C-2309).
 ## 5. Firing
 
 **The list.** A projector of the scheduler's keeps the alarms that are set, in
-tables of its own: `AlarmArmed` puts a row there, and `AlarmFired`,
+tables of its own: `AlarmArmed` puts a row there, however long the list cannot be written (C-2615), and `AlarmFired`,
 `AlarmCancelled`, and the end or the deletion of the scheduler's stream for that
 target take it away. Only the projector writes the list. The clock only reads it.
 The scheduler's own state drops the alarm by the same `AlarmFired`. The accepted

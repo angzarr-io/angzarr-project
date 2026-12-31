@@ -315,9 +315,7 @@ The race re-run cap, whose rules are `docs/design/command-handling.md` §4: ever
 What happens at the cap follows the delivery mode (decision 14.120): a waiting
 caller (Handle, HandleSync, Record, RecordSync) is answered this key and its
 input is not dead-lettered, since the caller holds it; a
-command or fact an event handler sent is sent again a few times, and then
-dead-lettered with this key. The key is for a target's own re-runs only: a retryable bug
-dead-lettered at its cap records its own key, as last answered. The race
+command or fact an event handler sent has its event wait, and be given again until the target takes it (BUS-STUCK-002). The key is for a target's own re-runs only: whatever else fails records its own key. The race
 re-run cap is at least 1 (decision 14.84).
 
 ### 10.7 `ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE`
@@ -346,11 +344,10 @@ close ([handler-contract.md](handler-contract.md) §9), or the
 call timed out before an answer (`cause`, the transport's failure, a
 third-party library's text as `cause.ext_err_txt`). The logic may have run, but
 nothing of it was taken and nothing was written. Bug, retryable (decision 14.37): UNAVAILABLE means resend, with
-backoff and jitter. Where an event handler's few tries end ([command-handling.md](command-handling.md) §3) its event is dead-lettered with
-this key and its args, as last answered, as its dead letter's reason
-(transient, by its status), never ANGZARR_REASON_RETRY_CAP_EXHAUSTED, which is
-for write races only (decision 14.48, amended), and alerted. That is so where
-the call broke off or ran out of its time. Logic that could not be reached, so that nothing was
+backoff and jitter. Where the call broke off three times for an event handler's event
+([command-handling.md](command-handling.md) §3), the event is dead-lettered with
+this key and its args, as last answered, and alerted. A call that ran out of its time leaves
+no dead letter: the event waits. Logic that could not be reached, so that nothing was
 sent, leaves no dead letter, be it the handler's own or that of a message's target
 (BUS-AWAY-001). `cause` tells the two apart, also for a sender in another process:
 `not-running`, `not-serving` and `transport` say that the logic was given nothing;

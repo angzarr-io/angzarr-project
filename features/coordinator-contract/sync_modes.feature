@@ -186,8 +186,9 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
   Rule: If a handler that a caller waits for fails, is suspended or takes too long, the caller is given that handler's error beside the results of the others, and what was recorded stands
 
     Waiting would block the caller on a repair, and a recorded event is
-    never taken back. The other handlers still run and answer. The one that
-    failed leaves a dead letter, as without a caller. The caller waits one time
+    never taken back. The other handlers still run and answer. The caller hears
+    of the first failure; what becomes of the event is as without a caller,
+    BUS-STUCK-002. The caller waits one time
     for the whole call, which also ends a wait that would go on for ever. It
     sends the command again under the same id, or reads.
 
@@ -202,7 +203,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
 
     Examples:
       | trouble                                                              | cause                                  | afterwards                                         |
-      | fails UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | one dead letter holds the event for "OrderSummary" |
+      | fails UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | "OrderSummary" projects the event once it can      |
       | is still at work when the time the coordinator waits has passed      | ANGZARR_REASON_HANDLER_UNAVAILABLE     | "OrderSummary" projects the event once it is done  |
       | fails INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR    | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | one dead letter holds the event for "OrderSummary" |
 

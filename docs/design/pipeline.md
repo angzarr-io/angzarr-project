@@ -174,8 +174,7 @@ included, default 10, at least 1; decision 14.84), with exponential backoff
 and jitter between them ([command-handling.md](command-handling.md) §4). At
 the cap nothing is persisted; a waiting caller is answered
 `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` and nothing is dead-lettered, and an
-event handler's command or fact is sent again a few times, and then its event is
-dead-lettered ([command-handling.md](command-handling.md) §3).
+event handler's command or fact has its event wait and be handed again ([command-handling.md](command-handling.md) §3).
 
 ## 5. The expected sequence
 
@@ -278,8 +277,8 @@ that is not recorded (its handler failed, or the store or the handler was
 unavailable, or the race re-run cap was reached) is answered a status: its
 sender SHOULD retry, and the coordinator logs enough to diagnose each failure.
 Angzarr dead-letters no fact a caller sends and keeps no state about one it
-did not record (decision 14.120). A fact an event handler sent is sent again
-a few times, and then its event is dead-lettered ([command-handling.md](command-handling.md)
+did not record (decision 14.120). A fact an event handler sent has its
+event wait and be handed again until the fact is recorded, and dead-lettered for a bug or a third crash ([command-handling.md](command-handling.md)
 §3). One answered
 ANGZARR_REASON_STREAM_ENDED or ANGZARR_REASON_STREAM_DELETED has its event
 dead-lettered at once, and the handler goes on; one

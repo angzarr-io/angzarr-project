@@ -273,15 +273,27 @@ returned are the sum of what was reported, in the order it was. A broker has no
 
 ### 2.2 Tries: the bus's own, never the broker's
 
-**A handler's failure is the bus's to try again** (BUS-STUCK-002): a few tries
-in quick succession, the count and the pauses the host's, one setting for the
-application, three tries by default `[proposed]`. Then the dead letter is saved, and
-the transport is told "again later" (§2). That dead letter is angzarr's own, whatever
+**A handler's failure is the bus's to try again** (BUS-STUCK-002, BUS-STUCK-010). A step
+tries each call once. If that fails, the stream is held and its place is free at once:
+
+| The failure, the handler's own or its message's target's | What follows |
+|---|---|
+| it may pass: "unavailable", no answer in time, a lost race, angzarr not let in (`UNAUTHENTICATED`) | the stream is tried again until the event is handled; no dead letter |
+| a crash, or a call that broke off | counted; the third one on an event leaves a dead letter. The number is the host's, one setting for the application |
+| any other, code that is not written yet among them (GEN-ANSWER-003) | a dead letter at once |
+
+The pauses are 1 s at first, each 1.6 times the last, at most 120 s, a fifth of each at random,
+the host's to override. They begin anew once the event is handled. The crashes and the pause are
+remembered in memory: a start begins both anew, and each copy counts for itself. An alert is raised at each
+failed try from the third on, and with each dead letter. Logic in the
+application's own process that does not answer keeps its stream until the call has ended.
+
+A transport is told "again later" (§2). The dead letter is angzarr's own, whatever
 carries the events.
 
 **Behind a broker, one try for each pause** (BUS-FEED-006; ruling 634). A stream that
 stopped may have a thousand events waiting, and the broker brings each of them again. If each caused a
-round of tries, the failed event would be tried a thousand times for every pause. So a copy remembers,
+try, the failed event would be tried a thousand times for every pause. So a copy remembers,
 in memory alone, when the stream's next try is due and the latest event that it had seen by then. What the
 broker brings before that time, up to that event, is told "again later" at once, for the time that is
 left: no try, no alert, no dead letter written. A newer event, and a dead letter that is put back,
@@ -292,9 +304,9 @@ stream until it has run out ([reactors.md](reactors.md) §6). Each copy remember
 own store or its business logic, or, for what sends to a broker, the broker. No
 turn begins, no dead letter is written, and a transport is told "again later". Business
 logic in another process is away when the event could not be sent to it. A call
-that was sent and broke off is a crash, one try if nothing else was open there
-([handler-contract.md](handler-contract.md) §9); while the logic is then away, no
-further try is counted. The
+that was sent and broke off is a crash, counted if nothing else was open there
+([handler-contract.md](handler-contract.md) §9); while the logic is then away, nothing
+is counted. The
 connection is tried again until it succeeds, with an alert at each failed try
 after a few quick ones, on one curve: 1 s at first, multiplied by 1.6, at most
 120 s, a fifth of each taken off at random, the host's to override. What
@@ -313,12 +325,12 @@ them in their streams, and no dead letter is written (BUS-AWAY-001).
 | it has too much to do (`ANGZARR_REASON_COMPONENT_BUSY`) | away: so peaks are evened out |
 | its business logic cannot be reached (`ANGZARR_REASON_HANDLER_UNAVAILABLE` with one of the causes that say so, [reason-keys.md](reason-keys.md) §10.8), or is not described yet | away |
 | its store or its upcaster is away | away |
-| it was given the message, and crashed, broke off, ran out of time, lost its race to the cap, or answered with a transient of its own | one try (BUS-STUCK-002) |
+| it was given the message, and ran out of time, lost its race to the cap, or answered with a transient of its own | not away, but the event waits just the same (BUS-STUCK-002) |
+| it was given the message, and crashed or broke off | a crash, counted (BUS-STUCK-002) |
 | it failed for good, or cannot read the message | a dead letter at once; only a form that this release of it does not know yet (`ANGZARR_REASON_FORMAT_UNSUPPORTED`) waits, until a newer one runs |
 
-- **The wait.** After the few quick tries the coordinator holds the stream for a short time and
-  tries again, with growing pauses. A transport is told "again later", and a broker brings the
-  event again, as often as it takes. There is an alert at each try that fails, and no limit of time.
+- **The wait** is that of any failure that may pass, with the pauses above. A transport is told "again later", and a broker brings the
+  event again, as often as it takes. There is no limit of time.
   Nothing counts towards the suspension of the handler (BUS-STUCK-006).
 - **Its end** (BUS-AWAY-002) is told to the host through the same callback as the alerts, `Released`, whatever it was that was away: the handler, the
   stream and the sequence, once, if the waiting had raised an alert, and a line in the log, no alert. It is no
@@ -330,7 +342,7 @@ them in their streams, and no dead letter is written (BUS-AWAY-001).
   - It is remembered in memory. A start begins with no alerts, and tells no end of one that was raised before it. A display is emptied then.
 - **Each time the event is given again, whole**: the handler is asked again, and what the other
   targets recorded before is known by its id.
-- **Tries already counted stay counted** while the target is away. Else a command that brings
+- **Crashes already counted stay counted** while the target is away. Else a command that brings
   its target down would begin anew each time, and go round for ever (C-2455).
 - **A failure for good wins.** If another message of the same answer failed for good, the event is a
   dead letter at once, whoever else is away (C-2456).
@@ -438,7 +450,7 @@ taken up like any others: a stream and how far it goes, no events. No other hear
 - **A turn** is the hub's: one stream, one handler, what the handler is given at once, one event or at most 64. A stream with more goes behind those that wait.
 - **The next 256** are read once each of the last has had one turn, however it ended. So a new event waits, for a handler, behind 256 of them at most.
 - **For each handler apart**, since each has a hub of its own. So one that is slow, or whose target is away, holds up only its own next streams, and
-  those no longer than its slowest turn, whose few tries each have the call's limit. The cost: one read for each handler and 256 streams.
+  those no longer than its slowest turn, which has the call's limit. The cost: one read for each handler and 256 streams.
 - **The bound is for a start.** After an outage in a running program, all streams that were held are tried again, each when its pause is over (§2.2).
 - **A read that fails** is tried again, as whenever the store is away (BUS-AWAY-001).
 - `quiet` and `caught_up` wait until the streams of the start had their turn.
@@ -575,8 +587,8 @@ Every failure is reported in `Served`'s failures. What a dead letter holds is
 systems and people that watch the runtime (command-handling.md §3). angzarr never
 passes an event a handler failed on, but for a message to a stream that is over, and nobody can have it skipped: a stream that
 is held up goes on once the event is handled, after a replay or a corrected
-release, or once it is deleted. A host may set an age after which a transient's dead letter is put back on
-the bus as an operator would do it; none is set at first `[proposed]`.
+release, or once it is deleted. Whoever wants crashed events tried again by the clock has a job
+of his own put them back.
 
 ### 6.1 Suspension: the operator's commands
 
@@ -1072,7 +1084,7 @@ earlier `Bus`, or the distributed design as written), and why:
 | Gaps and redelivery | evented | it repaired a gap by reading the store when a pushed book arrived past its position (`RepairSequencing`), as the bus does (§16.4) |
 | Positions | the distributed design | a checkpoint per (handler, stream) in `Processed` (decision 14.68), as evented did per root; one number, with no set of what is handled above it (§12) |
 | A policy's commit | the distributed design | evented's mark-before-route lost outputs. The bus moves the position only once it has taken every output (§5): answered, or saved in the position's own write |
-| Retry and dead letters | the distributed design | status classes: a bug leaves a dead letter at once, a passing failure after a few tries, and each alerts (command-handling.md §3, §6); evented retried without bound and without saying so |
+| Retry and dead letters | the distributed design | status classes: a bug leaves a dead letter at once, a crash after three, and a passing failure none; each alerts (command-handling.md §3, §6); evented retried without bound and without saying so |
 | Interchangeable transports | evented and the distributed design alike | one narrow interface per handler kind, its in-process and gRPC implementations behind it; the trait keeps that (§1) |
 
 The owner's rulings on the two proposals:

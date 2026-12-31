@@ -204,8 +204,8 @@ no status shows them.
 
 A status answered to Record is not a refusal: the fact was not recorded. Its
 sender retries, and the coordinator logs the failure (decision 14.120). A fact
-has the event that led to it dead-lettered only when an event handler sent it: at once for a bug, after a
-few tries for what may pass ([command-handling.md](command-handling.md) §3).
+has the event that led to it dead-lettered only when an event handler sent it: at once for a bug, after
+a third crash, never for what may pass ([command-handling.md](command-handling.md) §3).
 
 ## 7. What the coordinator builds from an answer
 
@@ -284,9 +284,9 @@ answer says it (§9.1). There are three other ends:
   cannot be folded: the coordinator then sends no more.
 - **The stream ends without a status before the answer**: the process ended, the connection
   broke, or the transport failed. The thing was not handled, and that is a crash
-  of the logic: for an event that was the only thing open ONE TRY (BUS-STUCK-002), and
+  of the logic: for an event that was the only thing open ONE COUNTED CRASH (BUS-STUCK-002), and
   for one of several none (BUS-STUCK-007, below). After the platform's number
-  of tries the event goes on the DLQ, and the crash counts for BUS-STUCK-006. For an
+of crashes the event goes on the DLQ, and the crash counts for BUS-STUCK-006. For an
   upcaster it is one try of what needed the old events `[proposed]`
   ([upcasting.md](upcasting.md) §6). A
   command's or a fact's sender is answered UNAVAILABLE
@@ -298,10 +298,10 @@ answer says it (§9.1). There are three other ends:
   own caller has gone: it cancels the stream, and the logic must stop. That the
   limit passed is a failure that may pass, as now (PLATFORM-FAIL-001).
 
-**Not sent is not a try.** Logic that cannot be reached, so that the thing was
-never sent, is away: an event waits, no try is counted, and no dead letter is
+**Not sent is not a crash.** Logic that cannot be reached, so that the thing was
+never sent, is away: an event waits, nothing is counted, and no dead letter is
 written (BUS-AWAY-001). That holds between two tries as well, so an ordinary
-restart costs an event one try at most, and only if it was alone. The coordinator tells the two
+restart costs an event one counted crash at most, and only if it was alone. The coordinator tells the two
 apart by its own side: once it has begun to send, the end of the stream is a
 crash, whether or not anything arrived.
 
@@ -311,7 +311,7 @@ sent it gives no business answer.
 
 **An event that ends the logic's process each time** (a
 [poison message](https://learn.microsoft.com/en-us/dotnet/framework/wcf/feature-details/poison-message-handling))
-is given again each time the process is back, and is on the DLQ after the few tries.
+is given again each time the process is back, and is on the DLQ after the third crash.
 
 **Several events open when the process ends** (BUS-STUCK-007; rulings 665 and 668). Which of them
 ended it cannot be seen, so none loses a try, and an alert names them all. Once the logic is back, these are given

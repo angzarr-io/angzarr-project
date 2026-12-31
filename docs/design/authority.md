@@ -81,7 +81,7 @@ destination, and nothing checks how many aggregates its sends name
 | Concern | Who decides | Where |
 |---|---|---|
 | Delivery | the coordinator: one delivery path for every event handler, the books it forms | event-receivers.md §2 and §2.1 |
-| Retries | the bus, a few times, as many as the host sets for the application; the coordinator, a lost race to the race re-run cap | command-handling.md §3; bus-interface.md §2.2; pipeline.md §4 |
+| Retries | the bus, until the event is handled; it counts crashes alone, up to the number that the host sets for the application; the coordinator, a lost race to the race re-run cap | command-handling.md §3; bus-interface.md §2.2; pipeline.md §4 |
 | Dead letters | the bus puts what failed on its DLQ and alerts, and takes it off once it is handled; an operator may have it put back; an event is never skipped | dead-letters.md |
 | Suspension | angzarr, for a handler stopped on too many streams (BUS-STUCK-006); an operator's own is not built yet | bus-interface.md §6.1 |
 

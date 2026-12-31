@@ -168,7 +168,7 @@ curl -X POST http://localhost:9099/admin/payload-store/cleanup?age=7d
 
 ## Retrieval Failures
 
-A payload that cannot be retrieved is a failure that may pass (`DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE`): it is tried a few times, and then the event is dead-lettered. The claim check: `docs/design/distributed-transport.md` §4; the dead letter: `docs/design/dead-letters.md`.
+A payload that cannot be retrieved is a failure that may pass (`DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE`): the event waits, and is tried until the payload can be read. The claim check: `docs/design/distributed-transport.md` §4; the wait: `docs/design/bus-interface.md` §2.2.
 
 Common failure causes:
 

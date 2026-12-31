@@ -29,13 +29,12 @@ Feature: Readiness - what an event handler reports: what is suspended, and wheth
 
     Examples:
       | handler                       | failure                                                                      | reason                                 |
-      | the projector "OrderSummary"  | every one of the few tries failed UNAVAILABLE                                | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+      | the projector "OrderSummary"  | it crashed three times                                                       | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
       | the projector "OrderSummary"  | the event could not be decoded                                               | ANGZARR_REASON_PAYLOAD_UNDECODABLE     |
       | the policy "OrderToInventory" | it answered with a message it does not declare, which is a permanent failure | ANGZARR_REASON_UNDECLARED_OUTPUT       |
       | the policy "OrderToInventory" | it failed on the refusal of a command it sent                                | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
-      | the policy "OrderToInventory" | the target of its command lost its race at every one of the few tries        | ANGZARR_REASON_RETRY_CAP_EXHAUSTED     |
       | the policy "OrderToInventory" | the target of its command failed on it for good                              | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
-      | the reactor "ShipmentBooker"  | every one of the few tries failed UNAVAILABLE                                | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+      | the reactor "ShipmentBooker"  | it crashed three times                                                       | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
 
   @readiness
   @C-2290

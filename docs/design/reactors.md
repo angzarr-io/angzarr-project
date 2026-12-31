@@ -86,10 +86,8 @@ is asked again. What the interrupted step delivered is answered DUPLICATE when t
 the effect answers it again; answers that differ the second time are §4's.
 
 So a reactor that finds its effect done must answer everything the effect owed,
-every message not yet delivered among them: what it leaves out is lost and nothing reports it. A message its destination has not taken is
-sent again a few times without asking the reactor, for a verdict or an effect
-(BUS-ORDER-002, C-1166). After a dead letter the event comes back whole, its
-verdict first, and it is the SKIP that must bring the message (C-1709).
+every message not yet delivered among them: what it leaves out is lost and nothing reports it. After a message that its
+destination has not taken the event comes back whole (BUS-ORDER-002, C-1166), its verdict first, and it is the SKIP that must bring the message (C-1709).
 
 **An effect that is only slow** may run twice with no crash: a call that
 outlasts the host's time limit is given up, and the retry may ask for a verdict
@@ -295,10 +293,10 @@ stream that has only a start is still new to the reactor (event-receivers.md §1
   mostly done long before. It is no try, no failure and no alert. An operator's
   catch-up has no broker that brings the event again, so the operator is told that
   another copy is at work on the stream, and asks again.
-- **An effect that gave no answer** is one failed try, as any (BUS-STUCK-002), but the next try,
-  this copy's own too, waits until the start has run out: up to 70 seconds. The event is given back
-  meanwhile, and the copy remembers in memory how many tries it has made `[proposed]`.
-  After the last try the dead letter is written at once, and the start stays beside it. So a
+- **An effect that gave no answer** has failed as any (BUS-STUCK-002): a call that broke off is a
+  counted crash, one given up at its limit is not. But the next try, this copy's own too, waits until the start has run out: up to 70 seconds. The event is given back
+  meanwhile, and the copy remembers in memory how often it crashed `[proposed]`.
+  After the third crash the dead letter is written at once, and the start stays beside it. So a
   dead letter that is put back, or a new event of the stream, before the start has run out finds it: nothing
   is asked, no try is counted, and the dead letter stays as it is. The broker brings the stream's events again, and once
   the start has run out the verdict is asked, with nothing more for the operator to do.

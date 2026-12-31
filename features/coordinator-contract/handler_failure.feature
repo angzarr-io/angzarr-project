@@ -1,4 +1,4 @@
-Feature: Handler failure - an event handler's failure leaves a dead letter
+Feature: Handler failure - what follows when an event handler fails
   Only the runtime answers INVALID_ARGUMENT and ABORTED: a component's own
   is its error. See docs/design/bus-interface.md §6, policies.md §4 and §5,
   and command-handling.md §3.
@@ -8,7 +8,7 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
 
     To try again what will fail again only repeats the harm. A refusal is an
     answer, and no failure. What follows a failure: AGG-FAIL-001 for a client,
-    BUS-STUCK-002 for a handler.
+    BUS-STUCK-002 for a handler, where a crash is counted.
 
   @C-2123
   Scenario Outline: What a failure is does not depend on where the business logic runs
@@ -137,27 +137,29 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
       | in another process | the in-process bus |
 
   @BUS-STUCK-002
-  Rule: A permanent failure puts the event on the DLQ at once, and a failure that can pass, a crash or a hang included, after a few tries, but a hang in the application's own process at once; nothing then tries it again by itself, unless its platform has such dead letters put back by age, but the stream's next event, a start of the program if later events wait behind it, or an operator, has the failed event given first
+  Rule: A permanent failure puts its event on the DLQ at once, a crash after three; a failure that can pass never does, and its event is tried until it is handled
 
-    Repeating a permanent failure repeats its
-    harm, for nothing. Waiting longer would need saved work and a schedule;
-    the stream's next event mends the rest. The same holds for the handler's
-    own failure and for that of the target of a message it sent, once the
-    target's logic was given the message; before that the target is away:
-    BUS-AWAY-001. An
-    exception that nobody caught is a crash. A call that hangs in the
-    application's own process cannot be ended, and keeps its thread: C-1538. A failure that nothing explains
-    is a permanent failure. If the logic ends the whole process, no dead letter
-    can be saved, and the next start brings the event again: C-1715. A start
-    gives a failed event again too if later ones wait behind it: C-2468.
+    Repeating a permanent failure repeats its harm, for nothing, and an event
+    that takes its logic down each time must end somewhere. Whatever else
+    fails passes, and then nobody should have to put it right: the logic or
+    the target says "unavailable", gives no answer in time, loses its race,
+    does not let angzarr in. The same holds for the handler's own failure and
+    for that of the target of a message it sent; a target whose logic was not
+    given the message is away: BUS-AWAY-001. An exception that nobody caught
+    is a crash, and so is a call that breaks off, since nobody can tell the two
+    apart. A failure that nothing explains is a permanent one, and so is code
+    that is not written yet: GEN-ANSWER-003. Three is the platform's to change.
+    The cost: a fault that calls itself passing shows only in the alerts and
+    the measures. If the logic ends the whole process, no dead letter
+    can be saved, and the next start brings the event again: C-1715.
     A message to a stream that is over leaves a dead letter at once too, but
-    holds nothing up, and only an operator has its event given again:
-    BUS-STUCK-008. A broker is asked to bring the event again: BUS-FEED-003.
+    holds nothing up: BUS-STUCK-008. What a waiting stream costs the others,
+    and how long it waits: BUS-STUCK-010.
 
   @handler_failure
   @C-2251
-  Scenario Outline: A failure that passes within the few tries leaves no trace
-    Given <handler> of aggregate "order", set to three tries, that answers OrderPlaced with a RecordStockHoldRequest fact for "inventory" "inv-7"
+  Scenario Outline: A failure that passes leaves no trace
+    Given <handler> of aggregate "order" that answers OrderPlaced with a RecordStockHoldRequest fact for "inventory" "inv-7"
     And <what fails> twice, and then not again
     When order "order-1" records OrderPlaced
     Then "inventory" "inv-7" records the fact once, and the position of <handler> is past the OrderPlaced event
@@ -172,35 +174,75 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
 
   @handler_failure
   @C-1485
-  Scenario Outline: A handler that cannot answer now is tried a few times, and again at the stream's next event
-    Given <handler> of aggregate "order", its business logic running <logic runs>, set to three tries, that <fault> each time it is handed an event of order "order-1"
-    When order "order-1" and order "order-2" each record OrderPlaced
-    Then <handler> is handed the event of order "order-1" three times in quick succession, each failed try logged, and then no more
-    And one dead letter holds that event with the reason, counting three failures, and an alert is raised once
+  Scenario Outline: An event whose failure can pass is tried until it passes
+    Given <handler> of aggregate "order", and <what fails> for the events of order "order-1"
+    When order "order-1" records OrderPlaced, and a day passes
+    Then no dead letter is written, <handler> is not suspended, and an alert is raised
     And meanwhile <handler> handles the OrderPlaced event of order "order-2"
-    When it can answer, and order "order-1" records OrderConfirmed
-    Then it handles OrderPlaced and then OrderConfirmed of order "order-1", each once, and the dead letter has left the DLQ
+    When that fails no longer
+    Then <handler> handles OrderPlaced of order "order-1", with no later event of the order needed
 
     Examples:
-      | handler                      | logic runs                       | fault                              |
-      | the projector "OrderSummary" | in the application's own process | answers UNAVAILABLE                |
-      | the projector "OrderSummary" | in the application's own process | crashes, its coordinator living on |
+      | handler                       | what fails                                                          |
+      | the projector "OrderSummary"  | its own logic answers UNAVAILABLE                                   |
+      | the policy "OrderToInventory" | its own logic answers UNAVAILABLE                                   |
+      | the reactor "ShipmentBooker"  | its own logic answers UNAVAILABLE                                   |
+      | the policy "OrderToInventory" | "inventory", its target, answers UNAVAILABLE                        |
+      | the policy "OrderToInventory" | "inventory", its target, does not let angzarr in (UNAUTHENTICATED), |
 
     @parked
     Examples:
-      | handler                      | logic runs         | fault                               |
-      | the projector "OrderSummary" | in a child process | does not answer before its deadline |
-      | the projector "OrderSummary" | across a network   | does not answer before its deadline |
+      | handler                      | what fails                                                             |
+      | the projector "OrderSummary" | its own logic, in a child process, does not answer before its deadline |
+      | the projector "OrderSummary" | its own logic, across a network, does not answer before its deadline   |
+      | the reactor "ShipmentBooker" | "inventory", its target, does not answer before its deadline           |
+
+  @handler_failure
+  @C-2610
+  Scenario Outline: An event whose handling crashes three times goes on the DLQ
+    Given <who crashes> each time over the OrderPlaced event of order "order-1"
+    When order "order-1" and order "order-2" each record OrderPlaced
+    Then the event of order "order-1" is tried three times, with a pause before each further try, and then no more
+    And one dead letter holds it, with the crash as its reason, counting three failures, and an alert is raised
+    And the OrderPlaced event of order "order-2" is handled
+    When it crashes no longer, and order "order-1" records OrderConfirmed
+    Then OrderPlaced and then OrderConfirmed of order "order-1" are handled, and the dead letter has left the DLQ
 
     Examples:
-      | handler                       | logic runs                       | fault               |
-      | the policy "OrderToInventory" | in the application's own process | answers UNAVAILABLE |
-      | the reactor "ShipmentBooker"  | in the application's own process | answers UNAVAILABLE |
+      | who crashes                                                                                |
+      | the projector "OrderSummary" crashes, its coordinator living on,                           |
+      | the policy "OrderToInventory" crashes, its coordinator living on,                          |
+      | the reactor "ShipmentBooker" crashes, its coordinator living on,                           |
+      | "inventory", the target of the policy "OrderToInventory", crashes, that program living on, |
+
+  @handler_failure
+  @C-2611
+  Scenario Outline: Only crashes count towards the dead letter
+    Given the projector "OrderSummary", which crashed twice on the OrderPlaced event of order "order-1"
+    When it <does then> for an hour, and after that can handle the event
+    Then it handles the event, and no dead letter is written
+
+    Examples:
+      | does then           |
+      | answers UNAVAILABLE |
+
+    @parked
+    Examples:
+      | does then         |
+      | cannot be reached |
+
+  @handler_failure
+  @C-2612
+  Scenario: A restart forgets how often an event has crashed its handler
+    # The count is in memory alone, so each copy of a handler has its own.
+    Given the projector "OrderSummary", which crashed twice on the OrderPlaced event of order "order-1"
+    When its program is started again, and "OrderSummary" crashes on that event each time
+    Then a dead letter holds the event after three more crashes, counting three failures
 
   @handler_failure
   @C-2256
-  Scenario Outline: A few tries are three, unless the platform says otherwise
-    Given an application whose platform <setting>, with <handler> of aggregate "order" that answers UNAVAILABLE to every event
+  Scenario Outline: An event is given up after three crashes, unless the platform says otherwise
+    Given an application whose platform <setting>, with <handler> of aggregate "order" that crashes on every event
     When order "order-1" records OrderPlaced
     Then <handler> is handed the event <times>, and then one dead letter holds it
 
@@ -228,12 +270,12 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
   @C-1538
   Scenario Outline: Logic that hangs in the application's own process is not called again until its call has ended
     Given a projector "OrderSummary" of aggregate "order" that takes the events of several streams at once, running <logic runs>, whose call for the OrderPlaced event of order "order-1" runs on past its deadline
-    Then a dead letter says so at once, an alert is raised, and "OrderSummary" is not called a second time
+    Then no dead letter is written, an alert is raised, and "OrderSummary" is not called a second time
     When order "order-1" records OrderConfirmed while that call runs
-    Then "OrderSummary" is handed nothing of order "order-1", and the dead letter is as it was
+    Then "OrderSummary" is handed nothing of order "order-1"
     And meanwhile it projects the events of other orders
-    When that call has ended, and order "order-1" records OrderShipped
-    Then "OrderSummary" projects OrderPlaced, OrderConfirmed and OrderShipped of it, in that order
+    When that call has ended
+    Then "OrderSummary" projects OrderPlaced and OrderConfirmed of it, in that order, with no later event of the order needed
 
     Examples:
       | logic runs                       |
@@ -241,34 +283,33 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
 
   @handler_failure
   @C-1166
-  Scenario Outline: A message that its target fails on, with a failure that can pass, is sent again a few times, and then leaves a dead letter
-    Given <handler> of "order", set to three tries, answers OrderPlaced with a <message> for "inventory" "inv-7" and OrderShipped with a command for "shipping"
+  Scenario Outline: An event whose message its target fails on, with a failure that can pass, waits until the target takes it
+    Given <handler> of "order" answers OrderPlaced with a <message> for "inventory" "inv-7" and OrderShipped with a command for "shipping"
     And <target>
     When order "order-1" records OrderPlaced
-    Then the <message> is sent three times under the same id, and the handler's business code is asked nothing meanwhile, neither for a verdict nor through its refusal callback
-    And one dead letter of the handler holds the OrderPlaced event, with <reason>, and an alert is raised once
-    And its position does not pass the OrderPlaced event, and when order "order-2" records OrderShipped, "shipping" handles the command that answers it
-    And once <mended> and the dead letter is put back, "inventory" "inv-7" records it once, its position is past the OrderPlaced event, and the dead letter has left the DLQ
+    Then the <message> is sent again and again under the same id, and no dead letter is written
+    And the position of <handler> does not pass the OrderPlaced event, and when order "order-2" records OrderShipped, "shipping" handles the command that answers it
+    And once <mended>, "inventory" "inv-7" records it once, and the position of <handler> is past the OrderPlaced event
 
     Examples:
-      | handler                       | message                     | target                                                                           | reason                                 | mended                    |
-      | the policy "OrderToInventory" | ReserveStock command        | every write of the ReserveStock command loses its race until the race re-run cap | ANGZARR_REASON_RETRY_CAP_EXHAUSTED     | a write lands             |
-      | the policy "OrderToInventory" | ReserveStock command        | "inventory"'s business logic answers it UNAVAILABLE                              | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | it can decide the message |
-      | the policy "OrderToInventory" | RecordStockHoldRequest fact | "inventory"'s business logic answers it UNAVAILABLE                              | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | it can decide the message |
-      | the reactor "ShipmentBooker"  | ReserveStock command        | "inventory"'s business logic answers it UNAVAILABLE                              | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | it can decide the message |
+      | handler                       | message                     | target                                                                           | mended                    |
+      | the policy "OrderToInventory" | ReserveStock command        | every write of the ReserveStock command loses its race until the race re-run cap | a write lands             |
+      | the policy "OrderToInventory" | ReserveStock command        | "inventory"'s business logic answers it UNAVAILABLE                              | it can decide the message |
+      | the policy "OrderToInventory" | RecordStockHoldRequest fact | "inventory"'s business logic answers it UNAVAILABLE                              | it can decide the message |
+      | the reactor "ShipmentBooker"  | ReserveStock command        | "inventory"'s business logic answers it UNAVAILABLE                              | it can decide the message |
 
     @parked
     Examples:
-      | handler                       | message              | target                                                                  | reason                             | mended             |
-      | the policy "OrderToInventory" | ReserveStock command | "inventory"'s business process is given it, and does not answer in time | ANGZARR_REASON_HANDLER_UNAVAILABLE | it answers in time |
+      | handler                       | message              | target                                                                  | mended             |
+      | the policy "OrderToInventory" | ReserveStock command | "inventory"'s business process is given it, and does not answer in time | it answers in time |
 
   @handler_failure
   @parked
   @C-2455
-  Scenario Outline: A command that brings its target down each time is given up after its tries, though the target is away in between
+  Scenario Outline: A command that brings its target down each time is given up after three crashes, though the target is away in between
     # A target that is away costs no try, but nor does it wipe out those made: else the
     # event would go round for ever, and take the target down each time.
-    Given a policy "OrderToInventory" of "order", set to three tries, that answers OrderPlaced with a ReserveStock command for "inventory" "inv-7"
+    Given a policy "OrderToInventory" of "order" that answers OrderPlaced with a ReserveStock command for "inventory" "inv-7"
     And <what ends> ends each time it is given that command, is away for a minute, and is then started again
     When order "order-1" records OrderPlaced
     Then "inventory" is given the command three times in all, and no more
@@ -326,6 +367,44 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
       | the reactor "ShipmentBooker"  | ReserveStock command        | fails every ReserveStock command INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR        |
       | the reactor "ShipmentBooker"  | RecordStockHoldRequest fact | fails every RecordStockHoldRequest fact INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
 
+  @BUS-STUCK-009
+  Rule: After a dead letter the failed event is given again, before any later one, at its stream's next event, at a start if later events wait, when a broker brings it, or when an operator puts it back
+
+    So a repair mends every stream that goes on, and no event is passed over. A
+    quiet stream waits for an operator: nothing else tries again what no
+    repeat could mend. Whoever wants the crashed ones tried again by the
+    clock has them put back by a job of his own. The next event: C-1158. A
+    start: C-2468. A broker: BUS-FEED-003 and BUS-FEED-006. An operator:
+    MANAGE-REPLAY-001. A message to a stream that is over holds nothing up,
+    and only an operator has its event given again: BUS-STUCK-008.
+
+  @BUS-STUCK-010
+  Rule: A stream that waits is tried again after 1 second, then ever more slowly, up to every 2 minutes, and holds up no other stream
+
+    A short failure passes soon, and a long one is not worth a call every
+    second. The pauses are the platform's to change. A handler works on few
+    streams at once (BUS-FEED-008), so one that waits does not keep a place.
+    What is new does not wait for the pause to end: BUS-FEED-006. At each try
+    the handler is asked again, and what its messages did before is known by
+    their ids: BUS-ORDER-002.
+
+  @handler_failure
+  @C-2613
+  Scenario: The pauses of a stream that waits grow to two minutes, and do not end
+    Given the projector "OrderSummary", which answers UNAVAILABLE for the OrderPlaced event of order "order-1", a platform that sets no pauses, and chance left out
+    When an hour passes
+    Then "OrderSummary" is handed the event after 1 second, then after 1.6 times as long each time, and after 2 minutes from then on
+    When it handles the event, and answers UNAVAILABLE for the order's next one
+    Then it is handed that one again after 1 second
+
+  @handler_failure
+  @C-2614
+  Scenario: More streams that wait than a handler works on at once hold up no other
+    Given the policy "OrderToInventory", which works on eight streams at once, and whose target "inventory" answers UNAVAILABLE for a hundred orders
+    When each of these records OrderPlaced and then OrderConfirmed, and after them order "order-900" too
+    Then "OrderToInventory" handles both events of order "order-900" while the hundred still wait
+    And of each of the hundred it is given OrderConfirmed only once it has handled OrderPlaced
+
   @BUS-AWAY-001
   Rule: While something that an event needs is away, such as the store, the handler's business logic or the target of its message, the event has not failed: its stream waits, nothing goes on the DLQ, an operator is alerted, and the work goes on by itself once it is back
 
@@ -336,7 +415,7 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
     much to do, or its business logic cannot be reached. There is no limit of
     time: if a target is gone for good, the streams wait until a release sends
     elsewhere, or until they are deleted. A target whose logic was given the
-    message and failed, crashed or ran out of time: BUS-STUCK-002. A store that
+    message, and what follows its failure: BUS-STUCK-002. A store that
     cannot be written: STORE-FAIL-001.
 
   @readiness
@@ -567,44 +646,8 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
       | no alert | takes the command                         | "OrderToInventory" has handled the event                |
       | an alert | fails on the command, a permanent failure | one dead letter holds the event, and an alert is raised |
 
-  @BUS-STUCK-005
-  Rule: If its platform sets an age, the dead letter of a failure that can pass is put back by itself once its last failure is that old, again and again until it is handled; that of a permanent failure never is
-
-    A quiet stream then mends without an operator; an alarm whose target ran
-    out of time is not left to one. The dead letter takes the ordinary way back, as when
-    an operator puts it back, and what waits behind it follows. It is off unless
-    the platform sets an age, for after a long outage many dead letters come back
-    together.
-
-  @handler_failure
-  @C-1547
-  Scenario Outline: A dead letter is put back by itself once it is as old as its platform allows, unless a permanent failure left it
-    Given <handler> of aggregate "order", its platform having failures that can pass put back after an hour
-    And <handler> <failure> on the OrderPlaced event of order "order-1", which left a dead letter, and OrderConfirmed was recorded behind it
-    And <handler> can handle both now
-    When an hour has passed since that failure, and order "order-1" records nothing more
-    Then <outcome>
-
-    Examples:
-      | handler                       | failure              | outcome                                                                                       |
-      | the projector "OrderSummary"  | answered UNAVAILABLE | the handler handles OrderPlaced and then OrderConfirmed, and the dead letter has left the DLQ |
-      | the projector "OrderSummary"  | failed INTERNAL      | the handler is handed nothing of order "order-1", and the dead letter is as it was            |
-      | the policy "OrderToInventory" | answered UNAVAILABLE | the handler handles OrderPlaced and then OrderConfirmed, and the dead letter has left the DLQ |
-      | the reactor "ShipmentBooker"  | answered UNAVAILABLE | the handler handles OrderPlaced and then OrderConfirmed, and the dead letter has left the DLQ |
-
-  @handler_failure
-  @C-1725
-  Scenario Outline: A dead letter is put back again and again, each time that long after its last failure
-    Given a handler of "order", its platform having failures that can pass put back after an hour
-    And <failed> at 10:00, and left a dead letter
-    When the dead letter is put back at 11:00 and that fails again at 11:05
-    Then it is not put back before 12:05, and then it is
-    And if that succeeds, the dead letter has left the DLQ and is not put back any more
-
-    Examples:
-      | failed                                                                                                              |
-      | the projector "OrderSummary" answered UNAVAILABLE for an event of order "order-1"                                   |
-      | "inventory", the target of a command of the policy "OrderToInventory", answered UNAVAILABLE from its business logic |
+  # BUS-STUCK-005 (a dead letter put back by its age, C-1547 and C-1725) is retired:
+  # what can pass leaves none.
 
   @BUS-STUCK-006
   Rule: While permanent failures or crashes have a handler stopped on 128 streams at once, or on the number its platform sets, the whole handler is suspended and an operator is alerted; a failure that the logic itself calls passing, an outage, and a call that ran out of time do not count, other handlers go on, and only an operator resumes it

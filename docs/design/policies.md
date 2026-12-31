@@ -92,13 +92,12 @@ and a re-run across the change is answered DUPLICATE.
 
 ```text
   - A fact is never refused by business code. A command or fact that is
-    not answered, or that its destination could not take for a cause that
-    may pass (a crash, or a lost race), is sent again
-    under its own id a few times, and then its event is dead-lettered; one
-    whose destination is away, its logic not given it, has the event wait
-    until it is back (BUS-AWAY-001); one
-    that meets a bug of its destination has it dead-lettered at once
-    (BUS-STUCK-002). One to a stream that is over, answered
+    not answered in time, or that its destination could not take for a cause that
+    may pass (a lost race), has the event wait and the policy
+    asked again, until it is taken; so has one
+    whose destination is away, its logic not given it (BUS-AWAY-001); one
+    that meets a bug of its destination has it dead-lettered at once, one
+    that its destination crashes on after the third crash (BUS-STUCK-002). One to a stream that is over, answered
     ANGZARR_REASON_STREAM_ENDED or ANGZARR_REASON_STREAM_DELETED, has it
     dead-lettered at once too, a command as a fact, but holds nothing up: the
     policy moves on to the stream's next event (BUS-STUCK-008). It is not
@@ -244,16 +243,15 @@ A policy sends directly (BUS-ORDER-003; decisions 14.194 and 14.217). It
 chooses the aggregate and the root each message goes to, and tracks no
 delivery: the bus does that ([bus-interface.md](bus-interface.md) §5). The
 coordinator sends each message to its destination's coordinator, wherever that is.
-They have no order among them: each is sent whatever becomes of the others, only
-one that failed is tried again, and what depends on something having happened
+They have no order among them: each is sent whatever becomes of the others, one that failed holds up none of the others, and what depends on something having happened
 follows the event that records it. Only a delete goes last (§1). An event is handled when each
 message the policy answered for it, its compensations included, has been
 accepted or refused by its target; a refusal is answered in the same step
 (§4). Then one write moves the position, on condition that it is still the one
-the delivery read (event-receivers.md §4). If a target fails on its message at each of a
-few tries, the event is dead-lettered and the position stays: when the stream is next
+the delivery read (event-receivers.md §4). If a target fails on its message for good, or crashes on it three times, the
+event is dead-lettered and the position stays: when the stream is next
 looked at, the event is handed again, whole. If the target's stream is over, the event is
-dead-lettered at once, and the position passes it when the other messages are taken. While a target is away, the event waits,
+dead-lettered at once, and the position passes it when the other messages are taken. While a target is away, or fails in a way that may pass, the event waits,
 with no dead letter, and is handed again until the message is taken
 ([bus-interface.md](bus-interface.md) §2.2).
 
@@ -261,8 +259,7 @@ Nothing is saved for sending.
 
 **What a crash or a dead letter costs.** A crash
 between a delivery and the write, or a message that its target did not take, has the
-policy run again for the whole event. During the few tries of a message the
-policy is not asked (BUS-ORDER-002). Its messages carry the same ids (§2), so
+policy run again for the whole event. Its messages carry the same ids (§2), so
 what was already delivered is answered DUPLICATE. Two things can be left
 standing, both accepted and documented:
 

@@ -100,14 +100,16 @@ status alone decides an error's class, one of four (decision 14.37):
   Bug, retryable: UNAVAILABLE, DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED
               (a handler's retryable bug picks one:
               ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, its own key the
-              cause), UNIMPLEMENTED and every other code. Retried, on by
+              cause) and every other code but UNIMPLEMENTED, which is as fatal as
+              INTERNAL: the code is not written (GEN-ANSWER-003). Retried, on by
               default, in a short burst with exponential backoff and
               jitter, up to a count of retries (the scale, the jitter
               factor and the count are configuration; a count of 0
               retries nothing). A client's message is not
               retried on its behalf (AGG-FAIL-001). An event handler's own
-              step, and a command or fact it sent, are tried a few times,
-              and then the event is dead-lettered (below). An event
+              step, and a command or fact it sent, are tried until they
+              succeed; only a crash is counted, and the third leaves a
+              dead letter (below). An event
               handler's event that has to wait for an upcaster or a target
               that is away has not failed, and leaves no dead letter
               (BUS-AWAY-001). Every
@@ -136,13 +138,9 @@ wait** (BUS-AWAY-001): the target's logic was not given the message, so
 nothing has failed. The bus tries again until the target is back, however long that
 takes, with alerts ([bus-interface.md](bus-interface.md) §2.2).
 
-**One that its target was given and failed on has its event
-dead-lettered.** The bus that carries it sends a message its destination has not
-answered, or could not take for a cause that may pass, again under the same id,
-a few times with short pauses; then the event that led to it goes on the DLQ,
-with an alert (BUS-STUCK-002). The stream's next event, or
-an operator, has it sent again, and so does a broker that brings the event again
-([bus-interface.md](bus-interface.md) §2). The event that
+**One that its target was given and failed on** has its event wait as well if the cause may
+pass, and the handler is asked again at each try (BUS-ORDER-002). For a bug at once, and after a third crash, the event
+goes on the DLQ, with an alert (BUS-STUCK-002). When it is then given again: BUS-STUCK-009. The event that
 caused it stays unhandled meanwhile ([policies.md](policies.md) §5).
 
 ```text
@@ -153,10 +151,12 @@ caused it stays unhandled meanwhile ([policies.md](policies.md) §5).
                       cause, reason-keys.md §10.8), its store or its
                       upcaster: no try is counted, and no dead letter is
                       written.
-  May pass, so it     the destination was given it, and crashed, ran out of
-  is tried a few      time or answered another retryable status; a lost race
-                      at the race re-run cap (§4); then a dead letter.
-  The destination's   INTERNAL, UNKNOWN or DATA_LOSS under any key but
+  May pass, so the    the destination was given it, and ran out of time or
+  event waits         answered another retryable status; a lost race at the
+                      race re-run cap (§4). No dead letter.
+  A crash, counted    the destination was given it, and crashed or broke off:
+                      the third leaves a dead letter.
+  The destination's   INTERNAL, UNKNOWN, DATA_LOSS or UNIMPLEMENTED under any key but
   bug                 the message's own badness below: not sent again,
                       but a dead letter at once (BUS-STUCK-002).
   An answer, final    applied or duplicate; refused (policies.md §3).
@@ -178,7 +178,7 @@ caused it stays unhandled meanwhile ([policies.md](policies.md) §5).
 meets a bug of the destination's like any other.
 
 **What angzarr does not mend is operations' to act on.** angzarr heals
-what it can: it tries a few times, and catches a stream up at its next event.
+what it can: it tries again what may pass, for as long as it takes, and catches a stream up at its next event.
 A bug, or a destination that stays unreachable, is an error, reported by an
 alert, a dead letter, a log and the readiness
 ([bus-interface.md](bus-interface.md) §2.3). The systems and people who
@@ -236,8 +236,7 @@ delivery mode (decision 14.120):
     cap), a transient race the caller re-reads and resends; its input
     is not dead-lettered: the caller holds it;
   - a command or fact an event handler sent has met a cause that may
-    pass: it is sent again a few times, and then its event is
-    dead-lettered (§3).
+    pass: its event waits and is handed again (§3).
 ```
 
 The cap is for an aggregate's own re-runs only.

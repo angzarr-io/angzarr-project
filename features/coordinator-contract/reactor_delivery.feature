@@ -69,11 +69,11 @@ Feature: A reactor asks before it acts
     And <what follows>
 
     Examples:
-      | verdict                                                                               | what follows                                                                                                                                              |
-      | every verdict of "ShipmentBooker" fails INTERNAL                                      | the trigger is dead-lettered and alerted                                                                                                                  |
-      | "ShipmentBooker" answers its verdict unset                                            | the trigger is dead-lettered with INTERNAL ANGZARR_REASON_REACTOR_VERDICT_INVALID, and alerted                                                            |
-      | "ShipmentBooker" answers DELIVER with a message, which only its effect may answer     | the trigger is dead-lettered with INTERNAL ANGZARR_REASON_REACTOR_VERDICT_INVALID, and alerted                                                            |
-      | the carrier cannot be reached, so every verdict of "ShipmentBooker" fails UNAVAILABLE | the trigger is dead-lettered after a few tries, and alerted, and once the carrier can be reached and the dead letter is put back the booking is made once |
+      | verdict                                                                               | what follows                                                                                                  |
+      | every verdict of "ShipmentBooker" fails INTERNAL                                      | the trigger is dead-lettered and alerted                                                                      |
+      | "ShipmentBooker" answers its verdict unset                                            | the trigger is dead-lettered with INTERNAL ANGZARR_REASON_REACTOR_VERDICT_INVALID, and alerted                |
+      | "ShipmentBooker" answers DELIVER with a message, which only its effect may answer     | the trigger is dead-lettered with INTERNAL ANGZARR_REASON_REACTOR_VERDICT_INVALID, and alerted                |
+      | the carrier cannot be reached, so every verdict of "ShipmentBooker" fails UNAVAILABLE | an alert is raised and nothing is dead-lettered, and once the carrier can be reached the booking is made once |
 
   @reactor_delivery
   @C-2262
@@ -166,10 +166,10 @@ Feature: A reactor asks before it acts
   @parked
   @C-2437
   Scenario Outline: An act that gave no answer is not tried again, by any copy, while it may still be going on
-    Given two copies of "ShipmentBooker", competing for its events over <event bus>, set to three tries
+    Given two copies of "ShipmentBooker", competing for its events over <event bus>
     And the first copy began the booking for the order's "OrderPlaced", and its call <ended>
     When <which copy> is given the event while that booking may still be going on
-    Then that copy is asked nothing and books nothing, and only the one try that got no answer is counted
+    Then that copy is asked nothing and books nothing, and no further try is counted
     When the booking can no longer be going on, and the broker brings the event again
     Then "ShipmentBooker" is asked for its verdict, and acts only if that says so
 
@@ -187,7 +187,7 @@ Feature: A reactor asks before it acts
   @reactor_delivery
   @C-2438
   Scenario Outline: A dead letter of an act that gave no answer is tried once the act can no longer be going on
-    Given "ShipmentBooker", fed over <event bus>, a broker, got no answer from its last try to book for the order's "OrderPlaced", and the event left a dead letter at once
+    Given "ShipmentBooker", fed over <event bus>, a broker, had the call for the order's "OrderPlaced" break off a third time while it booked, and the event left a dead letter at once
     When <something new> while that booking may still be going on
     Then "ShipmentBooker" is asked nothing, no try is counted, and the dead letter stays as it was
     When the booking can no longer be going on

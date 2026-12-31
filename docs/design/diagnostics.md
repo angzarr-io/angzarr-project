@@ -144,12 +144,12 @@ status, and the status alone decides its class, one of four
                        alone (§3).
   Immediate return     ABORTED, the coordinator's alone: re-read and
                        decide again.
-  Bug, fatal           INTERNAL, UNKNOWN, DATA_LOSS: never retried;
+  Bug, fatal           INTERNAL, UNKNOWN, DATA_LOSS, UNIMPLEMENTED: never retried;
                        alerted and dead-lettered at once.
   Bug, retryable       UNAVAILABLE, DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED,
-                       UNIMPLEMENTED and every other code: retried with
-                       exponential backoff and jitter up to the cap, then
-                       dead-lettered and alerted.
+                       and every other code: retried with
+                       exponential backoff and jitter until it passes, and
+                       alerted; a crash is dead-lettered after the third.
 ```
 
 A handler chooses between the two bug classes by the status it answers
@@ -160,11 +160,11 @@ may mend answers a retryable status, any other INTERNAL. A business refusal is n
 | Kind | Its business answers | A failure | Retried | Dead-lettered |
 |---|---|---|---|---|
 | Aggregate, a command a caller waits for (Handle, HandleSync) | accepted, or refused with a typed refusal | a status, answered to the caller | lost races only, by the coordinator, to the race re-run cap; then ABORTED to the caller | never: the caller holds the command |
-| Aggregate, a command an event handler sent | accepted, or refused: a refusal goes to that handler's refusal callback | a status | by its sender's bus | the event that led to it: at once for a permanent failure, after a few tries for what may pass; while the target is away nothing is (BUS-AWAY-001); for a stream that is over at once, and the handler goes on (BUS-STUCK-008) |
-| Aggregate, a fact (Record, RecordSync) | accepted only: a fact is never refused | a status: the fact was not recorded | a client's by the client; an event handler's by the bus, a few times | a client's never; for an event handler's the event that led to it, at once for a bug or a stream that is over, after a few tries for what may pass, and not while the target is away |
-| Policy (React, HandleRefusal) | outputs only: it translates, never refuses or decides | every failure is the policy's bug, a failed check of its answer included | a retryable bug, a few times | the event, for React and for HandleRefusal, at once for a fatal bug, after a few tries for the others |
-| Reactor (Verdict, React, HandleRefusal) | outputs only: whether one is accepted is its target's | every failure is the reactor's bug, a verdict that fails or is not usable included | a retryable bug, a few times | the event, at once for a fatal bug, after a few tries for the others |
-| Projector | a projection only; never refuses | every failure is the projector's bug | a retryable bug, a few times | the event |
+| Aggregate, a command an event handler sent | accepted, or refused: a refusal goes to that handler's refusal callback | a status | by its sender's bus | the event that led to it: at once for a permanent failure, after a third crash; for what may pass, or while the target is away, nothing is (BUS-STUCK-002, BUS-AWAY-001); for a stream that is over at once, and the handler goes on (BUS-STUCK-008) |
+| Aggregate, a fact (Record, RecordSync) | accepted only: a fact is never refused | a status: the fact was not recorded | a client's by the client; an event handler's by the bus, until it is recorded | a client's never; for an event handler's the event that led to it, at once for a bug or a stream that is over, after a third crash, and not for what may pass or while the target is away |
+| Policy (React, HandleRefusal) | outputs only: it translates, never refuses or decides | every failure is the policy's bug, a failed check of its answer included | a retryable bug, until it passes | the event, for React and for HandleRefusal, at once for a fatal bug, after a third crash; for the others nothing |
+| Reactor (Verdict, React, HandleRefusal) | outputs only: whether one is accepted is its target's | every failure is the reactor's bug, a verdict that fails or is not usable included | a retryable bug, until it passes | the event, at once for a fatal bug, after a third crash; for the others nothing |
+| Projector | a projection only; never refuses | every failure is the projector's bug | a retryable bug, until it passes | the event, at once for a fatal bug, after a third crash; for the others nothing |
 
 There is no saga: the stateless translator is a policy (decision 14.33).
 

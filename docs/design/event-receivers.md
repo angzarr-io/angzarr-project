@@ -98,8 +98,7 @@ a replay), in order:
                 an event the receiver failed on comes first. A deleted stream
                 holds none of them: its delete is handed in their
                 place (bus-interface.md §7).
-  5. step       the kind's step (§6), tried a few times where its failure
-                may pass. Its last act is giving its outputs to the bus,
+  5. step       the kind's step (§6), once. Its last act is giving its outputs to the bus,
                 which takes them or not (policies.md §5): one it does not
                 take leaves the event unhandled.
   6. write      the step's one write: the receiver's position moves on.
@@ -192,8 +191,8 @@ handler of its stream (the bus's conformance suite, bus-interface.md
 
 ## 3. A failure
 
-What a failure does is BUS-STUCK-001's and -002's: a bug leaves a dead letter at
-once, a failure that may pass after a few tries. Nothing of the step is
+What a failure does is BUS-STUCK-001's and -002's: a bug leaves a dead letter at once, a crash after three, and a failure that may pass
+none: its event waits. Nothing of the step is
 written, so the position stays at the event (§5).
 
 **An event that does not decode is a failure like any other** (decision
@@ -206,10 +205,9 @@ written, so the position stays at the event (§5).
 position passes it in the same write: the receiver goes on with the stream's next
 event (BUS-STUCK-008).
 
-**A message its destination failed on** is sent again a few times, the
-receiver asked nothing meanwhile. Then the event is dead-lettered, its reason what
-the destination answered, and is handed again
-whole ([policies.md](policies.md) §5). A write the store
+**A message its destination failed on** has the event handed again
+whole, after a pause. Where the destination failed for good, or crashed three times, the event is
+dead-lettered, its reason what the destination answered ([policies.md](policies.md) §5). A write the store
 refuses for its size is the component's own failure, fatal
 ([health.md](health.md) §5).
 
