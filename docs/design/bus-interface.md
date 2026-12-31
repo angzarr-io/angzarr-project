@@ -906,6 +906,15 @@ joins later too. An event holds its place until the broker has its answer.
   new until some of them have gone back.
 - It cannot lock up: a gap is read from the event store, never waited for from the broker.
 
+**Streams at once** (BUS-FEED-008; ruling 857). A copy of a handler works on eight streams at
+once, one event of each, over every bus. Its host may set another number for it, 1 or more.
+
+- There is no upper limit. Behind a broker a number above the prefetch does nothing more, for a
+  copy holds no more unfinished events.
+- **A number that cannot be is refused at the start**: 0, or one for a component that
+  handles no events.
+- What sends events to the broker is no handler. It works on eight streams, and that is fixed.
+
 **An event that this copy does not read** is told "again later", never "done"
 (BUS-FEED-003; ruling 461). In a rolling release the new copies may follow an aggregate that the
 old ones do not know, and all share one consumer. An old copy that said "done" would lose
