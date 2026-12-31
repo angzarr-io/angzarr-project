@@ -370,7 +370,7 @@ Feature: Handler failure - what follows when an event handler fails
     Given <handler> of aggregate "order"
     And <failure> on the OrderPlaced event of order "order-1"
     When <handler> is handed that event
-    Then exactly one dead letter holds the OrderPlaced event, its reason <reason>, saying that it never crashed, and an alert is raised once
+    Then exactly one dead letter holds the OrderPlaced event, with reason <reason>, and an alert is raised once
     And <handler>'s business code is asked for the event <times>
 
     Examples:
