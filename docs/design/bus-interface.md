@@ -279,7 +279,7 @@ tries each call once. If that fails, the stream is held and its place is free at
 | The failure, the handler's own or its message's target's | What follows |
 |---|---|
 | it may pass: "unavailable", no answer in time, a lost race, angzarr not let in (`UNAUTHENTICATED`) | the stream is tried again until the event is handled; no dead letter |
-| a crash, or a call that broke off | tried again likewise, but counted: after 16 crashes on one event, or as many as the host sets for the application, a dead letter; with 0 never. A component in a pod of its own has its own number |
+| a crash, or a call that broke off | tried again likewise, but counted, unless other events were open in the process that ended (BUS-STUCK-007): after 16 crashes on one event, or as many as the host sets for the application, a dead letter; with 0 never. A component in a pod of its own has its own number |
 | any other, code that is not written yet among them (GEN-ANSWER-003) | a dead letter at once |
 
 The pauses are 1 s at first, each 1.6 times the last, at most 120 s, a fifth of each at random,

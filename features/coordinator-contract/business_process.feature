@@ -86,7 +86,7 @@ Feature: Business logic in another process - given each thing in a call of its o
     Given <handler> of aggregate "order", its business logic running <logic runs>, set to three crashes, and started again whenever it ends
     And its process ends each time it is given the OrderPlaced event of order "order-1"
     When order "order-1" and order "order-2" each record OrderPlaced
-    Then <handler> is given the event of order "order-1" alone three times, each once its logic is back, and then no more
+    Then <handler> is given the event of order "order-1", each time once its logic is back, until it has ended the process three times while nothing else was open, and then no more
     And one dead letter holds that event with the reason, counting three failures, and an alert is raised
     And <handler> handles the OrderPlaced event of order "order-2", with no failure counted for it
 
@@ -207,25 +207,30 @@ Feature: Business logic in another process - given each thing in a call of its o
       | the policy "OrderToInventory" | across a network   | order "order-1" records OrderPlaced        | the event is handled, and no try is counted as failed   |
 
   @BUS-STUCK-007
-  Rule: When a program ends with several events open, none of them loses a try: they are given again one at a time, and only the event that was open alone counts as failed
+  Rule: When a program ends with several events open, none of them counts as failed: they are given again as any other; only an event that was open alone counts as failed
 
     Nobody can see which of them ended the process, and an innocent one
-    would otherwise reach the DLQ beside the culprit. The cost: until each was
-    handled or is on the DLQ, that handler does one event at a time, and all its
-    others wait. A process that is ended from outside, while one event alone is
-    open, costs that event a try. What a try is: BUS-STUCK-002.
-    Events whose commands were open at a target when its program ended each lose a try; this rule is not for them.
+    would otherwise reach the DLQ beside the culprit. Each waits its own pause
+    (BUS-STUCK-010), and once the logic is back everything else goes on
+    meanwhile. An alert names all that were open. The cost: in a program that
+    is always busy the culprit may never be open alone. It is then tried on
+    without being counted, and never reaches the DLQ, and the alert goes on.
+    A process that is ended from outside, while one event alone is open, costs
+    that event a try. What counts as a crash, and how many it takes:
+    BUS-STUCK-002. Events whose commands were open at a target when its program
+    ended each count one crash; this rule is not for them.
 
   @parked
   @C-2439
-  Scenario Outline: The event that ends the process is found, and those beside it lose nothing
+  Scenario Outline: The event that ends the process each time is counted only when it was open alone, and those beside it lose nothing
     Given <handler> of aggregate "order", its business logic running <logic runs>, set to three crashes, and started again whenever it ends
     And its process ends each time it is given the OrderPlaced event of order "order-1"
     When orders "order-1" to "order-5" each record OrderPlaced, and the process ends while all five events are open
-    Then that counts as a try of none of them, and an alert names all five
-    And each of the five is given again while nothing else is open
+    Then no failure is counted for any of them, and an alert names all five
+    And each of the five is given again after its pause
     And the events of orders "order-2" to "order-5" are handled, with no failure counted
-    And the event of order "order-1" is on the DLQ after it ended the process three times alone, counting three failures
+    When the event of order "order-1" has ended the process three times while nothing else was open
+    Then that event is on the DLQ, counting three failures
 
     Examples:
       | handler                       | logic runs         |
@@ -236,12 +241,11 @@ Feature: Business logic in another process - given each thing in a call of its o
 
   @parked
   @C-2440
-  Scenario Outline: While events are given one by one all others wait, and then several are given at once again
+  Scenario Outline: Events that were open when the process ended hold up no other
     Given <handler> of aggregate "order", its business logic running <logic runs>, whose process ended while the events of five orders were open
-    And these five are being given again one by one
+    And the logic is back, and the pauses of these five are not over
     When order "order-9" records an event
-    Then <handler> is not given it before each of the five was handled or is on the DLQ
-    And after that it is given the events of several orders at once again, order "order-9" among them
+    Then <handler> handles it, and is given none of the five before that one's pause is over
 
     Examples:
       | handler                       | logic runs         |
@@ -251,12 +255,26 @@ Feature: Business logic in another process - given each thing in a call of its o
       | the projector "OrderSummary"  | across a network   |
 
   @parked
+  @C-2619
+  Scenario Outline: An event that ends the process each time, and is never open alone, is tried on and never counted
+    Given the projector "OrderSummary" of aggregate "order", its business logic running <logic runs>, set to three crashes, and started again whenever it ends
+    And its process ends each time it is given the OrderPlaced event of order "order-1", and an event of another order is open each time
+    When that has happened ten times
+    Then no failure is counted, no dead letter is written, and an alert is raised
+    And the event of order "order-1" is given again after its pause
+
+    Examples:
+      | logic runs         |
+      | in a child process |
+      | across a network   |
+
+  @parked
   @C-2441
   Scenario Outline: Where no event alone ends the process, all are handled and none leaves a dead letter
     Given the projector "OrderSummary" of aggregate "order", its business logic running <logic runs>
     And its process ended while the events of five orders were open, <why>
     When the logic is back
-    Then "OrderSummary" handles all five, no failure is counted for any of them, and no dead letter is written
+    Then "OrderSummary" is given each again after its pause until it has handled all five, no failure is counted for any of them, and no dead letter is written
 
     Examples:
       | logic runs         | why                                                                   |
@@ -277,44 +295,29 @@ Feature: Business logic in another process - given each thing in a call of its o
       | in a child process |
       | across a network   |
 
-  @parked
-  @C-2443
-  Scenario Outline: An event that is on the DLQ for ending the process is given alone when it comes back
-    Given the projector "OrderSummary" of aggregate "order", its business logic running <logic runs>, and the OrderPlaced event of order "order-1" on the DLQ since it ended the process each time
-    When <what brings it back>, while events of other orders are being handled
-    Then "OrderSummary" is given that event while nothing else is open
-    And if it ends the process again, no other event loses a try
-
-    Examples:
-      | logic runs         | what brings it back                    |
-      | in a child process | order "order-1" records its next event |
-      | in a child process | an operator puts the dead letter back  |
-      | across a network   | order "order-1" records its next event |
-      | across a network   | an operator puts the dead letter back  |
+  # C-2443 (an event on the DLQ for ending the process, given alone when it comes
+  # back) is retired: no event is given alone.
 
   @parked
   @C-2444
   Scenario Outline: A crash with several events open does not count towards the suspension of the handler
-    Given the projector "OrderSummary" of aggregate "order", its business logic running <logic runs>, its platform setting three streams, and set to three crashes
-    And its process ends each time it is given the OrderPlaced event of <culprits>
+    Given the projector "OrderSummary" of aggregate "order", its business logic running <logic runs>, its platform setting three streams, and one crash as the number
+    And its process ends each time it is given the OrderPlaced event of order "order-1"
     When orders "order-1" to "order-5" each record OrderPlaced, and the process ends while all five events are open
-    Then "OrderSummary" is not suspended by that crash
-    And once each of the five was given alone, <outcome>
+    Then "OrderSummary" is not suspended, and no dead letter is written
 
     Examples:
-      | logic runs         | culprits        | outcome                                                |
-      | in a child process | order "order-1" | it is not suspended, and handled the other four        |
-      | in a child process | all five orders | it was suspended when the third of them was on the DLQ |
-      | across a network   | order "order-1" | it is not suspended, and handled the other four        |
-      | across a network   | all five orders | it was suspended when the third of them was on the DLQ |
+      | logic runs         |
+      | in a child process |
+      | across a network   |
 
   @parked
   @C-2445
-  Scenario Outline: Of several copies, the one whose process ended finds the culprit, and the broker is not told that an innocent event failed
+  Scenario Outline: Of several copies, those whose process stands go on, and the broker brings again what was open where one ended
     Given two copies of <handler>, each with business logic of its own, competing for its events over <event bus>, a broker
-    And the first copy's process ended while the events of orders "order-1" to "order-5" were open, that of order "order-1" being what ended it
-    When the first copy's logic is back
-    Then the first copy itself gives the five again one by one, and the broker was told of none of them that it failed or is done before it was
+    And the first copy's process ended while the events of orders "order-1" to "order-5" were open
+    Then the broker is told of none of the five that it is done before it was handled, and no failure is counted for any of them
+    And each of the five is given again, by whichever copy
     And the second copy goes on with the events of other orders meanwhile, several at once
 
     Examples:
@@ -347,7 +350,8 @@ Feature: Business logic in another process - given each thing in a call of its o
     And the upcaster's process ends each time it is given the old form of the OrderPlaced event of order "order-1"
     When it ends while old events of orders "order-1" to "order-5" are open there
     Then the events of orders "order-2" to "order-5" are handled, with no failure counted
-    And the event of order "order-1" is on the DLQ after it ended the process three times alone
+    When the event of order "order-1" has ended the process three times while nothing else was open there
+    Then that event is on the DLQ
 
     Examples:
       | upcaster runs      |

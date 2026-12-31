@@ -313,32 +313,28 @@ sent it gives no business answer.
 [poison message](https://learn.microsoft.com/en-us/dotnet/framework/wcf/feature-details/poison-message-handling))
 is given again each time the process is back, and is on the DLQ after as many crashes as the platform sets, 16 unless it says otherwise.
 
-**Several events open when the process ends** (BUS-STUCK-007; rulings 665 and 668). Which of them
-ended it cannot be seen, so none loses a try, and an alert names them all. Once the logic is back, these are given
-again one by one, each while nothing else is open there:
+**Several events open when the process ends** (BUS-STUCK-007). Which of them
+ended it cannot be seen, so none counts as failed, and an alert names them all. Each is given
+again as any other, after a pause of its own (BUS-STUCK-010), and once the logic is back everything else goes on meanwhile:
 
-- **Alone, a crash counts.** It is one try of that event, a second crash included.
-  The event is given alone again until it is handled or on the DLQ.
-- **The one-by-one ends** when each of them was handled, is on the DLQ, or is no longer to be given, its
-  stream deleted or its handler suspended. Until then every other event of that handler waits with the bus, whatever its stream.
-  Behind a broker it is told "again later" at once.
-- **An event whose dead letter says that it ended the process** is given alone from then on, when its stream's next
-  event or an operator brings it back. Otherwise it would pull others along each time.
-- **A reactor's effect that broke off** keeps its start ([reactors.md](reactors.md) §6), though no try is counted.
-  Those whose start has run out are given first.
-- **Events that end the process only together** are each handled alone. If they meet again, the same begins anew,
-  with an alert each time.
+- **Only an event that was open alone** counts one crash.
+- **They do not come back together.** Each pause is moved by up to a fifth at random, and grows with each time. So a slow
+  innocent event may be hit again at the first, short pauses, and gets through once the pause of the one that ends the process is longer than it takes.
+- **Behind a broker** it is told "again later" for each, as for any event that waits, and may bring it to another copy.
+- **A reactor's effect that broke off** keeps its start ([reactors.md](reactors.md) §6), though no crash is counted.
 - **What counts as open** is every call that this coordinator had begun on the connection that broke. It cannot see those
   of another coordinator to the same process.
-- **In several copies**, each copy narrows down for its own logic. It keeps the events that were open and does
-  not give them back to the broker, since they would only move on to the next copy and never be alone. A broker
-  is never told that one of them failed. A coordinator that ends itself forgets which they were.
-- **An aggregate's commands and facts** are not narrowed down, since nothing is counted there. Each caller hears
-  UNAVAILABLE and may send again. A handler's event whose command was open there loses a try (ruling 669). An upcaster's calls for events are treated as the handler's own.
+- **An aggregate's commands and facts:** nothing is counted there. Each caller hears
+  UNAVAILABLE and may send again. A handler's event whose command was open there counts one crash. An upcaster's calls for events are treated as the handler's own.
 
-The cost: until the culprit is found the handler does one event at a time, and each crash alone waits for the process to
-start again. An event that is alone when the process is ended from outside, by a release or for want of memory,
-loses a try although it did nothing.
+The cost: where the handler is always busy, the event that ends its process may never be open alone. It is then tried on
+without being counted, about every two minutes at the longest pause, and ends the process each time; the alert goes on. An event that is alone when the process is ended from outside, by a release or for want of memory,
+counts one crash although it did nothing.
+
+**Logic in the application's own process** that ends that process ends the coordinator too, with its pauses and counts. Every
+start gives what was open again at once, with no pause of angzarr's, so how fast that goes round is up to whoever starts the
+program again (C-1715). An event that takes longer than the program then lives is not handled either. Logic that may end its
+process belongs in a process of its own.
 
 **A machine that vanished** closes nothing. gRPC's keepalive finds it: while a
 stream is open, the coordinator pings a connection on which nothing has come for
@@ -409,7 +405,7 @@ function takes one event in both.
 |---|---|---|---|
 | the logic closes with a status | it fails with that status, as in a call of its own (BUS-STUCK-001, -002) | stand | not sent while it is not handled |
 | the logic closes with OK too early | it fails, as the logic's bug | stand | the same |
-| the stream breaks: a crash | one try, if nothing else was open at that logic; else none, and it is given again alone (BUS-STUCK-007) | stand; one whose position was not recorded is given again | no try: they were not sent |
+| the stream breaks: a crash | one try, if nothing else was open at that logic; else none; it is given again after its pause (BUS-STUCK-007) | stand; one whose position was not recorded is given again | no try: they were not sent |
 | the stream breaks with every event answered | there is none, so nothing loses a try | the same | the same |
 | an answer too many comes | there is none, so nothing fails | stand | the next one is sent, in a new stream |
 | the coordinator gives up at the time limit | it fails, as a failure that may pass | stand | not sent while it is not handled |
