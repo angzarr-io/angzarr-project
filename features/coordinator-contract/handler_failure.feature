@@ -139,7 +139,6 @@ Feature: Handler failure - what follows when an event handler fails
   @BUS-STUCK-002
   Rule: A permanent failure puts its event on the DLQ at once, a crash only once it has come as often as the platform sets; any other failure never does, and its event is tried until it is handled
 
-    # The title is [proposed].
     Repeating a permanent failure repeats its harm, for nothing. Whatever else
     fails is tried again: the logic or the target says "unavailable", gives no
     answer in time, loses its race, does not let angzarr in, or crashes. The
