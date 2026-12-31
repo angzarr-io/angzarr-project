@@ -93,7 +93,9 @@ Feature: When an event counts as handled, for the messages a policy answers
     handler goes on with the stream's next event, once the other messages of
     its answer are taken (BUS-ORDER-003), and an ingester with its feed's next
     fact. Only an operator has such an event
-    given again (C-2504). A target that never existed is no mistake that
+    given again (C-2504). It lies before the handler's place in the stream, where all else is
+    handled: that it is still to be given is said by its note alone, the one that every event
+    has until it is handled (BUS-RUN-005). A target that never existed is no mistake that
     angzarr could see: its first message starts the stream, and its logic
     decides. A client is told that a stream is over, and nothing goes on the
     DLQ: AGG-OVER-001.
@@ -132,13 +134,24 @@ Feature: When an event counts as handled, for the messages a policy answers
     Given dead letter 31 of the policy "OrderToInventory" holds the OrderPlaced event of order "order-1", for which it had sent a ReserveStock command to "inventory" "inv-7", which was ended
     And "OrderToInventory" has since handled the OrderConfirmed event of that order
     When <the logic>, and the operator puts back dead letter 31
-    Then the operator is told that <told>, and <outcome>
+    Then dead letter 31 is gone, and <outcome>
     And "OrderToInventory" is not handed OrderConfirmed again
 
     Examples:
-      | the logic                                                    | told                                                     | outcome                                                                          |
-      | nothing has changed                                          | it failed again, with reason ANGZARR_REASON_STREAM_ENDED | dead letter 31 says that it failed twice, and an alert is raised                 |
-      | a corrected release answers OrderPlaced with one for "inv-8" | it was handled                                           | "inventory" "inv-8" records the reservation, and dead letter 31 has left the DLQ |
+      | the logic                                                    | outcome                                                                                                   |
+      | nothing has changed                                          | a new dead letter holds the event, with reason ANGZARR_REASON_STREAM_ENDED, and an alert is raised         |
+      | a corrected release answers OrderPlaced with one for "inv-8" | "inventory" "inv-8" records the reservation, and no dead letter holds the event                           |
+
+  @handler_failure
+  @C-2626
+  Scenario: An event that its handler went on past, put back, is not lost in a crash, and holds up nothing
+    Given dead letter 31 of the policy "OrderToInventory" holds the OrderPlaced event of order "order-1", for which it had sent a ReserveStock command to a stream that was ended
+    And "OrderToInventory" has since handled the OrderConfirmed event of that order
+    And a corrected release of "OrderToInventory" answers OrderPlaced with a command for "inventory" "inv-8", which answers UNAVAILABLE
+    When the operator puts back dead letter 31, and order "order-1" records OrderShipped
+    Then "OrderToInventory" handles OrderShipped while OrderPlaced waits
+    When the application is started again, and "inv-8" takes commands
+    Then "OrderToInventory" is handed OrderPlaced once more, "inv-8" records the reservation, and OrderConfirmed and OrderShipped are not handed again
 
   @handler_failure
   @C-2505

@@ -174,6 +174,10 @@ meanwhile. The fact is given again before the feed's next one, or when an operat
 back. So write facts
 that an aggregate can take, and check in the ingester what can be checked there.
 
+**A fact is always in one of two places,** the buffer or its dead letter. As it is given again, put back by an operator or
+brought by what its feed takes in next, one write takes the dead letter away and has the fact in the buffer again, at its place in the feed (C-2624). Until it has
+failed for good again it cannot be thrown out.
+
 **A fact that no release will ever record.** Its dead letter is the only copy. An operator can throw it out, and then the fact is lost for good.
 
 - **Without a feed** the call is enough (C-2595). Those behind it for its stream go
@@ -185,7 +189,7 @@ that an aggregate can take, and check in the ingester what can be checked there.
 - **While its feed waits for it**, `DiscardDeadLetter` is refused,
   `ANGZARR_REASON_DEAD_LETTER_ONLY_COPY`, and names the fact's type, stream and id (C-2520). The same call with
   `lose_only_copy` throws it out, and the feed goes on (C-2599) `[proposed]`. **Put it back once more first. If that
-  answers handled, it is recorded. Look in its stream before you enter it by hand.** An earlier try may have
+  does not come back as a dead letter, and nothing waits in the buffer, it was recorded. Look in its stream before you enter it by hand.** An earlier try may have
   recorded it and been cut off before the ingester had noted that; entered by hand under another id, a payment
   is recorded twice. **Warning: read the fact first, and note it elsewhere.** It may be a payment, and nothing
   brings it back: the feed's place is past it, so its source is not asked for it again. If the call was cut off when the feed
@@ -265,7 +269,7 @@ aggregate has recorded a fact, no query finds it in the buffer. On the disk that
 - PostgreSQL keeps them until vacuum, and longer in its log, its replicas and its backups.
   That is the operator's task.
 
-A dead letter holds its fact, content included, until it is handled or thrown out, also when
+A dead letter holds its fact, content included, until it is given again or thrown out, also when
 the target stream has been deleted: a delete does not reach into an ingester's database. Logs
 and measures hold types, ids and codes, and no content.
 

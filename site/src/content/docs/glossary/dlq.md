@@ -3,7 +3,7 @@ title: Dead Letter Queue (DLQ)
 ---
 # Dead Letter Queue (DLQ)
 
-Where the bus keeps what an event handler failed on, until it is handled. A **dead letter** is one of two things:
+Where the bus keeps what an event handler failed on, until its event is given again. A **dead letter** is one of two things:
 
 - an **event** that a projector, a policy or a reactor failed on: at once for a permanent failure, after 16 crashes, or as many as the platform sets, 0 being never. A failure of the handler's refusal callback, or of the target of a command or fact that it sent, is a failure of the event. What may pass leaves none: the event waits, and is tried until it is handled;
 - a **delete** that a handler sent and that could not be done.
@@ -15,7 +15,7 @@ A command or a fact is never a dead letter. A client's is answered, and the clie
 ```protobuf file=proto/io/angzarr/v1/types.proto region=dead_letter
 ```
 
-The same event failing again counts on the same dead letter, which keeps the first cause and the latest, and alerts again. Which reason each failure records: `docs/design/dead-letters.md`.
+An event that is given again and fails for good again leaves a new dead letter, and alerts again. Which reason each failure records: `docs/design/dead-letters.md`.
 
 ## What follows
 
@@ -23,7 +23,7 @@ A message to a stream that is over holds nothing up: the handler goes on with th
 
 The handler is given no later event of that stream before the failed one, while its other streams go on. Nothing tries the event again by itself, unless a broker carries the events: it is asked to bring the event again. The stream's next event brings the handler up to date, the failed event first. On a quiet stream, an operator puts the dead letter back, and the later events come right after it. If later events wait behind the failed one, the program's next start brings them all too, the failed one first.
 
-A dead letter leaves the DLQ by itself, once what it holds is handled, whichever way that came about, or when its stream is deleted. An operator can also throw one out: only the entry and its alert go. The event is still in the store and the stream still waits, so this does not mend anything: a release that copes with the event does. angzarr never skips an event for a handler.
+A dead letter leaves the DLQ as soon as its event is given again, whatever brings that about, or when its stream is deleted. From then on the event is tried as any other. An operator can also throw one out: only the entry and its alert go. The event is still in the store and the stream still waits, so this does not mend anything: a release that copes with the event does. angzarr never skips an event for a handler.
 
 ## Whose it is
 

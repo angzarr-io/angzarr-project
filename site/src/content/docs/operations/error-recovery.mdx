@@ -117,7 +117,7 @@ Simply updating the sequence number is insufficient. The command's payload may d
 
 ## Dead Letter Queue (DLQ)
 
-What an event handler fails on goes on the dead letter queue of the bus and stays there until it is handled. The rules are `docs/design/dead-letters.md`; a short account is in the [glossary](/glossary/dlq).
+What an event handler fails on goes on the dead letter queue of the bus and stays there until its event is given again. The rules are `docs/design/dead-letters.md`; a short account is in the [glossary](/glossary/dlq).
 
 ### What goes on it
 
@@ -138,7 +138,7 @@ What an event handler fails on goes on the dead letter queue of the bus and stay
 
 ### Putting dead letters back
 
-An operator lists the DLQ and puts back one dead letter, all of one handler, or all of one stream. The handler is given that one event once more, and the operator is told of each: handled, failed again and why, or suspended. The stream's later events come right after it. Mend the cause first, with a corrected release where the logic was wrong. A dead letter leaves the DLQ by itself once it is handled.
+An operator lists the DLQ and puts back one dead letter, all of one handler, or all of one stream. Each leaves the DLQ at once, and its event is given to the handler and tried as any other; of a suspended handler it waits for the resume. The operator is told of each that it is put back, or why not, and not how the try ended: look at the DLQ afterwards. The stream's later events come right after it. Mend the cause first, with a corrected release where the logic was wrong. An event that fails for good again leaves a new dead letter.
 
 An operator can throw one out, by its id. The entry and its alert go, and nothing else changes: the stream still waits for a release that copes with the event, and angzarr never skips one. Only where a message had gone to a stream that is over does throwing it out end the matter, since nothing waits behind it.
 

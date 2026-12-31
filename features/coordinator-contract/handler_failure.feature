@@ -79,7 +79,7 @@ Feature: Handler failure - what follows when an event handler fails
     Given <handler> of aggregate "order" whose business code fails INTERNAL on the OrderPlaced event of order "order-1"
     When order "order-1" records OrderPlaced, order "order-2" records OrderPlaced, and order "order-1" then records OrderConfirmed
     Then <handler> is handed the OrderPlaced event of order "order-1" again for OrderConfirmed, and never OrderConfirmed
-    And exactly one dead letter holds that event, naming <handler> and counting two failures, an alert raised each time
+    And exactly one dead letter holds that event, the second, naming <handler>, and an alert was raised for each of the two
     And <handler> handles the OrderPlaced event of order "order-2"
 
     Examples:
@@ -111,8 +111,8 @@ Feature: Handler failure - what follows when an event handler fails
   Scenario Outline: A dead letter put back that fails again moves the handler past nothing
     Given <handler> of aggregate "order" that failed on the OrderPlaced event of order "order-1", its dead letter kept
     And order "order-1" recorded OrderConfirmed after it
-    When the dead letter is put back, and <handler> fails again
-    Then the dead letter stays, counting one failure more, and an alert is raised
+    When the dead letter is put back, and <handler> fails for good again
+    Then that dead letter is gone, a new one holds the event, and an alert is raised
     And OrderConfirmed is not handed to <handler>
 
     Examples:
@@ -150,8 +150,8 @@ Feature: Handler failure - what follows when an event handler fails
     minutes, will hardly: then the event is put on the DLQ. The number is the
     platform's to change, and with 0 the event stays with the bus, however
     often it crashes. The crashes of an event need not follow one another, and
-    are counted in memory: a restart begins anew, and so does an event that an
-    operator puts back, which is tried as any other. A failure that nothing explains
+    are counted in memory: a restart begins anew, and so does an event that is
+    given again after its dead letter (BUS-STUCK-003). A failure that nothing explains
     is a permanent one, and so is code that is not written yet: GEN-ANSWER-003.
     The cost: a fault that calls itself passing shows only in the alerts and
     the measures. If the logic ends the whole program, no dead letter
@@ -208,7 +208,7 @@ Feature: Handler failure - what follows when an event handler fails
     And <who crashes> each time over the OrderPlaced event of order "order-1"
     When order "order-1" and order "order-2" each record OrderPlaced
     Then the event of order "order-1" is tried three times, with a pause before each further try, and then no more
-    And one dead letter holds it, with the crash as its reason, counting three failures, and an alert is raised
+    And one dead letter holds it, with the crash as its reason, saying that it crashed three times, and an alert is raised
     And the OrderPlaced event of order "order-2" is handled
     When it crashes no longer, and order "order-1" records OrderConfirmed
     Then OrderPlaced and then OrderConfirmed of order "order-1" are handled, and the dead letter has left the DLQ
@@ -242,7 +242,7 @@ Feature: Handler failure - what follows when an event handler fails
     # The count is in memory alone, so each copy of a handler has its own.
     Given the projector "OrderSummary", set to three crashes, which crashed twice on the OrderPlaced event of order "order-1"
     When its program is started again, and "OrderSummary" crashes on that event each time
-    Then a dead letter holds the event after three more crashes, counting three failures
+    Then a dead letter holds the event after three more crashes, saying that it crashed three times
 
   @handler_failure
   @C-2256
@@ -339,7 +339,7 @@ Feature: Handler failure - what follows when an event handler fails
     And <what ends> ends each time it is given that command, is away for a minute, and is then started again
     When order "order-1" records OrderPlaced
     Then "inventory" is given the command three times in all, and no more
-    And one dead letter holds the OrderPlaced event, counting three failures, and an alert says so
+    And one dead letter holds the OrderPlaced event, saying that it crashed three times, and an alert is raised
     And "inventory" goes on with what others send it
 
     Examples:
@@ -362,7 +362,7 @@ Feature: Handler failure - what follows when an event handler fails
     Given <handler> of aggregate "order"
     And <failure> on the OrderPlaced event of order "order-1"
     When <handler> is handed that event
-    Then exactly one dead letter holds the OrderPlaced event, its reason <reason>, counting one failure, and an alert is raised once
+    Then exactly one dead letter holds the OrderPlaced event, its reason <reason>, saying that it never crashed, and an alert is raised once
     And <handler>'s business code is asked for the event <times>
 
     Examples:
@@ -398,9 +398,9 @@ Feature: Handler failure - what follows when an event handler fails
 
     So a repair mends every stream that goes on, and no event is passed over. A
     quiet stream waits for an operator: nothing else tries again what no
-    repeat could mend. An event that was put back is no dead letter any more:
-    if it then meets a failure that can pass, it is tried again by itself
-    (C-2618). Whoever wants the crashed ones tried again by the
+    repeat could mend. An event that is given again is no dead letter any more,
+    whatever brought it (BUS-STUCK-003): if it then meets a failure that can
+    pass, it is tried again by itself (C-2618). Whoever wants the crashed ones tried again by the
     clock has them put back by a job of his own. The next event: C-1158. A
     start: C-2468. A broker: BUS-FEED-003 and BUS-FEED-006. An operator:
     MANAGE-REPLAY-001. A message to a stream that is over holds nothing up,
@@ -431,19 +431,20 @@ Feature: Handler failure - what follows when an event handler fails
 
   @handler_failure
   @C-2618
-  Scenario Outline: An event that is put back and meets a failure that can pass is tried until it is handled
+  Scenario Outline: An event that is given again after its dead letter, and meets a failure that can pass, is tried until it is handled
     Given <handler> of aggregate "order" that failed for good on the OrderPlaced event of order "order-1", which left a dead letter
     And a release that now answers UNAVAILABLE to that event
-    When an operator puts the dead letter back, and an hour passes
+    When <what has it given again>, and an hour passes
     Then the event is on no dead letter, and <handler> is handed it again and again, with the pauses of any other event
     When <handler> can handle it, and the order records nothing more
     Then <handler> handles it, once
 
     Examples:
-      | handler                       |
-      | the projector "OrderSummary"  |
-      | the policy "OrderToInventory" |
-      | the reactor "ShipmentBooker"  |
+      | handler                       | what has it given again                |
+      | the projector "OrderSummary"  | an operator puts the dead letter back  |
+      | the policy "OrderToInventory" | an operator puts the dead letter back  |
+      | the reactor "ShipmentBooker"  | an operator puts the dead letter back  |
+      | the projector "OrderSummary"  | order "order-1" records OrderConfirmed |
 
   @handler_failure
   @C-2614
@@ -703,9 +704,10 @@ Feature: Handler failure - what follows when an event handler fails
     One bad release would otherwise leave a dead letter for every stream, or
     repeat a wrong act without end. After an outage nobody is needed. The
     suspension is like an operator's (BUS-STUCK-004). It does not matter
-    whether the handler or the target of its message failed. A stream counts until
-    its failed event is handled; one on which it crashes counts from when its
-    event is on the DLQ (BUS-STUCK-002). A dead letter that a target's stream being over
+    whether the handler or the target of its message failed. A stream counts as long as
+    its failed event is on the DLQ, so one on which it crashes counts only once its
+    crashes were too many (BUS-STUCK-002), and one whose event is given again does not
+    count until that has failed for good again. A dead letter that a target's stream being over
     left stops no stream, and does not count (BUS-STUCK-008). A stream that was
     deleted does not count, not even
     if the handler fails on the delete. After a resume only streams that stop
@@ -771,4 +773,4 @@ Feature: Handler failure - what follows when an event handler fails
     Examples:
       | release                                   | outcome                                                                                    |
       | a corrected release runs                  | projects it and then OrderConfirmed, and that dead letter has left the DLQ                  |
-      | the release that fails on them still runs | fails, with an alert, that dead letter counting one failure more, and is not suspended     |
+      | the release that fails on them still runs | fails, with an alert, a new dead letter holding the event, and is not suspended            |

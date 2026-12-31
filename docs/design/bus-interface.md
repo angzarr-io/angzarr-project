@@ -285,7 +285,7 @@ tries each call once. If that fails, the stream is held and its place is free at
 The pauses are 1 s at first, each 1.6 times the last, at most 120 s, a fifth of each at random,
 the host's to override. They begin anew once the event is handled. The crashes and the pause are
 remembered in memory: a start begins both anew, and each copy counts for itself. An alert is raised at each
-failed try from the third on, a number that nobody sets `[proposed]`, and with each dead letter. An event that is put back is tried as any other, and counted from nothing. Logic in the
+failed try from the third on, a number that nobody sets `[proposed]`, and with each dead letter. An event that is given again after its dead letter is tried as any other, and counted from nothing (BUS-STUCK-003). Logic in the
 application's own process that does not answer keeps its stream until the call has ended.
 
 A transport is told "again later" (§2). The dead letter is angzarr's own, whatever
@@ -394,7 +394,8 @@ not had this event yet, and nothing else: no state, no copy of the event, no tim
 policy or a reactor whose start time is later than the event gets no entry. An aggregate that nobody
 here follows gets none. Where a handler's logic runs, in the program or in a process of its own, makes no
 difference. A handler that is fed by another program is no hearer: its broker
-keeps the event for it, and without a broker it waits as any handler that was away (§16.10).
+keeps the event for it, and without a broker it waits as any handler that was away (§16.10). It has an entry in one case, in its own store: for an event
+that was a dead letter and is given again. That entry refers to an event of another store, as its position does, and its program's start takes it up like any other (C-2625).
 
 **One path:**
 
@@ -411,7 +412,9 @@ A start does steps 3 and 4 for the streams on which something waits. No hearer l
 
 | | The hearer's entry |
 |---|---|
-| a handler handled the event, or passed over it by its type | goes in the write of its position, with all that the handler has up to there |
+| a handler handled the event, or passed over it by its type | goes in the write of its position, with those of all events that this write moves past, and none before them |
+| a dead letter's event is given again, whatever brings that about | is made again in the write that takes the dead letter away, before the event is given ([dead-letters.md](dead-letters.md) §5; C-2620) |
+| an event that the handler went on past is put back (BUS-STUCK-008) | is made again below the position. That it is there is the mark: this event alone is given, and its entry goes in the write that says it is done |
 | a dead letter at 5; 6 and 7 behind it | 5 goes in the write of the dead letter, 6 and 7 stay. A start hands 5 first, as the stream's next event does (C-2468) |
 | a dead letter with nothing behind it | goes, the handler suspended or not; neither a start nor a resume tries it again (C-1478, C-2477) |
 | the handler is suspended | stays, one for each event (C-2475) |
@@ -629,8 +632,7 @@ FAILED_PRECONDITION `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`
   of its scope is in flight, so after it nothing of the scope runs. That covers
   the copy of the handler that is asked: another copy finishes the step it is
   in, and starts none after, since each reads the suspension before a step.
-- **A replay there gives nothing.** The operator is told that the handler is
-  suspended, and the dead letter stays as it was (C-1180).
+- **An event that is put back there waits** as any other, and is off the DLQ (C-1180, C-2623).
 - **No dead letter, no alert, nothing saved but the suspension.** A broker is asked
   to bring the event again (§2). The aggregate itself is not suspended: its commands and facts are
   still handled and their events written.
@@ -1189,10 +1191,10 @@ per check. The checks:
   stream's next event has the failed one handed first, then the rest in order;
 - a handler's bug leaves a dead letter at once; nothing passes the event but its
   handling or the deletion of its stream;
-- the same event failing again counts on the same dead letter, which is gone once
-  the event is handled, by whatever way;
+- a dead letter is gone once its event is given again, by whatever way, and one that then fails
+  for good leaves a new one; a crash between the two loses nothing;
 - a replay hands over the event of its dead letter, and once that is handled the
-  stream goes on to its end; below the position it hands nothing;
+  stream goes on to its end; below the position it hands only an event that the handler went on past;
 - a stop ends within its time and writes nothing about what is left; a new bus
   over the same state hands what was left by itself, from the outbox's entries, and
   nothing else (§2.4);

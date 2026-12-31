@@ -85,7 +85,7 @@ a replay), in order:
 
 ```text
   1. suspended  a suspension covers the stream: nothing is handed, and a
-                replay is refused (BUS-STUCK-004). After the resume the
+                replay waits (BUS-STUCK-004). After the resume the
                 stream's next event, the program's next start, or an
                 operator, goes on.
   2. read       the receiver's position on the event's stream.
@@ -230,8 +230,8 @@ how the delivery came:
   a refusal of a     part of the step that sent it, handled with its
   command sent       event (policies.md §4 and §5).
   a replay of an     as an arriving event: a replay hands over that
-  event's dead       event, and gives nothing if the position has passed
-  letter             it.
+  event's dead       event; below the position it hands only one that
+  letter             the handler went on past (BUS-STUCK-008).
   a delete sent      its target knows one that it has done by its id.
   again
 ```
@@ -307,9 +307,9 @@ Scenarios: C-2365 to C-2369 (`event_receiver.feature`), C-2381
 - **What brings the event back** is the stream's
   next event, a replay, a catch-up or a broker's redelivery. The failed event is
   handed first, whole, and once it is handled the later ones follow (C-1159). If it
-  fails again, the same dead letter counts it, and the later events are not handed.
-- **The dead letter leaves the DLQ** in the write that moves the position past its
-  event, by whatever way that came about (BUS-STUCK-003). An operator can throw it out; nobody can have the
+  fails for good again, that is a new dead letter, and the later events are not handed.
+- **The dead letter leaves the DLQ** as its event is given again, by whatever way that came about, in one write
+  that makes the event's entry in the outbox again (BUS-STUCK-003; [dead-letters.md](dead-letters.md) §5). An operator can throw it out; nobody can have the
   receiver skip the event.
 - **A refusal callback that fails** fails the
   event's step, so the dead letter is the event's (rejected_events), and the whole

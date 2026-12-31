@@ -502,7 +502,7 @@ answer; the caller re-reads and decides again. Never re-run by the coordinator
 ### 10.27 `ANGZARR_REASON_DEAD_LETTER_NOT_FOUND`
 
 ReplayDeadLetters or DiscardDeadLetter given an id (`id`) that is not on the DLQ: there
-never was one, what it held has been handled, or it was thrown out
+never was one, its event has been given again, or it was thrown out
 ([dead-letters.md](dead-letters.md) §5 and §7). NOT_FOUND. Never a dead letter's reason.
 
 ### 10.28 `ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID`
@@ -795,7 +795,7 @@ ANGZARR_REASON_NO_INPUT_AGGREGATE (§10.14). Decision 14.157.
 
 ReplayDeadLetters of a dead letter whose handler (`component`, of
 `component_kind`, both the dead letter's) no running component is: there is
-nowhere to give it. It is why that dead letter failed again, never the call's
+nowhere to give it. It is why that dead letter is not put back, never the call's
 status; nothing is tried and the dead letter stays as it was
 ([dead-letters.md](dead-letters.md) §7). FAILED_PRECONDITION
 is its declared class: the replay waits on the component running again,

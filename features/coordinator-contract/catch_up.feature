@@ -373,7 +373,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Given "OrderSummary", fed over <event bus>, a broker, failed on the event at sequence 5 of order "order-1", and 1000 later events of the order wait
     When the broker brings them all again <when>
     Then the event at sequence 5 is tried <tries>
-    And each event that is not handled is given back, and only a try that failed counts on the dead letter and raises an alert
+    And each event that is not handled is given back, and only a try that failed for good leaves a dead letter and raises an alert
 
     Examples:
       | event bus | when                       | tries                         |

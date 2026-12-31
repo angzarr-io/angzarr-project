@@ -188,16 +188,16 @@ The rows, in full:
   bring the event again (BUS-FEED-003). The handler is given no later
   event of that stream before the failed one; its other streams go on. The
   stream's next event, a replay or a catch-up has the failed event given first
-  (BUS-STUCK-001 and -002), and so has a start if later events wait behind it (C-2468).
+  (BUS-STUCK-001 and -002), and so has a start if later events wait behind it (C-2468). As it is given, the dead letter is gone (BUS-STUCK-003).
 - **A projector**: [projectors.md](projectors.md) §6 (decision 14.41) and
   [bus-interface.md](bus-interface.md) §6.
 - **A payload that does not decode**: never retried by itself, and
   dead-lettered at once, DATA_LOSS ANGZARR_REASON_PAYLOAD_UNDECODABLE. See
   [dead-letters.md](dead-letters.md) §1 (decision 14.160).
-- **What a dead letter leaves visible**: it is on the DLQ until it is handled
+- **What a dead letter leaves visible**: it is on the DLQ until its event is given again
   ([dead-letters.md](dead-letters.md) §5). An aggregate has none. Health stays SERVING.
 
-Every dead letter is its payload and why it failed, the first time and the latest,
+Every dead letter is its payload, how often it crashed, and when and why it was given up,
 a reason or a transport's own why ([dead-letters.md](dead-letters.md) §2 and §3). Nothing
 skips an event by itself, and one stream's or one subscription's failure holds
 no other. A replay re-delivers to the

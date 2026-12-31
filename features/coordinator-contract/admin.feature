@@ -89,8 +89,8 @@ Feature: Admin - the admin application forwards an operator's call; embedded's p
     Given an embedded application with a projector "OrderSummary"
     And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-000000000099", which was dead-lettered
     When the platform puts the dead letter back in process, after mending the cause
-    Then the event is handed to "OrderSummary" as any event is, and the platform is told that it was handled
-    And the dead letter has left the DLQ
+    Then the platform is told that it is put back, and the dead letter has left the DLQ
+    And the event is handed to "OrderSummary" as any event is
 
   # C-1473 (asking what a delete reached, of no stream) is retired: nothing
   # follows what a delete caused afterwards.

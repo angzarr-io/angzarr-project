@@ -190,7 +190,9 @@ Feature: An ingester - an outside feed's records, recorded as facts
     The fact stays as it was handed in, so a
     release of the aggregate mends it, and one of the ingester does not. How
     often a failure is tried: BUS-STUCK-002. A stream that is over holds
-    nothing up: BUS-STUCK-008.
+    nothing up: BUS-STUCK-008. As the fact is given again it goes back to its place in
+    the buffer, in the write that takes its dead letter away, so it is always in one of
+    the two (C-2624). From then on it cannot be thrown out, until it has failed for good again.
 
   @ingester_delivery
   @C-1300
@@ -206,6 +208,14 @@ Feature: An ingester - an outside feed's records, recorded as facts
       | what comes next                        |
       | the operator puts the dead letter back |
       | the feed brings its next record        |
+
+  @ingester_delivery
+  @C-2624
+  Scenario: A fact that is put back is not lost in a crash, and keeps its place
+    Given a dead letter of "PaymentFeed" holds the fact of "pi_3", the fact of "pi_4" waits behind it, and aggregate "payment" can record both now
+    When the operator puts the dead letter back, and the program crashes before the fact is sent
+    And the program starts again, and the feed brings nothing more
+    Then "pi_3" and then "pi_4" are recorded, once each, and no dead letter holds either
 
   @ingester_delivery
   @C-2517

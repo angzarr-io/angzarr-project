@@ -298,7 +298,7 @@ stream that has only a start is still new to the reactor (event-receivers.md §1
   meanwhile, and the copy remembers in memory how often it crashed `[proposed]`.
   After as many crashes as the platform sets the dead letter is written at once, and the start stays beside it. So a
   dead letter that is put back, or a new event of the stream, before the start has run out finds it: nothing
-  is asked, no try is counted, and the dead letter stays as it is. The broker brings the stream's events again, and once
+  is asked and no try is counted. The dead letter is gone, and its event waits as any other: once
   the start has run out the verdict is asked, with nothing more for the operator to do.
   A verdict without an answer changed nothing outside, so its start is closed `[proposed]`.
 - **How long a start holds**: the limits of the verdict and of the effect

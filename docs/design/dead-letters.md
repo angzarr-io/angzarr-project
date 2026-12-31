@@ -12,8 +12,8 @@ stops is [bus-interface.md](bus-interface.md) §6. The message is `types.proto`'
 
 A dead letter is an event that a handler failed on, a delete or an end of a
 stream among them, or an event for which a message that it sent, a delete among
-them, could not be taken. It stays on the dead letter queue (DLQ) until it is
-handled, and then leaves by itself, or until an operator throws it out (§5).
+them, could not be taken. It stays on the dead letter queue (DLQ) until its event is
+given again, or until an operator throws it out (§5).
 
 An ingester's dead letter holds the fact itself, with its target's stream and its feed
 (`rejected_fact`), since the fact is kept nowhere else ([ingesters.md](ingesters.md) §5).
@@ -63,13 +63,15 @@ Never on the DLQ:
   handler          the registered name of the handler that failed
   handler_kind     its kind
   rejected_events  the event itself, with its stream
-  failures         how often it crashed or failed for good; what failed in passing is not counted
-  first, latest    when it failed the first time and the latest, and why
+  crashes          how many crashes were counted before it was given up; 0 for a permanent
+                   failure at the first try
+  failure          the failure that put it here: when, and why
 ```
 
-An event is one dead letter for each handler that failed on it, however often it
-fails: the same one failing again counts on the same dead letter, keeps the first
-cause and replaces the latest, and alerts again. A failure of the refusal
+The message has `failures`, `first` and `latest` in the place of the last two until it is changed `[proposed]`.
+
+An event is on one dead letter at most for each handler that failed on it. Nothing is carried over from one to the
+next: the crashes are those since the event was last given anew, as this copy counted them in memory. A failure of the refusal
 callback, or of the target of a message that the handler sent, is a failure of
 the event.
 
@@ -126,9 +128,26 @@ Never a dead letter's reason:
 
 ## 5. How one leaves
 
-By being handled, whichever way that came about: it was put back, the next event
-of the stream arrived and the handler was given what it had missed, or the event
-was caught up on. It leaves in the write that saves the event as handled.
+As soon as its event is given again (`@BUS-STUCK-003`), whatever brings that about: the stream's next event, a
+start, a broker, a catch-up, or an operator who puts it back. From then on the event is like any other. If what fails can pass, it
+is tried until it is handled; if it fails for good, or crashes too often again, that is a new dead letter, with a new
+number and a new alert.
+
+**One write takes the dead letter away and makes the event's entry in the outbox again**
+([bus-interface.md](bus-interface.md) §2.4), before the event is given. So the event is always in one of the two, and a crash between that write and
+the try loses nothing: the next start gives it (C-2620). The entry is the same as that of an event which was just recorded, and there is no other mark.
+
+- **A handler that another program feeds**, with a broker or without, has its records in its own store and not the event. The entry is made
+  there too, in the same write, and refers to the event as the handler's position and its dead letter do. The start reads the event where it is, as for a
+  gap. The broker is not relied on: it may hold the event no more (C-2625).
+- **An event that the handler went on past** (`@BUS-STUCK-008`) lies below the position, where all else was handled. An entry below the
+  position is the mark: it says that this one event is still to be given, alone. So the write of a position removes the entries of the events it moves past, and
+  none before them. The event waits by itself: neither its failure nor its pause holds up the stream (C-2626).
+- **An ingester's fact** goes back to its place in the buffer ([ingesters.md](ingesters.md) §2) in that write. The row there is its entry (C-2624).
+
+**The cost:** while a bug lasts, each new event of such a stream makes a new dead letter and a new alert. Behind a broker, which is asked to bring
+the event again, one is made about every two minutes without any new event. A number that an operator has read may be gone when
+he puts it back: he is told so, and puts back by handler or by stream.
 
 When the stream is deleted, its dead letters go with it (`@STORE-DELETE-001`).
 
@@ -137,9 +156,7 @@ out: `DiscardDeadLetter`, one at a time, by its id (`@MANAGE-DISCARD-001`).
 The entry and its alert go, and nothing else changes: the event is still in the
 store, and its stream still waits. The stream's next event, or a start if later events wait
 behind it (C-2468), has the failed one given first, and if it fails again it leaves a
-new dead letter. One that its handler went on past is given to nobody again: put back
-and failing again after somebody threw it out or its event was handled, it leaves no new
-one, and who put it back is told that there is none. So throwing one out mends nothing: a release that copes with the event
+new dead letter. One that its handler went on past is given to nobody again. So throwing one out mends nothing: a release that copes with the event
 does. angzarr never skips an event for a handler.
 
 An ingester's fact is in no store but this, and is lost with its dead letter. While its feed waits for it, the call is refused:
@@ -149,7 +166,7 @@ out at once, and what waits behind it for its stream goes on (C-2595). Before ei
 
 One that a message to a stream that is over left holds nothing up, and nothing but an
 operator has its event given again, neither the stream's next event nor a start
-(C-2505). It stays until it is put back and handled, an operator throws it out, or the stream of its
+(C-2505). It stays until it is put back, an operator throws it out, or the stream of its
 event is deleted. Here throwing it out ends the matter: nothing waits behind it.
 
 ## 6. Listing
@@ -167,38 +184,30 @@ The readiness admin says for each handler how it does otherwise
 
 `ReplayDeadLetters` puts back one dead letter, all of one handler, or all of one
 stream: those of the stream's events, whichever handler they are of. For each, the
-handler is given that event once more ([bus-interface.md](bus-interface.md) §16.4).
-No other handler is given it. angzarr sets no time limit on the call.
+dead letter leaves the DLQ and its event waits for the handler again, as in §5. No other handler is given it.
 
-What the stream recorded after it follows once it is handled, in order and up to
-the stream's end, with no further event of the stream (C-1159, C-1900). That is the
-bus's ordinary work and no part of the call: the call answers for the dead letter's
-event as soon as that is handled, goes on with the next dead letter, and may end or be
-cancelled meanwhile. If one of the later events fails, it is a dead letter of its own,
-and the first still counts as handled (C-2310). What the handler has handled already is not
-given to it again. What a stop or a crash cuts off is given
-at the next start, with the stream's next event, or by another copy, as always (BUS-RUN-005).
-
-The call answers each dead letter as it ends:
+The call answers at once, for each, and does not wait for the try `[proposed]`:
 
 ```text
-  handled          the event was handled; it has left the DLQ
-  failed_again     and why; the same dead letter counts it
-  suspended        the handler is suspended there, and nothing was tried; once
-                   it is resumed, the next event or another replay gives it
-                   the failed event
+  put_back         it has left the DLQ, and its event is tried as any other
+  not_put_back     and why; it is as it was, or gone already
 ```
 
-An ingester's fact, or an event that its handler went on past, may have left the DLQ by the time its turn ends without this
-try having handled it. It is then answered failed_again with `ANGZARR_REASON_DEAD_LETTER_NOT_FOUND` `[proposed]`: somebody threw it
-out, its stream was deleted, or another try handled it. The call does not know which, so look in the stream before you do anything
-by hand. A fact that somebody threw out is never answered handled.
+So the answer does not say whether a repair helped: that is seen on the DLQ afterwards, and in the outbox's measures. For a suspended
+handler the event is put back too, and waits for the resume as any other (C-1180, C-2623).
+
+What the stream recorded after it follows once it is handled, in order and up to
+the stream's end, with no further event of the stream (C-1159, C-1900). If one of the later events fails, it is a dead letter of its
+own (C-2310). What the handler has handled already is not given to it again.
+
+Not put back is one that left the DLQ since it was looked up (`ANGZARR_REASON_DEAD_LETTER_NOT_FOUND`): its event was given again, its stream was deleted,
+or somebody threw it out.
 
 One that a message to a stream that is over left ends the same way when it is put back,
 unless the logic has changed: a corrected release may send elsewhere, or nothing (C-2504).
 
-A dead letter whose handler no running component is, is not tried: it is answered
-failed_again with `ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN` (args `component`
+A dead letter whose handler no running component is, is not put back: it is answered
+not_put_back with `ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN` (args `component`
 and `component_kind`), and stays as it was.
 
 A request that names nothing is INVALID_ARGUMENT

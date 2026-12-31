@@ -1,4 +1,4 @@
-Feature: The dead letter queue - what a handler failed on, until it is handled
+Feature: The dead letter queue - what a handler failed on, until it is given again
   A dead letter is an event that a handler failed on, or whose messages could
   not all be taken, a delete among them. Mostly it holds up what follows it in its
   stream; one left by a message to a stream that is over does not
@@ -9,7 +9,7 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
 
   Background:
     Given a runtime whose DLQ holds these dead letters:
-      | id | handler                       | holds                                    | latest reason                          |
+      | id | handler                       | holds                                    | reason                                 |
       | 7  | the policy "OrderToInventory" | the OrderPlaced event of order "order-3" | ANGZARR_REASON_HANDLER_UNAVAILABLE     |
       | 8  | the projector "OrderSummary"  | the OrderPlaced event of order "order-1" | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
 
@@ -41,14 +41,19 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
   # check in front.
 
   @BUS-STUCK-003
-  Rule: A dead letter alerts an operator, and holds through a restart the event or the delete that failed, its handler, how often it failed, and why, the first time and the latest; the same one failing again counts on the same dead letter, which leaves the DLQ by itself once it is handled
+  Rule: A dead letter alerts an operator, and holds through a restart the event or the delete that failed, its handler, how often it crashed, when, and why; it leaves the DLQ as soon as its event is given again, and an event that then fails for good leaves a new one
 
-    The first cause is often the one to repair, and the latest shows whether
-    a repair helped. Nothing groups or holds back an alert: monitoring does
-    that. How often counts the crashes and the
-    failures for good, not what failed in passing. angzarr itself takes one off when it is
-    handled, by whatever way (C-1159, C-1726), or its stream is deleted
-    (C-1347). An operator can throw one out: MANAGE-DISCARD-001.
+    An event that is given again is like any other, whatever has it given again
+    (BUS-STUCK-009): nothing is added up from one dead letter to the next. When
+    and why are those of the failure that put it on the DLQ. How often says how
+    many crashes were counted before that: as many as the platform sets where a
+    crash put it there, and for a permanent failure mostly none (C-2622). It leaves
+    the DLQ in one write with the note that it is still to be handled, so it
+    is never on neither: C-2620. Nothing groups or holds back an alert:
+    monitoring does that. The cost: while a bug lasts, each new event of such a
+    stream makes a new dead letter and a new alert. A dead letter goes with its
+    stream when that is deleted (C-1347), and an operator can throw one out:
+    MANAGE-DISCARD-001.
 
   @C-0802
   Scenario Outline: A dead letter holds exactly what failed
@@ -74,19 +79,43 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
     And no field of the dead letter carries the text "inventory service down"
 
   @C-1155
-  Scenario Outline: The same event failing again counts on the same dead letter, which says why it failed first and last
-    Given dead letter 11 holds an event on which <handler> failed once, for good, with its own code LEDGER_MISMATCH
+  Scenario Outline: An event that fails for good again leaves a new dead letter, and nothing of the old one
+    Given dead letter 11 holds an event on which <handler> failed for good with its own code LEDGER_MISMATCH
     And <handler> now fails on that event for good with its own code LEDGER_CLOSED
     When the operator puts back dead letter 11
-    Then the operator is told that it failed again, with reason LEDGER_CLOSED, and an alert is raised
-    And dead letter 11 says that it failed twice, first for LEDGER_MISMATCH and latest for LEDGER_CLOSED, and when each was
-    And no other dead letter holds that event
+    Then dead letter 11 is gone, and one new dead letter holds that event, with reason LEDGER_CLOSED and when that was
+    And an alert is raised, and no other dead letter holds that event
 
     Examples:
       | handler                       |
       | the projector "OrderSummary"  |
       | the policy "OrderToInventory" |
       | the reactor "ShipmentBooker"  |
+
+  @C-2621
+  Scenario Outline: The crashes of an event count from nothing once it is given again
+    Given the projector "OrderSummary", set to three crashes, and dead letter 11, which holds the OrderPlaced event of order "order-1" after three crashes
+    And "OrderSummary" still crashes on it each time
+    When <what has it given again>
+    Then dead letter 11 is gone, and the event is tried again after a pause each time it crashes
+    And after three crashes one new dead letter holds it, which says that it crashed three times, and an alert is raised
+
+    Examples:
+      | what has it given again                |
+      | the operator puts dead letter 11 back  |
+      | order "order-1" records OrderConfirmed |
+
+  @C-2622
+  Scenario Outline: A dead letter says how often its event had crashed before it was given up
+    Given the projector "OrderSummary", set to three crashes, which <what happened> on the OrderPlaced event of order "order-1"
+    When the operator lists the DLQ
+    Then the dead letter of that event says that it crashed <how often>, and why it was given up: <why>
+
+    Examples:
+      | what happened                                                | how often   | why             |
+      | crashed three times                                          | three times | the crash       |
+      | crashed twice, and then failed for good with LEDGER_MISMATCH | twice       | LEDGER_MISMATCH |
+      | failed for good with LEDGER_MISMATCH at the first try        | never       | LEDGER_MISMATCH |
 
   @catch_up @event_receiver
   @C-1477
@@ -106,15 +135,20 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
       | the reactor "ShipmentBooker"  | crashed as often as its platform sets        | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
 
   @MANAGE-REPLAY-001
-  Rule: An operator can have one dead letter, or all those of one handler or of one stream, put back on the bus: the handler is given the event once more, and the operator is told what became of it
+  Rule: An operator can have one dead letter, or all those of one handler or of one stream, put back on the bus: each leaves the DLQ at once, and its event is given and tried again as any other
 
     Those of one stream are the dead letters of that stream's events, of
-    whichever handler.
-    What the stream recorded after it waits behind it, and follows once it is
-    handled, with no further event of the stream (C-1159). The operator is
-    answered before that: a long stream holds up neither the answer nor the
-    next dead letter. What is told of one that fails again: C-1155; while
-    its handler is suspended: C-1905.
+    whichever handler. The operator is answered at once, for each: that it is put
+    back, or that it is not, and why (C-1153). So the answer does not say whether a
+    repair helped: whoever wants to know looks at the DLQ afterwards.
+    What the stream recorded after the event waits behind it, and follows once it is
+    handled, with no further event of the stream (C-1159). A failure that can pass
+    is tried until it is handled (C-2618), and for a suspended handler the event
+    waits as any other (C-1180, C-2623).
+    An ingester's fact goes back to its place in the ingester's buffer, in the write
+    that takes its dead letter away, since nothing else holds it (C-2624). An event
+    that its handler went on past (BUS-STUCK-008) is given without those after it, and
+    holds up nothing this time either (C-2504, C-2626).
 
   @C-1900
   Scenario Outline: Many dead letters are put back by one act, and the operator is told of each
@@ -125,23 +159,52 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
       | 23 | the projector "OrderTotals" | "order-2" |
     And every one of these events can be handled now, but that of order "order-3"
     When the operator puts back <which>
-    Then the operator is told that <told>
-    And each handler whose event was handled is then given OrderConfirmed of that order, once, though that order records nothing more
-    And no other dead letter is put back, and of these only those handled have left the DLQ
+    Then the operator is told that <put back> are put back, and these are gone from the DLQ
+    And each handler that can handle its event is then given OrderConfirmed of that order, once, though that order records nothing more
+    And <left> of these events
 
     Examples:
-      | which                               | told                                              |
-      | all dead letters of "OrderBoard"    | 21 was handled, and that 22 failed again, and why |
-      | all dead letters of order "order-2" | 21 was handled, and that 23 was handled           |
+      | which                               | put back  | left                         |
+      | all dead letters of "OrderBoard"    | 21 and 22 | a new dead letter holds one  |
+      | all dead letters of order "order-2" | 21 and 23 | no dead letter holds any     |
 
   @C-2310
-  Scenario: A dead letter counts as handled though the handler fails on what waited behind it
+  Scenario: What waited behind an event that was put back fails for itself
     Given the projector "OrderBoard" failed on the OrderPlaced event of order "order-2", which left dead letter 21
     And that order recorded OrderConfirmed and then OrderShipped after it
     And "OrderBoard" can handle OrderPlaced now, but fails for good on OrderConfirmed
     When the operator puts back dead letter 21
-    Then the operator is told that 21 was handled
+    Then "OrderBoard" handles OrderPlaced
     And one new dead letter of "OrderBoard" holds the OrderConfirmed event of that order, and OrderShipped is not given to it
+
+  @C-2620
+  Scenario Outline: An event that has left the DLQ to be given again is not lost in a crash
+    Given <handler> of aggregate "order", and dead letter 21, which holds the last event of order "order-1"
+    And <handler> can handle it now
+    When the operator puts back dead letter 21, and the application crashes before <handler> is given the event
+    And the application starts again, and order "order-1" records nothing more
+    Then <handler> handles that event
+
+    Examples:
+      | handler                       |
+      | the projector "OrderSummary"  |
+      | the policy "OrderToInventory" |
+      | the reactor "ShipmentBooker"  |
+
+  @delivery_configurations
+  @parked
+  @C-2625
+  Scenario Outline: Nor is it lost where another program holds the event and the broker has it no more
+    Given the projector "OrderArchive" of aggregate "order", in a program of its own with a store of its own, fed over <event bus>, a broker
+    And dead letter 21 of "OrderArchive" holds the last event of order "order-1", which the broker holds no more
+    And "OrderArchive" can handle it now
+    When the operator puts back dead letter 21, and the program of "OrderArchive" crashes before it is given the event, and starts again
+    Then "OrderArchive" handles that event
+
+    Examples:
+      | event bus |
+      | NATS      |
+      | RabbitMQ  |
 
   @MANAGE-DISCARD-001
   Rule: An operator may throw out a dead letter
@@ -174,8 +237,8 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
     A missed alert then still shows. The measures go out on the meter that
     the platform hands in, and are looked up as those of the outbox are
     (MANAGE-MEASURE-003), under names of their own. A dead letter's age is
-    counted from when it was written, so failing again does not make it
-    younger (proposed).
+    counted from when it was written, so an event that is given again and fails
+    for good again begins anew.
 
   @C-2250
   Scenario Outline: The measures say how many dead letters each handler has, and how old the oldest is
@@ -216,7 +279,7 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
     Examples:
       | which                                                                              | act        | id |
       | there never was a dead letter 99                                                   | puts back  | 99 |
-      | "OrderSummary" has since handled the event of dead letter 8, which so left the DLQ | puts back  | 8  |
+      | "OrderSummary" has since been given the event of dead letter 8, which so left the DLQ | puts back  | 8  |
       | there never was a dead letter 99                                                   | throws out | 99 |
       | dead letter 8 was thrown out before                                                | puts back  | 8  |
 
@@ -225,20 +288,19 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
     Given dead letter 10 holds an event the projector "OrderArchive" failed on
     And no running component is the projector "OrderArchive"
     When the operator puts back dead letter 10
-    Then the operator is told that it failed, with reason ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN with arg component "OrderArchive" and arg component_kind "COMPONENT_KIND_PROJECTOR"
+    Then the operator is told that it is not put back, with reason ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN with arg component "OrderArchive" and arg component_kind "COMPONENT_KIND_PROJECTOR"
     And nothing is delivered, and dead letter 10 is as it was
 
   @C-1903
   Scenario Outline: An act, done or not, is answered and leaves one line in the log
-    Given "OrderSummary" can handle the event of dead letter 8 now
-    And angzarr suspended the projector "OrderBoard", whose corrected release runs
+    Given angzarr suspended the projector "OrderBoard", whose corrected release runs
     When the operator <act>
     Then the operator is told <answer>
     And the log holds one line for it, which names the act, what it was asked for, and that outcome
 
     Examples:
       | act                                                         | answer                     |
-      | puts back dead letter 8                                     | that the event was handled |
+      | puts back dead letter 8                                     | that it is put back        |
       | throws out dead letter 8                                    | that it is gone            |
       | puts back all dead letters of "OrderTotals", which has none | that it has none           |
       | resumes "OrderBoard"                                        | that it goes on            |

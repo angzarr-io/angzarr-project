@@ -202,7 +202,7 @@ word of a message is in one.
 
 - **Two pairs, never one sum**, and never one measure with an attribute that tells them apart. An event is in one of them only: the write
   that makes the dead letter also takes away the event's entry in the outbox (STORE-KEEP-002). What waits behind it stays in the
-  outbox. A dead letter that is put back counts as one until it is handled; then neither counts it (C-2484).
+  outbox. A dead letter whose event is given again is one no more: its event has its entry in the outbox again, until it is handled or a dead letter anew (C-2484).
 - **How they are looked up.** A collection is given what was read last, and has the next read made, on a task of the host's executor. It
   never waits for the store, so one that does not answer holds up no other measure (C-2485). There is no timer and no setting, and where nobody
   collects nothing is read (C-2486). The number is one collection old; the first one after a start gives nothing, never a false 0.

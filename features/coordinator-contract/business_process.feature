@@ -87,7 +87,7 @@ Feature: Business logic in another process - given each thing in a call of its o
     And its process ends each time it is given the OrderPlaced event of order "order-1"
     When order "order-1" and order "order-2" each record OrderPlaced
     Then <handler> is given the event of order "order-1", each time once its logic is back, until it has ended the process three times while nothing else was open, and then no more
-    And one dead letter holds that event with the reason, counting three failures, and an alert is raised
+    And one dead letter holds that event with the reason, saying that it crashed three times, and an alert is raised
     And <handler> handles the OrderPlaced event of order "order-2", with no failure counted for it
 
     Examples:
@@ -119,7 +119,7 @@ Feature: Business logic in another process - given each thing in a call of its o
     And the upcaster's process ends each time it is given the old form of the OrderPlaced event of order "order-1"
     When order "order-1" has that event to be handled
     Then the upcaster is given it three times, each once it is back, and then no more
-    And one dead letter holds the event with reason ANGZARR_REASON_UPCASTER_UNAVAILABLE, counting three failures, and an alert is raised
+    And one dead letter holds the event with reason ANGZARR_REASON_UPCASTER_UNAVAILABLE, saying that it crashed three times, and an alert is raised
 
     Examples:
       | upcaster runs      |
@@ -230,7 +230,7 @@ Feature: Business logic in another process - given each thing in a call of its o
     And each of the five is given again after its pause
     And the events of orders "order-2" to "order-5" are handled, with no failure counted
     When the event of order "order-1" has ended the process three times while nothing else was open
-    Then that event is on the DLQ, counting three failures
+    Then that event is on the DLQ, which says that it crashed three times
 
     Examples:
       | handler                       | logic runs         |
@@ -296,7 +296,7 @@ Feature: Business logic in another process - given each thing in a call of its o
       | across a network   |
 
   # C-2443 (an event on the DLQ for ending the process, given alone when it comes
-  # back) is retired: no event is given alone.
+  # back) is retired: no event has the process to itself.
 
   @parked
   @C-2444

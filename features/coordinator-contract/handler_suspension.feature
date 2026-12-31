@@ -50,13 +50,15 @@ Feature: Handler suspension - what holds a handler back until an operator resume
   @handler_suspension
   @parked
   @C-1180
-  Scenario: A dead letter put back during a suspension is not tried, and the operator is told so
+  Scenario: An event put back during a suspension waits for the resume
     # A suspension is commanded, and only its explicit resume revokes it.
     Given a projector "OrderSummary" of aggregate "order" that failed on the OrderPlaced event of order "order-1", its dead letter kept
     And an operator suspended "OrderSummary" at order "order-1"
     When the dead letter is put back
-    Then the operator is told that "OrderSummary" is suspended, and the dead letter is as it was
+    Then the operator is told that it is put back, and it is on the DLQ no more
     And "OrderSummary" is handed nothing, and is still suspended at order "order-1"
+    When an operator resumes "OrderSummary" there, and the application is started again
+    Then "OrderSummary" is handed the OrderPlaced event of order "order-1"
 
   # C-1182 (one suspension for every handler of an aggregate) is retired: a
   # suspension names one handler.
@@ -83,7 +85,8 @@ Feature: Handler suspension - what holds a handler back until an operator resume
     (BUS-RUN-005), so the first start after the resume gives it, or on a
     shared database the look of a copy that stands: C-2597. A failed event
     that is a dead letter with nothing behind it is not among this: neither the resume nor a
-    start brings it, as if there had been no suspension (C-1478). When it suspends a handler:
+    start brings it, as if there had been no suspension (C-1478). One that was put
+    back meanwhile waits as any other: C-2623. When it suspends a handler:
     BUS-STUCK-006.
 
   @handler_suspension
@@ -158,6 +161,16 @@ Feature: Handler suspension - what holds a handler back until an operator resume
     Then "OrderSummary" is handed nothing of order "order-1", and the dead letter is as it was
     When the dead letter is put back
     Then "OrderSummary" handles that event
+
+  @handler_suspension
+  @C-2623
+  Scenario: An event put back while its handler is suspended comes at the first start after the resume
+    Given a projector "OrderSummary" of aggregate "order", which angzarr suspended after it had failed on the last event of order "order-1"
+    And a corrected release of "OrderSummary" runs
+    When the dead letter of that event is put back
+    Then it is on the DLQ no more, and "OrderSummary" is handed nothing, and is still suspended
+    When an operator resumes "OrderSummary", and the application is then started again
+    Then "OrderSummary" is handed that event
 
   @handler_suspension
   @C-2597

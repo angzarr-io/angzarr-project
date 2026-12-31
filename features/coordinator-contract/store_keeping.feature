@@ -45,7 +45,8 @@ Feature: What the store keeps, and what a reader sees of it
     by its id when it is sent again. The note, a row beside the event for each that has to hear of it, is the
     [transactional outbox](https://microservices.io/patterns/data/transactional-outbox.html):
     a handler's goes in the write that saves that it is done with the event, and
-    the broker's once the broker has that event (BUS-RUN-005). That a snapshot which cannot be saved is
+    the broker's once the broker has that event (BUS-RUN-005). A dead letter goes, as its
+    event is given again, in the write that makes that note again (BUS-STUCK-003). That a snapshot which cannot be saved is
     left out and logged is shown by C-1435.
 
   @C-1802

@@ -85,7 +85,7 @@ Understanding the differences is critical:
 
 | Term | Description |
 |------|-------------|
-| [Dead Letter Queue](/glossary/dlq) | What a handler failed on, until it is handled. |
+| [Dead Letter Queue](/glossary/dlq) | What a handler failed on, until it is given again. |
 
 ## Terminology Comparison: DDD vs CQRS/ES vs Angzarr
 
