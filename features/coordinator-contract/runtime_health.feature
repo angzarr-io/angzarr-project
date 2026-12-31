@@ -236,9 +236,9 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
 
   @runtime_health @handler_failure
   @C-2468
-  Scenario Outline: What waits behind a failed event is given at the next start, the failed one first
+  Scenario Outline: What an earlier run left behind a failed event is given at the next start, the failed one first
     # A quiet order that a corrected release can handle goes on without an operator.
-    Given <handler> of aggregate "order" failed on the event at sequence 5 of order "order-1", which is a dead letter, and the events at sequences 6 and 7 wait behind it
+    Given an earlier run in which <handler> of aggregate "order" failed on the event at sequence 5 of order "order-1", which is a dead letter, and the events at sequences 6 and 7 wait behind it
     When the runtime starts again, <handler> <can or cannot>, and the order records nothing more
     Then <handler> is handed <events>, in that order, each once
     And the dead letter of the event at sequence 5 <dead letter>
@@ -249,6 +249,23 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
       | the policy "OrderToInventory" | being able to handle it now   | the events at sequences 5, 6 and 7 | has left the DLQ                            |
       | the reactor "ShipmentBooker"  | being able to handle it now   | the events at sequences 5, 6 and 7 | has left the DLQ                            |
       | the projector "OrderSummary"  | failing on it again, for good | the event at sequence 5 alone      | is gone, a new one holds it, with an alert  |
+
+  @runtime_health @handler_failure
+  @C-2637
+  Scenario Outline: A start tries nothing again that has failed since that start
+    # [proposed] The look for what an earlier run left takes time, and events are handled
+    # meanwhile. Without this, such a failure would be tried and alerted twice.
+    Given <handler> of aggregate "order", whose program has started, and has yet to look for what an earlier run left
+    And order "order-1" has recorded two events before <handler> is handed the first, on which it fails for good, which leaves a dead letter
+    When the program looks for what an earlier run left
+    Then <handler> has been handed the first event once, and the second not at all
+    And the dead letter is as it was, and one alert has been raised
+
+    Examples:
+      | handler                       |
+      | the projector "OrderSummary"  |
+      | the policy "OrderToInventory" |
+      | the reactor "ShipmentBooker"  |
 
   @runtime_health @handler_failure
   @parked
