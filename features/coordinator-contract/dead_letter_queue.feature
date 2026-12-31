@@ -48,7 +48,9 @@ Feature: The dead letter queue - what a handler failed on, until it is given aga
     and why are those of the failure that put it on the DLQ. That its event is given
     again is saved before the try, so a crash does not lose it: C-2633. With several copies,
     the event may be handled by one after another wrote its dead letter, which then
-    goes too: C-2368. Nothing groups or holds back an alert:
+    goes too: C-2368. Where both
+    fail for good, the second leaves the first one's dead letter as it is, and raises no
+    alert. Nothing groups or holds back an alert:
     monitoring does that. The cost: while a bug lasts, each new event of such a
     stream makes a new dead letter and a new alert. A dead letter goes with its
     stream when that is deleted (C-1347), and an operator can throw one out:
@@ -163,18 +165,24 @@ Feature: The dead letter queue - what a handler failed on, until it is given aga
     And one new dead letter of "OrderBoard" holds the OrderConfirmed event of that order, and OrderShipped is not given to it
 
   @C-2633
-  Scenario Outline: An event that has left the DLQ to be given again is not lost in a crash
-    Given <handler> of aggregate "order", and dead letter 21, which holds the last event of order "order-1"
-    And <handler> can handle it now
-    When the operator puts back dead letter 21, and the application crashes before <handler> is given the event
-    And the application starts again, and order "order-1" records nothing more
-    Then <handler> handles that event
+  Scenario Outline: What has left the DLQ to be given again is not lost in a crash
+    Given dead letter 21 of <whose>, which holds <what>, and what failed on it works now
+    When the operator puts back dead letter 21, and the program of <whose> crashes before it is tried
+    And that program starts again, and nothing more is recorded or handed in
+    Then <outcome>, once, and no dead letter holds it
 
     Examples:
-      | handler                       |
-      | the projector "OrderSummary"  |
-      | the policy "OrderToInventory" |
-      | the reactor "ShipmentBooker"  |
+      | whose                         | what                              | outcome                              |
+      | the projector "OrderSummary"  | the last event of order "order-1" | "OrderSummary" handles that event    |
+      | the policy "OrderToInventory" | the last event of order "order-1" | "OrderToInventory" handles that event |
+      | the reactor "ShipmentBooker"  | the last event of order "order-1" | "ShipmentBooker" handles that event  |
+      | the ingester "PaymentFeed"    | the fact of "pi_3"                | aggregate "payment" records that fact |
+
+    @delivery_configurations
+    @parked
+    Examples:
+      | whose                                                        | what                              | outcome                           |
+      | the projector "OrderArchive", which another program feeds    | the last event of order "order-1" | "OrderArchive" handles that event |
 
   @MANAGE-DISCARD-001
   Rule: An operator may throw out a dead letter

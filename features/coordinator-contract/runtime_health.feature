@@ -161,8 +161,9 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     do this belongs in a process of its own, and keeps its notes there: C-2469.
     A copy that is gone for good starts no more. So on a shared database, a server's, which
     other copies of the program may use, a copy that stands looks for what waits, every ten
-    seconds, and takes up what it finds unchanged at its second look: C-2596. A dead
-    letter, and what waits behind one, is not tried by that. A program that is alone on its store looks for nothing.
+    seconds, and takes up what it finds unchanged at its second look, what was a dead letter
+    and is being given again included: C-2596, C-2636. A dead
+    letter that rests, and what waits behind one, is not tried by that. A program that is alone on its store looks for nothing.
     Not brought by a start:
     - to a handler that was added later, what was recorded before: BUS-RUN-001;
     - to a handler that is fed by another program, what it was never given: its broker keeps
@@ -223,6 +224,15 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
       | the projector "OrderSummary"  |
       | the policy "OrderToInventory" |
       | the reactor "ShipmentBooker"  |
+
+  @runtime_health @handler_failure
+  @C-2636
+  Scenario: An event put back by a copy that is gone for good is handled by the copy that stands
+    Given two copies of an application over one shared database, and a dead letter of the projector "OrderSummary", which holds the last event of order "order-1"
+    And "OrderSummary" can handle it now
+    When the operator puts the dead letter back at one copy, which is gone for good before it tries the event
+    And the other copy is not started again, and order "order-1" records nothing more
+    Then "OrderSummary" handles the event once, in the copy that stands
 
   @runtime_health @handler_failure
   @C-2468

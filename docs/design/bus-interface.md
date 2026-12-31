@@ -443,7 +443,8 @@ are woken by what the save answers, with the events' content from memory, and by
 **The second look for a handler** (ruling 788). A copy that is gone for good starts no more, and a quiet stream has no next event. So on a shared database each copy looks every 10 seconds for what waits for each of its
 handlers, by the look of §8: 256 streams at a time, each looked at twice, taken up if the lowest event that waits is the same both times. What a copy left is so handled some 20 seconds later, and 20 more for each 256 streams ahead of it. On a store that no other copy uses there is no look and no timer.
 
-- **A dead letter** that holds its stream is not tried by the look, nor is what waits behind it. Once an operator has thrown it out, the stream is taken up.
+- **A dead letter that is being given again** is taken up too: the look reads the marked rows beside the entries, else one whose copy is gone for good would be tried by nobody (C-2636).
+- **A dead letter that rests** is not tried by the look, nor is what waits behind it. Once an operator has thrown it out, the stream is taken up.
 - **A suspended handler** has its suspension read, and its streams are not opened. After the resume they are taken up like any other (C-2597).
 - **What this copy waits to try again** keeps its pauses.
 - **Two copies at one event** are as two that a broker feeds: one position lands (BUS-ORDER-004), a message is recorded once by its id, a reactor records its start whether or not a broker feeds it ([reactors.md](reactors.md) §6),

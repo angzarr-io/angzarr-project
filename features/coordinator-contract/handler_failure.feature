@@ -237,6 +237,14 @@ Feature: Handler failure - what follows when an event handler fails
       | cannot be reached |
 
   @handler_failure
+  @C-2635
+  Scenario: An event given up after too many crashes rests like any other dead letter
+    # A crash may pass, so nothing but the DLQ says that this one is given up.
+    Given the projector "OrderSummary", set to three crashes, crashed three times on the last event of order "order-1"
+    When a day passes, the application is started again, and the operator lists the DLQ
+    Then one dead letter holds that event, and "OrderSummary" was not handed it again
+
+  @handler_failure
   @C-2612
   Scenario: A restart forgets how often an event has crashed its handler
     # The count is in memory alone, so each copy of a handler has its own.

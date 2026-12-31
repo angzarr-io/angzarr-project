@@ -122,7 +122,7 @@ is tried until it is handled; if it fails for good, or crashes too often again, 
 number and a new alert.
 
 **One update of its row does that.** The row stays until the event is handled, and a mark on it says that the event is given again. A marked row is on no
-list, in no count and holds nobody back. So a crash loses nothing: a start gives the event of every marked row (C-2633), of a
+list, in no count and holds nobody back. So a crash loses nothing: a start gives the event of every marked row (C-2633), and so does the look for what a copy that is gone for good left on a shared database (C-2636); of a
 handler that another program feeds and of an ingester's fact too, for the row is in the handler's own store. The outbox plays no part in it.
 
 | Then | The row |
@@ -130,6 +130,9 @@ handler that another program feeds and of an ingester's fact too, for the row is
 | the event is handled, by whichever copy | goes with the write that moves the position past it, or, for an event that the handler went on past, that says it is done. So it goes too where one copy wrote the dead letter and another, at work on the event at the same time, then handled it (C-2368) |
 | it fails for good again | a new dead letter takes its place |
 | its stream is deleted | goes with the stream, marked or not (`@STORE-DELETE-001`) |
+
+**A new dead letter is written without the mark**, whatever it failed on: one after too many crashes rests as any other (C-2635). Where two copies both fail for good, the second
+leaves the resting dead letter alone and raises no alert.
 
 **Each copy looks for a dead letter before every try,** and leaves an event alone that is on one. A copy that had the event on hold drops its
 pause and its count of crashes (C-2631).
@@ -140,7 +143,7 @@ he puts it back: he is told so, and puts back by handler or by stream.
 **Behind a broker a dead letter rests just the same** (`@BUS-STUCK-009`). The broker is asked to bring its event, and those that wait behind it,
 again later, and that causes no try, no alert and no new dead letter, however often it does and to whichever copy
 (C-2631). What is new is told by the times: an event that is brought has the failed one tried if it was recorded after the dead letter was
-written. One that is older has it tried once for each start of a copy: where the dead letter is older than that start. The limit: if the clock of the machine that records
+written. A later event of the stream that is older than the dead letter has it tried once for each start of a copy: where the dead letter is older than that start. The failed event itself never does, whenever it is brought. The limit: if the clock of the machine that records
 runs 3 seconds slow, an event recorded within 3 seconds after the dead letter counts as old, and waits for the next event, a start or an operator.
 
 An operator can throw one
