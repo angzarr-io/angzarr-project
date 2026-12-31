@@ -29,7 +29,7 @@ Feature: Stopping - an application serves the calls it accepted, and takes no ne
     And the "order" component has been asked to stop
     When a second caller sends another AddItem command for "order" "order-1" through Handle and waits for the answer
     Then the first caller is answered accepted, its ItemAdded event persisted at sequence 3
-    And the second caller is answered UNAVAILABLE with reason ANGZARR_REASON_COMPONENT_STOPPED and arg component "order"
+    And the second caller is answered UNAVAILABLE with reason ANGZARR_REASON_COMPONENT_STOPPED and arg aggregate "order"
     And business code is invoked for the first AddItem command only
     And the "order" component stops once its inbox is empty
 

@@ -155,7 +155,7 @@ Feature: Commands and facts - what is recorded, and what the sender is told
       | trouble                                           | message                       | error                                                                       |
       | the business process of "order" cannot be reached | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_HANDLER_UNAVAILABLE                  |
       | the business process of "order" cannot be reached | a RecordShipmentDispatch fact | UNAVAILABLE with reason ANGZARR_REASON_HANDLER_UNAVAILABLE                  |
-      | the upcaster of "order" cannot be reached         | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_UPCASTER_UNAVAILABLE, naming component "order" |
+      | the upcaster of "order" cannot be reached         | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_UPCASTER_UNAVAILABLE, naming aggregate "order" |
 
   @C-1714
   Scenario Outline: A crash is alerted each time, though sending the same again may help

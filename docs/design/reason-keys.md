@@ -86,6 +86,9 @@ generated from it, as options.proto's options are read).
   - A key whose answerers differ declares every name any of them gives
     (the key's section says which gives which), and an answer gives none
     it does not declare.
+  - An aggregate is named by `aggregate`, the name of its streams, which a
+    sender uses too; any other component by `component`, its own name. A key
+    that either may be behind declares both, and an answer gives one.
   - A `cause` arg flattens a wrapped key and its args as `cause` and
     `cause.<arg>` ([diagnostics.md](diagnostics.md) §5). `cause` stands
     for itself and the `cause.<arg>` names it flattens to; no other
@@ -262,8 +265,8 @@ for a component not registered there is refused so too, at start
 
 ### 9.4 `ANGZARR_REASON_UPCASTER_OTHER_AGGREGATE`
 
-The upcaster registered for a component (`component`) upcasts another component's
-payloads (`upcaster`, the component it names). Refused at registration, and nothing is
+The upcaster registered for an aggregate (`aggregate`, the name of its streams)
+upcasts another aggregate's payloads (`upcaster`, the one it names). Refused at registration, and nothing is
 registered (decision 14.65).
 
 ### 9.5 `ANGZARR_REASON_REMOTE_SOURCE`
@@ -375,9 +378,9 @@ or STORE_UNREADABLE condition, which changes neither readiness nor liveness
 
 ### 10.10 `ANGZARR_REASON_UPCASTER_UNAVAILABLE`
 
-The upcaster sidecar that the coordinator of `component` upcasts through (decision
-14.39) is configured but could not be reached, broke off its call, or answered under a
-retryable status (`cause`): the coordinator delivers nothing it would have
+An upcaster sidecar (decision 14.39) is configured but could not be reached, broke off its call, or answered under a
+retryable status (`cause`). It is an aggregate's (`aggregate`), or an event
+handler's own (`component`; §4). The coordinator delivers nothing it would have
 to upcast, stays ready, and reports
 `RUNTIME_CONDITION_UPCASTER_UNAVAILABLE` (`docs/design/upcasting.md` §5;
 decision 14.164). A
@@ -390,9 +393,10 @@ retryable. (Decision 14.51.)
 
 ### 10.11 `ANGZARR_REASON_PROGRAM_VERSION_MISMATCH`
 
-A handler's answer (io.angzarr.component.v1.HandleResponse) whose
+An answer of an aggregate (`aggregate`), an
+io.angzarr.component.v1.HandleResponse, whose
 program_version (`reported`, an empty one included) is not the version the
-component registered (`registered`: its ComponentDescriptor.program_version).
+aggregate registered (`registered`: its ComponentDescriptor.program_version).
 Bug, fatal (decision 14.37): refused and nothing persisted; a caller of
 Handle or HandleSync is answered it, a reaction delivery
 dead-lettered with it as its dead letter's reason, and an alert raised
@@ -442,7 +446,7 @@ lists with no aggregate to upcast is refused this key too
 
 ### 10.17 `ANGZARR_REASON_STATE_TYPE_MISMATCH`
 
-An aggregate's answer whose state (`state_type`, the name its type URL ends
+An answer of an aggregate (`aggregate`) whose state (`state_type`, the name its type URL ends
 in) is not the type it registered (`registered`, its
 StateDescriptor.type_name): its snapshots would never be offered back to
 it. Bug, fatal (decision 14.37): refused, nothing persisted; a caller of
@@ -557,8 +561,8 @@ passed. Readiness (`docs/design/upcasting.md` §8; decision 14.155).
 
 ### 10.37 `ANGZARR_REASON_COMPONENT_BUSY`
 
-A call that finds the inbox of a component (`component`, its registered name)
-full. A component's coordinator holds a bounded number of calls waiting to
+A call that finds the inbox of an aggregate (`aggregate`) or another component
+(`component`; §4) full. A component's coordinator holds a bounded number of calls waiting to
 start, and a call that finds no room is answered at once, never queued and
 never blocked. Nothing ran and nothing was written. UNAVAILABLE, bug,
 retryable (decision 14.37): the caller resends under its retry cap with
@@ -572,8 +576,8 @@ events wait on the bus. (Decision 14.156.)
 
 ### 10.38 `ANGZARR_REASON_COMPONENT_STOPPED`
 
-A call to a component (`component`, its registered name) that has
-stopped, or whose stop has been requested. The calls already accepted
+A call to an aggregate (`aggregate`) or another component (`component`; §4)
+that has stopped, or whose stop has been requested. The calls already accepted
 into its inbox when the stop is requested are served before it stops
 (the owner's ruling Q16, 2026-12-12); only a call arriving after the
 request is answered this key. Nothing ran and nothing was written.
@@ -940,8 +944,9 @@ in every build.
 
 ### 10.84 `ANGZARR_REASON_WRITE_TOO_LARGE`
 
-A write to `stream` that is larger than the store takes, made of what a
-component (`component`) answered or, an ingester, handed in; `cause` is the store's own code
+A write to `stream` that is larger than the store takes, made of what an
+aggregate (`aggregate`) or another component (`component`; §4) answered or, an
+ingester, handed in; `cause` is the store's own code
 ([health.md](health.md) §5; decision 14.189). INTERNAL, bug, fatal: the same
 write is refused every time, so it is never retried and nothing of it lands.
 An aggregate's is answered to its caller; a message an event handler sent leaves

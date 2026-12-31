@@ -165,10 +165,11 @@ enum AngzarrReason {
     grpc_status: INTERNAL
   }];
   // Raised by the component host, as a refusal to start.
-  // The upcaster registered for a component (`component`) upcasts another
-  // component's payloads (`upcaster`, the component it names). docs/design/reason-keys.md §9.4.
+  // The upcaster registered for an aggregate (`aggregate`, the name of its
+  // streams) upcasts another aggregate's payloads (`upcaster`, the one it
+  // names). docs/design/reason-keys.md §9.4.
   ANGZARR_REASON_UPCASTER_OTHER_AGGREGATE = 15 [(reason) = {
-    args: ["component", "upcaster"]
+    args: ["aggregate", "upcaster"]
     grpc_status: INTERNAL
   }];
   // Raised by the component host, as a refusal to start.
@@ -226,19 +227,20 @@ enum AngzarrReason {
     grpc_status: UNAVAILABLE
   }];
   // Raised by the coordinator.
-  // The upcaster that the coordinator of `component` upcasts through could not
-  // be reached, or answered a retryable status. docs/design/reason-keys.md
+  // The upcaster of an aggregate (`aggregate`, the name of its streams) or an
+  // event handler's own (`component`, the handler's name) could not be
+  // reached, or answered a retryable status. docs/design/reason-keys.md
   // §10.10.
   ANGZARR_REASON_UPCASTER_UNAVAILABLE = 23 [(reason) = {
-    args: ["component", "cause"]
+    args: ["aggregate", "component", "cause"]
     grpc_status: UNAVAILABLE
   }];
   // Raised by the coordinator.
-  // A handler's answer whose program_version (`reported`) is not the version
-  // the component registered (`registered`). docs/design/reason-keys.md
+  // An aggregate's answer whose program_version (`reported`) is not the
+  // version it registered (`registered`). docs/design/reason-keys.md
   // §10.11.
   ANGZARR_REASON_PROGRAM_VERSION_MISMATCH = 24 [(reason) = {
-    args: ["stream", "component", "registered", "reported"]
+    args: ["stream", "aggregate", "registered", "reported"]
     grpc_status: INTERNAL
   }];
   // Raised by the coordinator.
@@ -267,7 +269,7 @@ enum AngzarrReason {
   // An aggregate's answer whose state (`state_type`) is not the type it
   // registered (`registered`). docs/design/reason-keys.md §10.17.
   ANGZARR_REASON_STATE_TYPE_MISMATCH = 28 [(reason) = {
-    args: ["stream", "component", "registered", "state_type"]
+    args: ["stream", "aggregate", "registered", "state_type"]
     grpc_status: INTERNAL
   }];
   // Raised by the coordinator.
@@ -379,18 +381,21 @@ enum AngzarrReason {
     readiness: {}
   }];
   // Raised by the coordinator.
-  // A call to `component`, which has as many under way as it has room for:
-  // turned away at once; nothing ran. docs/design/reason-keys.md §10.37.
+  // A call to an aggregate (`aggregate`, the name of its streams) or another
+  // component (`component`, its own name) that has as many under way as it has
+  // room for: turned away at once; nothing ran. docs/design/reason-keys.md
+  // §10.37.
   ANGZARR_REASON_COMPONENT_BUSY = 43 [(reason) = {
-    args: ["component"]
+    args: ["aggregate", "component"]
     grpc_status: UNAVAILABLE
   }];
   // Raised by the coordinator.
-  // A call to `component` arriving once it has stopped, or after its stop
-  // was requested; the calls it had accepted are served. Nothing ran.
-  // docs/design/reason-keys.md §10.38.
+  // A call to an aggregate (`aggregate`, the name of its streams) or another
+  // component (`component`, its own name) arriving once it has stopped, or
+  // after its stop was requested; the calls it had accepted are served. Nothing
+  // ran. docs/design/reason-keys.md §10.38.
   ANGZARR_REASON_COMPONENT_STOPPED = 44 [(reason) = {
-    args: ["component"]
+    args: ["aggregate", "component"]
     grpc_status: UNAVAILABLE
   }];
   // Raised by the coordinator (its gRPC server, cutting a call at its
@@ -824,11 +829,12 @@ enum AngzarrReason {
   }];
   // Raised by the coordinator.
   // A write to `stream` larger than the store takes (`cause`, the store's
-  // own code), made of what a component (`component`) answered: its bug,
+  // own code), made of what an aggregate (`aggregate`, the name of its
+  // streams) or another component (`component`, its own name) gave: its bug,
   // and the write is never retried. docs/design/reason-keys.md §10.84;
   // docs/design/health.md §5 (decision 14.189).
   ANGZARR_REASON_WRITE_TOO_LARGE = 96 [(reason) = {
-    args: ["component", "stream", "cause"]
+    args: ["aggregate", "component", "stream", "cause"]
     grpc_status: INTERNAL
   }];
   // Raised by the coordinator.

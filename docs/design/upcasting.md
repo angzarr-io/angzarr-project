@@ -124,7 +124,7 @@ old `[proposed]`. The coordinator reports `RUNTIME_CONDITION_UPCASTER_UNAVAILABL
 ready; a caller and a query that
 meet such a payload are answered
 UNAVAILABLE ANGZARR_REASON_UPCASTER_UNAVAILABLE (retryable; args
-component, cause; decision 14.51); an event handler's event waits, with what
+aggregate or component, cause; decision 14.51); an event handler's event waits, with what
 follows it in its stream, and leaves no dead letter (BUS-AWAY-001). A
 rule that fails (an error status that the upcaster itself answers, or a
 finished answer whose
