@@ -423,17 +423,17 @@ class CheckReasonKeysTest(unittest.TestCase):
             # own name: each under an argument of its own
             "ANGZARR_REASON_HANDLER_UNAVAILABLE": (
                 "UNAVAILABLE",
-                ["stream", "named_by", "aggregate", "component", "cause"],
+                ["stream", "name", "aggregate", "component", "cause"],
             ),
             # So too for whose upcaster is away, and for who answered or handed
             # in what the store does not take
             "ANGZARR_REASON_UPCASTER_UNAVAILABLE": (
                 "UNAVAILABLE",
-                ["named_by", "aggregate", "component", "cause"],
+                ["name", "aggregate", "component", "cause"],
             ),
             "ANGZARR_REASON_WRITE_TOO_LARGE": (
                 "INTERNAL",
-                ["named_by", "aggregate", "component", "stream", "cause"],
+                ["name", "aggregate", "component", "stream", "cause"],
             ),
             # Only an aggregate's answer is refused for these
             "ANGZARR_REASON_PROGRAM_VERSION_MISMATCH": (
@@ -448,8 +448,8 @@ class CheckReasonKeysTest(unittest.TestCase):
             "ANGZARR_REASON_STREAM_ENDED": ("FAILED_PRECONDITION", ["stream"]),
             # 14.156: a busy or stopped component, and a passed deadline,
             # answered alike by every runtime
-            "ANGZARR_REASON_COMPONENT_BUSY": ("UNAVAILABLE", ["named_by", "aggregate", "component"]),
-            "ANGZARR_REASON_COMPONENT_STOPPED": ("UNAVAILABLE", ["named_by", "aggregate", "component"]),
+            "ANGZARR_REASON_COMPONENT_BUSY": ("UNAVAILABLE", ["name", "aggregate", "component"]),
+            "ANGZARR_REASON_COMPONENT_STOPPED": ("UNAVAILABLE", ["name", "aggregate", "component"]),
             "ANGZARR_REASON_DEADLINE_PASSED": ("DEADLINE_EXCEEDED", ["deadline"]),
             # 14.160: one key for a payload that does not decode, whatever
             # held it, DATA_LOSS for every kind
