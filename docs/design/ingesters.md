@@ -167,7 +167,7 @@ pod can move a feed (C-2519).
 
 **A bad fact is mended by a release of the aggregate, not of the ingester.** The source was
 told that the record is done, and the fact stands as it was handed in. If its aggregate fails
-on it, it goes on the DLQ, at once for a bug or after a third crash, with an alert; what may pass has it wait. The
+on it, it goes on the DLQ, at once for a bug or after as many crashes as the platform sets, with an alert; what may pass has it wait. The
 feed's later facts wait behind it, for the sake of the order; those of a source without a
 place wait only where they are for the same stream. Taking in goes on, so the buffer grows
 meanwhile. The fact is given again before the feed's next one, or when an operator puts it

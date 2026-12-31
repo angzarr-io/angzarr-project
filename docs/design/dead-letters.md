@@ -40,7 +40,8 @@ over: its first message starts it, and its logic decides.
 Never on the DLQ:
 
 - an event whose failure may pass, however long that takes: it waits, and is tried
-  until it is handled (`@BUS-STUCK-002`);
+  until it is handled (`@BUS-STUCK-002`). A crash is such a failure until it has come as
+  often as the platform sets; with 0 it always is;
 
 - a client's command or fact: the client is answered a status and tries again
   (`@AGG-FAIL-001`);
@@ -62,7 +63,7 @@ Never on the DLQ:
   handler          the registered name of the handler that failed
   handler_kind     its kind
   rejected_events  the event itself, with its stream
-  failures         how often it failed, every try counted
+  failures         how often it crashed or failed for good; what failed in passing is not counted
   first, latest    when it failed the first time and the latest, and why
 ```
 

@@ -63,7 +63,7 @@ Feature: Business logic in another process - given each thing in a call of its o
   @parked
   @C-2362
   Scenario Outline: An event whose call breaks off alone is given again, and that was one try
-    Given <handler> of aggregate "order", its business logic running <logic runs>, set to three tries
+    Given <handler> of aggregate "order", its business logic running <logic runs>, set to three crashes
     When order "order-1" records OrderPlaced, and the call that gives it to <handler>, the only one open, breaks off before it is answered
     Then that counts as one failed try, and the position of <handler> does not pass the event
     And however long the logic then stays away, no further try is counted and no dead letter is written
@@ -82,8 +82,8 @@ Feature: Business logic in another process - given each thing in a call of its o
 
   @parked
   @C-2378
-  Scenario Outline: An event that ends its logic's process each time goes on the DLQ after the few tries
-    Given <handler> of aggregate "order", its business logic running <logic runs>, set to three tries, and started again whenever it ends
+  Scenario Outline: An event that ends its logic's process each time goes on the DLQ once it has done so as often as the platform sets
+    Given <handler> of aggregate "order", its business logic running <logic runs>, set to three crashes, and started again whenever it ends
     And its process ends each time it is given the OrderPlaced event of order "order-1"
     When order "order-1" and order "order-2" each record OrderPlaced
     Then <handler> is given the event of order "order-1" alone three times, each once its logic is back, and then no more
@@ -113,9 +113,9 @@ Feature: Business logic in another process - given each thing in a call of its o
 
   @parked
   @C-2382
-  Scenario Outline: An old event that ends its upcaster's process each time goes on the DLQ after the few tries
+  Scenario Outline: An old event that ends its upcaster's process each time goes on the DLQ once it has done so as often as the platform sets
     # Proposed.
-    Given the projector "OrderSummary" of aggregate "order", set to three tries, whose upcaster, running <upcaster runs>, is started again whenever it ends
+    Given the projector "OrderSummary" of aggregate "order", set to three crashes, whose upcaster, running <upcaster runs>, is started again whenever it ends
     And the upcaster's process ends each time it is given the old form of the OrderPlaced event of order "order-1"
     When order "order-1" has that event to be handled
     Then the upcaster is given it three times, each once it is back, and then no more
@@ -219,7 +219,7 @@ Feature: Business logic in another process - given each thing in a call of its o
   @parked
   @C-2439
   Scenario Outline: The event that ends the process is found, and those beside it lose nothing
-    Given <handler> of aggregate "order", its business logic running <logic runs>, set to three tries, and started again whenever it ends
+    Given <handler> of aggregate "order", its business logic running <logic runs>, set to three crashes, and started again whenever it ends
     And its process ends each time it is given the OrderPlaced event of order "order-1"
     When orders "order-1" to "order-5" each record OrderPlaced, and the process ends while all five events are open
     Then that counts as a try of none of them, and an alert names all five
@@ -268,7 +268,7 @@ Feature: Business logic in another process - given each thing in a call of its o
   @parked
   @C-2442
   Scenario Outline: An event that was alone when its process was stopped from outside loses one try, and is then handled
-    Given the projector "OrderSummary" of aggregate "order", its business logic running <logic runs>, set to three tries
+    Given the projector "OrderSummary" of aggregate "order", its business logic running <logic runs>, set to three crashes
     When its process is stopped from outside while the OrderPlaced event of order "order-1" is the only thing open, and is started again
     Then that counted as one failed try, and "OrderSummary" handles the event, with no dead letter written
 
@@ -295,7 +295,7 @@ Feature: Business logic in another process - given each thing in a call of its o
   @parked
   @C-2444
   Scenario Outline: A crash with several events open does not count towards the suspension of the handler
-    Given the projector "OrderSummary" of aggregate "order", its business logic running <logic runs>, its platform setting three
+    Given the projector "OrderSummary" of aggregate "order", its business logic running <logic runs>, its platform setting three streams, and set to three crashes
     And its process ends each time it is given the OrderPlaced event of <culprits>
     When orders "order-1" to "order-5" each record OrderPlaced, and the process ends while all five events are open
     Then "OrderSummary" is not suspended by that crash
@@ -343,7 +343,7 @@ Feature: Business logic in another process - given each thing in a call of its o
   @parked
   @C-2447
   Scenario Outline: Old events beside the one that ends the upcaster's process lose nothing
-    Given the projector "OrderSummary" of aggregate "order", set to three tries, whose upcaster, running <upcaster runs>, is started again whenever it ends
+    Given the projector "OrderSummary" of aggregate "order", set to three crashes, whose upcaster, running <upcaster runs>, is started again whenever it ends
     And the upcaster's process ends each time it is given the old form of the OrderPlaced event of order "order-1"
     When it ends while old events of orders "order-1" to "order-5" are open there
     Then the events of orders "order-2" to "order-5" are handled, with no failure counted

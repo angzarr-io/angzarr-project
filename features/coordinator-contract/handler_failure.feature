@@ -137,20 +137,25 @@ Feature: Handler failure - what follows when an event handler fails
       | in another process | the in-process bus |
 
   @BUS-STUCK-002
-  Rule: A permanent failure puts its event on the DLQ at once, a crash after three; a failure that can pass never does, and its event is tried until it is handled
+  Rule: A permanent failure puts its event on the DLQ at once, a crash only once it has come as often as the platform sets; any other failure never does, and its event is tried until it is handled
 
-    Repeating a permanent failure repeats its harm, for nothing, and an event
-    that takes its logic down each time must end somewhere. Whatever else
-    fails passes, and then nobody should have to put it right: the logic or
-    the target says "unavailable", gives no answer in time, loses its race,
-    does not let angzarr in. The same holds for the handler's own failure and
-    for that of the target of a message it sent; a target whose logic was not
-    given the message is away: BUS-AWAY-001. An exception that nobody caught
-    is a crash, and so is a call that breaks off, since nobody can tell the two
-    apart. A failure that nothing explains is a permanent one, and so is code
-    that is not written yet: GEN-ANSWER-003. Three is the platform's to change.
+    # The title is [proposed].
+    Repeating a permanent failure repeats its harm, for nothing. Whatever else
+    fails is tried again: the logic or the target says "unavailable", gives no
+    answer in time, loses its race, does not let angzarr in, or crashes. The
+    same holds for the handler's own failure and for that of the target of a
+    message it sent; a target whose logic was not given the message is away:
+    BUS-AWAY-001. An exception that nobody caught is a crash, and so is a call
+    that breaks off, since nobody can tell the two apart. A crash may pass, as
+    when memory was short, but one that comes 16 times, which takes about 13
+    minutes, will hardly: then the event is put on the DLQ. The number is the
+    platform's to change, and with 0 the event stays with the bus, however
+    often it crashes. The crashes of an event need not follow one another, and
+    are counted in memory: a restart begins anew. An event that is on the DLQ
+    already is there again with the next crash. A failure that nothing explains
+    is a permanent one, and so is code that is not written yet: GEN-ANSWER-003.
     The cost: a fault that calls itself passing shows only in the alerts and
-    the measures. If the logic ends the whole process, no dead letter
+    the measures. If the logic ends the whole program, no dead letter
     can be saved, and the next start brings the event again: C-1715.
     A message to a stream that is over leaves a dead letter at once too, but
     holds nothing up: BUS-STUCK-008. What a waiting stream costs the others,
@@ -199,8 +204,9 @@ Feature: Handler failure - what follows when an event handler fails
 
   @handler_failure
   @C-2610
-  Scenario Outline: An event whose handling crashes three times goes on the DLQ
-    Given <who crashes> each time over the OrderPlaced event of order "order-1"
+  Scenario Outline: An event whose handling crashes as often as the platform sets goes on the DLQ
+    Given an application set to three crashes
+    And <who crashes> each time over the OrderPlaced event of order "order-1"
     When order "order-1" and order "order-2" each record OrderPlaced
     Then the event of order "order-1" is tried three times, with a pause before each further try, and then no more
     And one dead letter holds it, with the crash as its reason, counting three failures, and an alert is raised
@@ -218,7 +224,7 @@ Feature: Handler failure - what follows when an event handler fails
   @handler_failure
   @C-2611
   Scenario Outline: Only crashes count towards the dead letter
-    Given the projector "OrderSummary", which crashed twice on the OrderPlaced event of order "order-1"
+    Given the projector "OrderSummary", set to three crashes, which crashed twice on the OrderPlaced event of order "order-1"
     When it <does then> for an hour, and after that can handle the event
     Then it handles the event, and no dead letter is written
 
@@ -235,23 +241,44 @@ Feature: Handler failure - what follows when an event handler fails
   @C-2612
   Scenario: A restart forgets how often an event has crashed its handler
     # The count is in memory alone, so each copy of a handler has its own.
-    Given the projector "OrderSummary", which crashed twice on the OrderPlaced event of order "order-1"
+    Given the projector "OrderSummary", set to three crashes, which crashed twice on the OrderPlaced event of order "order-1"
     When its program is started again, and "OrderSummary" crashes on that event each time
     Then a dead letter holds the event after three more crashes, counting three failures
 
   @handler_failure
   @C-2256
-  Scenario Outline: An event is given up after three crashes, unless the platform says otherwise
+  Scenario Outline: An event that crashes its handler is given up after 16 crashes, or after as many as the platform sets
     Given an application whose platform <setting>, with <handler> of aggregate "order" that crashes on every event
     When order "order-1" records OrderPlaced
     Then <handler> is handed the event <times>, and then one dead letter holds it
 
     Examples:
-      | handler                       | setting                  | times       |
-      | the projector "OrderSummary"  | names no number of tries | three times |
-      | the projector "OrderSummary"  | sets the tries to five   | five times  |
-      | the policy "OrderToInventory" | names no number of tries | three times |
-      | the reactor "ShipmentBooker"  | names no number of tries | three times |
+      | handler                       | setting                    | times      |
+      | the projector "OrderSummary"  | names no number of crashes | 16 times   |
+      | the projector "OrderSummary"  | sets the crashes to five   | five times |
+      | the policy "OrderToInventory" | names no number of crashes | 16 times   |
+      | the reactor "ShipmentBooker"  | names no number of crashes | 16 times   |
+
+  @handler_failure
+  @C-2616
+  Scenario: With a number of 0, an event that crashes its handler is never given up
+    Given an application whose platform sets the crashes to 0, with a projector "OrderSummary" of aggregate "order" that crashes on the OrderPlaced event of order "order-1"
+    When order "order-1" records OrderPlaced, and a day passes
+    Then "OrderSummary" is still handed the event again and again, no dead letter is written, and an alert is raised
+    When "OrderSummary" crashes on it no longer
+    Then it handles the event, with no later event of the order needed
+
+  @handler_failure
+  @C-2617
+  Scenario Outline: A number of crashes that means nothing is refused
+    Given the platform sets the crashes to <number>
+    When it starts the application
+    Then the start fails, and the platform is told which setting is wrong, and why
+
+    Examples:
+      | number |
+      | -1     |
+      | many   |
 
   @handler_failure
   @C-1715
@@ -306,10 +333,10 @@ Feature: Handler failure - what follows when an event handler fails
   @handler_failure
   @parked
   @C-2455
-  Scenario Outline: A command that brings its target down each time is given up after three crashes, though the target is away in between
-    # A target that is away costs no try, but nor does it wipe out those made: else the
+  Scenario Outline: A command that brings its target down each time is given up after as many crashes as the platform sets, though the target is away in between
+    # A target that is away is no crash, but nor does it wipe out those counted: else the
     # event would go round for ever, and take the target down each time.
-    Given a policy "OrderToInventory" of "order" that answers OrderPlaced with a ReserveStock command for "inventory" "inv-7"
+    Given a policy "OrderToInventory" of "order", set to three crashes, that answers OrderPlaced with a ReserveStock command for "inventory" "inv-7"
     And <what ends> ends each time it is given that command, is away for a minute, and is then started again
     When order "order-1" records OrderPlaced
     Then "inventory" is given the command three times in all, and no more
@@ -656,7 +683,8 @@ Feature: Handler failure - what follows when an event handler fails
     repeat a wrong act without end. After an outage nobody is needed. The
     suspension is like an operator's (BUS-STUCK-004). It does not matter
     whether the handler or the target of its message failed. A stream counts until
-    its failed event is handled. A dead letter that a target's stream being over
+    its failed event is handled; one on which it crashes counts from when its
+    event is on the DLQ (BUS-STUCK-002). A dead letter that a target's stream being over
     left stops no stream, and does not count (BUS-STUCK-008). A stream that was
     deleted does not count, not even
     if the handler fails on the delete. After a resume only streams that stop
@@ -673,10 +701,10 @@ Feature: Handler failure - what follows when an event handler fails
     And after a restart "OrderSummary" is still suspended
 
     Examples:
-      | number                       | failure         | last |
-      | its platform setting none    | fails INTERNAL  | 128  |
-      | its platform setting none    | crashes         | 128  |
-      | its platform setting three   | fails INTERNAL  | 3    |
+      | number                                                 | failure        | last |
+      | its platform setting none                              | fails INTERNAL | 128  |
+      | its platform setting none, but one crash as the number | crashes        | 128  |
+      | its platform setting three                             | fails INTERNAL | 3    |
 
   @handler_failure
   @C-1723

@@ -108,8 +108,8 @@ status alone decides an error's class, one of four (decision 14.37):
               retries nothing). A client's message is not
               retried on its behalf (AGG-FAIL-001). An event handler's own
               step, and a command or fact it sent, are tried until they
-              succeed; only a crash is counted, and the third leaves a
-              dead letter (below). An event
+              succeed; only a crash is counted, and leaves a dead
+              letter once there were as many as the platform sets (below). An event
               handler's event that has to wait for an upcaster or a target
               that is away has not failed, and leaves no dead letter
               (BUS-AWAY-001). Every
@@ -139,7 +139,7 @@ nothing has failed. The bus tries again until the target is back, however long t
 takes, with alerts ([bus-interface.md](bus-interface.md) §2.2).
 
 **One that its target was given and failed on** has its event wait as well if the cause may
-pass, and the handler is asked again at each try (BUS-ORDER-002). For a bug at once, and after a third crash, the event
+pass, and the handler is asked again at each try (BUS-ORDER-002). For a bug at once, and after as many crashes as the platform sets, the event
 goes on the DLQ, with an alert (BUS-STUCK-002). When it is then given again: BUS-STUCK-009. The event that
 caused it stays unhandled meanwhile ([policies.md](policies.md) §5).
 
@@ -155,7 +155,7 @@ caused it stays unhandled meanwhile ([policies.md](policies.md) §5).
   event waits         answered another retryable status; a lost race at the
                       race re-run cap (§4). No dead letter.
   A crash, counted    the destination was given it, and crashed or broke off:
-                      the third leaves a dead letter.
+                      so many as the platform sets leave a dead letter.
   The destination's   INTERNAL, UNKNOWN, DATA_LOSS or UNIMPLEMENTED under any key but
   bug                 the message's own badness below: not sent again,
                       but a dead letter at once (BUS-STUCK-002).

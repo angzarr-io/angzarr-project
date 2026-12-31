@@ -17,7 +17,6 @@ Feature: Event receiver - one coordinator for every event handler
   @BUS-ORDER-002
   Rule: A handler is given an event again only if its handling was not saved as finished; the messages of its answer are then sent again under the same ids
 
-    # The title is [proposed].
     Business code need not ask "have I seen this?", except about an outside
     effect that a crash, or a failure after it, may repeat. A replay that an
     operator asks for is not covered here. Who had a message already knows it by

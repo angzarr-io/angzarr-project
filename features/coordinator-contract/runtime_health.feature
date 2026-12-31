@@ -243,7 +243,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   @parked
   @C-2469
   Scenario Outline: Logic that ends its process takes nothing else down, if that process is its own
-    Given a projector "OrderSummary" of aggregate "order", set to three tries, running <logic runs>, whose logic ends that process at the OrderPlaced event of order "order-1"
+    Given a projector "OrderSummary" of aggregate "order", set to three crashes, running <logic runs>, whose logic ends that process at the OrderPlaced event of order "order-1"
     When order "order-1" records OrderPlaced, while no other event is open there
     Then "OrderSummary" is handed it three times in all, and then one dead letter holds it, and an alert is raised
     And meanwhile the application answers commands, and its other handlers go on

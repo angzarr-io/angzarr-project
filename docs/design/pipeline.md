@@ -278,7 +278,8 @@ unavailable, or the race re-run cap was reached) is answered a status: its
 sender SHOULD retry, and the coordinator logs enough to diagnose each failure.
 Angzarr dead-letters no fact a caller sends and keeps no state about one it
 did not record (decision 14.120). A fact an event handler sent has its
-event wait and be handed again until the fact is recorded, and dead-lettered for a bug or a third crash ([command-handling.md](command-handling.md)
+event wait and be handed again until the fact is recorded, and dead-lettered for a bug, or for as many
+crashes as the platform sets ([command-handling.md](command-handling.md)
 §3). One answered
 ANGZARR_REASON_STREAM_ENDED or ANGZARR_REASON_STREAM_DELETED has its event
 dead-lettered at once, and the handler goes on; one

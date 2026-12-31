@@ -205,7 +205,7 @@ no status shows them.
 A status answered to Record is not a refusal: the fact was not recorded. Its
 sender retries, and the coordinator logs the failure (decision 14.120). A fact
 has the event that led to it dead-lettered only when an event handler sent it: at once for a bug, after
-a third crash, never for what may pass ([command-handling.md](command-handling.md) §3).
+as many crashes as the platform sets, never for what may pass ([command-handling.md](command-handling.md) §3).
 
 ## 7. What the coordinator builds from an answer
 
@@ -311,7 +311,7 @@ sent it gives no business answer.
 
 **An event that ends the logic's process each time** (a
 [poison message](https://learn.microsoft.com/en-us/dotnet/framework/wcf/feature-details/poison-message-handling))
-is given again each time the process is back, and is on the DLQ after the third crash.
+is given again each time the process is back, and is on the DLQ after as many crashes as the platform sets, 16 unless it says otherwise.
 
 **Several events open when the process ends** (BUS-STUCK-007; rulings 665 and 668). Which of them
 ended it cannot be seen, so none loses a try, and an alert names them all. Once the logic is back, these are given

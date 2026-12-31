@@ -547,7 +547,7 @@ message AngzarrDeadLetter {
   string handler = 2; // The registered name of the handler that failed
   ComponentKind handler_kind = 3;
   EventBook rejected_events = 4; // The event itself, with its stream; unset for an ingester
-  // How often it failed, every try counted.
+  // How often it crashed or failed for good; what failed in passing is not counted.
   uint32 failures = 5;
   DeadLetterFailure first = 6;
   DeadLetterFailure latest = 7;

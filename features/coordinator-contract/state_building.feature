@@ -139,7 +139,7 @@ Feature: State - what business logic decides on
   Scenario Outline: A handler's message whose event the state cannot take leaves the event that led to it on the DLQ
     Given order "order-1" holds OrderCreated and ItemAdded "apple"
     And business logic answers <message> with a DiscountApplied, and <trouble> when it applies the DiscountApplied
-    And the policy "ShipmentToOrder" of aggregate "shipping", set to three tries, answers ShipmentDelayed with <message> for order "order-1"
+    And the policy "ShipmentToOrder" of aggregate "shipping", set to three crashes, answers ShipmentDelayed with <message> for order "order-1"
     When shipping "ship-1" records ShipmentDelayed
     Then order "order-1" holds OrderCreated and ItemAdded "apple", and nothing more
     And the message was decided <times>, and one dead letter of "ShipmentToOrder" holds the ShipmentDelayed event, with <reason>

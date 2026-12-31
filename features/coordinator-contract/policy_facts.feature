@@ -101,7 +101,7 @@ Feature: When an event counts as handled, for the messages a policy answers
   @handler_failure
   @C-1487
   Scenario Outline: A message to a stream that is over leaves a dead letter at once, and holds nothing up
-    Given <handler> of aggregate "order", set to three tries, and the "inventory" stream "inv-7", which was <over>
+    Given <handler> of aggregate "order", and the "inventory" stream "inv-7", which was <over>
     And order "order-1" records OrderPlaced and then OrderConfirmed, and <handler> answers OrderPlaced with a <message> for "inv-7"
     When <handler> is handed the events of order "order-1"
     Then the <message> is sent once, and one dead letter of <handler> holds the OrderPlaced event, with reason <reason> naming "inventory" "inv-7", and an alert is raised once

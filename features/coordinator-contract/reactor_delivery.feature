@@ -187,7 +187,7 @@ Feature: A reactor asks before it acts
   @reactor_delivery
   @C-2438
   Scenario Outline: A dead letter of an act that gave no answer is tried once the act can no longer be going on
-    Given "ShipmentBooker", fed over <event bus>, a broker, had the call for the order's "OrderPlaced" break off a third time while it booked, and the event left a dead letter at once
+    Given "ShipmentBooker", fed over <event bus>, a broker, had the call for the order's "OrderPlaced" break off while it booked, as often by now as its platform sets, and the event left a dead letter at once
     When <something new> while that booking may still be going on
     Then "ShipmentBooker" is asked nothing, no try is counted, and the dead letter stays as it was
     When the booking can no longer be going on

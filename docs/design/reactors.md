@@ -296,7 +296,7 @@ stream that has only a start is still new to the reactor (event-receivers.md §1
 - **An effect that gave no answer** has failed as any (BUS-STUCK-002): a call that broke off is a
   counted crash, one given up at its limit is not. But the next try, this copy's own too, waits until the start has run out: up to 70 seconds. The event is given back
   meanwhile, and the copy remembers in memory how often it crashed `[proposed]`.
-  After the third crash the dead letter is written at once, and the start stays beside it. So a
+  After as many crashes as the platform sets the dead letter is written at once, and the start stays beside it. So a
   dead letter that is put back, or a new event of the stream, before the start has run out finds it: nothing
   is asked, no try is counted, and the dead letter stays as it is. The broker brings the stream's events again, and once
   the start has run out the verdict is asked, with nothing more for the operator to do.

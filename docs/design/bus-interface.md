@@ -279,13 +279,13 @@ tries each call once. If that fails, the stream is held and its place is free at
 | The failure, the handler's own or its message's target's | What follows |
 |---|---|
 | it may pass: "unavailable", no answer in time, a lost race, angzarr not let in (`UNAUTHENTICATED`) | the stream is tried again until the event is handled; no dead letter |
-| a crash, or a call that broke off | counted; the third one on an event leaves a dead letter. The number is the host's, one setting for the application |
+| a crash, or a call that broke off | tried again likewise, but counted: after 16 crashes on one event, or as many as the host sets for the application, a dead letter; with 0 never. A component in a pod of its own has its own number |
 | any other, code that is not written yet among them (GEN-ANSWER-003) | a dead letter at once |
 
 The pauses are 1 s at first, each 1.6 times the last, at most 120 s, a fifth of each at random,
 the host's to override. They begin anew once the event is handled. The crashes and the pause are
 remembered in memory: a start begins both anew, and each copy counts for itself. An alert is raised at each
-failed try from the third on, and with each dead letter. Logic in the
+failed try from the third on, a number that nobody sets `[proposed]`, and with each dead letter. An event that has its dead letter already is counted on it at the next crash. Logic in the
 application's own process that does not answer keeps its stream until the call has ended.
 
 A transport is told "again later" (§2). The dead letter is angzarr's own, whatever
@@ -1084,7 +1084,7 @@ earlier `Bus`, or the distributed design as written), and why:
 | Gaps and redelivery | evented | it repaired a gap by reading the store when a pushed book arrived past its position (`RepairSequencing`), as the bus does (§16.4) |
 | Positions | the distributed design | a checkpoint per (handler, stream) in `Processed` (decision 14.68), as evented did per root; one number, with no set of what is handled above it (§12) |
 | A policy's commit | the distributed design | evented's mark-before-route lost outputs. The bus moves the position only once it has taken every output (§5): answered, or saved in the position's own write |
-| Retry and dead letters | the distributed design | status classes: a bug leaves a dead letter at once, a crash after three, and a passing failure none; each alerts (command-handling.md §3, §6); evented retried without bound and without saying so |
+| Retry and dead letters | the distributed design | status classes: a bug leaves a dead letter at once, a crash after as many as the host sets, and a passing failure none; each alerts (command-handling.md §3, §6); evented retried without bound and without saying so |
 | Interchangeable transports | evented and the distributed design alike | one narrow interface per handler kind, its in-process and gRPC implementations behind it; the trait keeps that (§1) |
 
 The owner's rulings on the two proposals:

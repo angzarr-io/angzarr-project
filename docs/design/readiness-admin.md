@@ -162,9 +162,9 @@ Progress and failures are reported here, never through readiness.
 ```
 
 **A failure partway** is an event's failure as anywhere
-([bus-interface.md](bus-interface.md) §6): a bug at once, and a third crash,
-leaves a dead letter, alerted and counted in `dead_lettered`. After what can pass the event waits, and
-is tried again by itself; the stream's outcome is AWAY `[proposed]`. A
+([bus-interface.md](bus-interface.md) §6): a bug at once, and as many crashes as the platform sets,
+leaves a dead letter, alerted and counted in `dead_lettered`. After what can pass, a crash before that among it, the event waits, and
+is tried again by itself; the stream's outcome is AWAY. A
 stream that had a dead letter already has its failed event tried first. The other
 streams go on.
 

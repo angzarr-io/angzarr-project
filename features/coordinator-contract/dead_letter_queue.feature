@@ -45,7 +45,8 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
 
     The first cause is often the one to repair, and the latest shows whether
     a repair helped. Nothing groups or holds back an alert: monitoring does
-    that. How often counts every try. angzarr itself takes one off when it is
+    that. How often counts the crashes and the
+    failures for good, not what failed in passing. angzarr itself takes one off when it is
     handled, by whatever way (C-1159, C-1726), or its stream is deleted
     (C-1347). An operator can throw one out: MANAGE-DISCARD-001.
 
@@ -99,10 +100,10 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
 
     Examples:
       | handler                       | failed                                       | reason                                 |
-      | the projector "OrderSummary"  | crashed three times                          | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+      | the projector "OrderSummary"  | crashed as often as its platform sets        | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
       | the projector "OrderSummary"  | failed for good with its own LEDGER_MISMATCH | LEDGER_MISMATCH                        |
-      | the policy "OrderToInventory" | crashed three times                          | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
-      | the reactor "ShipmentBooker"  | crashed three times                          | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+      | the policy "OrderToInventory" | crashed as often as its platform sets        | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+      | the reactor "ShipmentBooker"  | crashed as often as its platform sets        | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
 
   @MANAGE-REPLAY-001
   Rule: An operator can have one dead letter, or all those of one handler or of one stream, put back on the bus: the handler is given the event once more, and the operator is told what became of it

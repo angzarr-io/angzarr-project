@@ -344,7 +344,7 @@ close ([handler-contract.md](handler-contract.md) §9), or the
 call timed out before an answer (`cause`, the transport's failure, a
 third-party library's text as `cause.ext_err_txt`). The logic may have run, but
 nothing of it was taken and nothing was written. Bug, retryable (decision 14.37): UNAVAILABLE means resend, with
-backoff and jitter. Where the call broke off three times for an event handler's event
+backoff and jitter. Where the call broke off as often as the platform sets for an event handler's event
 ([command-handling.md](command-handling.md) §3), the event is dead-lettered with
 this key and its args, as last answered, and alerted. A call that ran out of its time leaves
 no dead letter: the event waits. Logic that could not be reached, so that nothing was

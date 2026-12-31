@@ -97,7 +97,8 @@ and a re-run across the change is answered DUPLICATE.
     asked again, until it is taken; so has one
     whose destination is away, its logic not given it (BUS-AWAY-001); one
     that meets a bug of its destination has it dead-lettered at once, one
-    that its destination crashes on after the third crash (BUS-STUCK-002). One to a stream that is over, answered
+    that its destination crashes on after as many crashes as the platform
+    sets (BUS-STUCK-002). One to a stream that is over, answered
     ANGZARR_REASON_STREAM_ENDED or ANGZARR_REASON_STREAM_DELETED, has it
     dead-lettered at once too, a command as a fact, but holds nothing up: the
     policy moves on to the stream's next event (BUS-STUCK-008). It is not
@@ -248,7 +249,7 @@ follows the event that records it. Only a delete goes last (§1). An event is ha
 message the policy answered for it, its compensations included, has been
 accepted or refused by its target; a refusal is answered in the same step
 (§4). Then one write moves the position, on condition that it is still the one
-the delivery read (event-receivers.md §4). If a target fails on its message for good, or crashes on it three times, the
+the delivery read (event-receivers.md §4). If a target fails on its message for good, or crashes on it as often as the platform sets, the
 event is dead-lettered and the position stays: when the stream is next
 looked at, the event is handed again, whole. If the target's stream is over, the event is
 dead-lettered at once, and the position passes it when the other messages are taken. While a target is away, or fails in a way that may pass, the event waits,

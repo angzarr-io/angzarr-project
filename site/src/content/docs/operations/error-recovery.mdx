@@ -69,7 +69,7 @@ Every status belongs to one of four classes (decision 14.37). The authoritative 
 | Business, fatal | `FAILED_PRECONDITION`, `INVALID_ARGUMENT`, `NOT_FOUND`, `ALREADY_EXISTS`, `OUT_OF_RANGE`, `PERMISSION_DENIED` | Final, never retried. A refused policy command reaches the policy's `HandleRefusal`. |
 | Business, immediate return | `ABORTED` ("re-read and re-decide"), the coordinator's alone | Returned at once to an outside caller, who re-reads and decides again. An event handler's lost race has its event wait and be tried again. |
 | Bug, fatal | `INTERNAL`, `UNKNOWN`, `DATA_LOSS`, `UNIMPLEMENTED` | Never retried, and alerted at once; an event handler's event is dead-lettered, also where a command or fact it sent fails so, and a client is told. Never a policy's `HandleRefusal`. |
-| Bug, retryable | `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `RESOURCE_EXHAUSTED` and every other code | Retried, on by default, with exponential backoff and jitter. A client's command or fact is not: the client is told. An event handler's own step, and what it sent, until it succeeds; only after a third crash is its event dead-lettered. Never a policy's `HandleRefusal`. |
+| Bug, retryable | `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `RESOURCE_EXHAUSTED` and every other code | Retried, on by default, with exponential backoff and jitter. A client's command or fact is not: the client is told. An event handler's own step, and what it sent, until it succeeds; only after 16 crashes, or as many as the platform sets, is its event dead-lettered. Never a policy's `HandleRefusal`. |
 
 The backoff's scale and jitter factor and the number of tries are coordinator configuration. Bugs and destinations that stay unreachable leave a dead letter and an alert, which are for your monitoring to act on: page someone, restart or replace a service. Angzarr retries and reports; it does neither of those.
 
@@ -77,7 +77,7 @@ Only the runtime answers `INVALID_ARGUMENT` and `ABORTED` (decision 14.163). A c
 
 ### After an event handler's failure
 
-An event handler (a projector, a policy, a reactor) that fails on an event leaves a dead letter and an alert at once for a bug, and after three crashes. For a failure that may pass it leaves none: the event is tried again after 1 second, then ever more slowly, up to every 2 minutes, until it is handled, with alerts meanwhile. After a dead letter nothing tries the event by itself but a broker, which is asked to bring it again. The handler is given no later event of that stream before it, while its other streams go on. The stream's next event brings the handler up to date, the failed event first; on a quiet stream, a replay or a catch-up does, or the next start if later events wait behind the failed one. The same holds for a command or fact it sent whose destination fails.
+An event handler (a projector, a policy, a reactor) that fails on an event leaves a dead letter and an alert at once for a bug, and after 16 crashes on it, which take about 13 minutes. The platform can set another number, and 0 means never. For any other failure it leaves none. As long as there is no dead letter, the event is tried again after 1 second, then ever more slowly, up to every 2 minutes, until it is handled, with alerts meanwhile. After a dead letter nothing tries the event by itself but a broker, which is asked to bring it again. The handler is given no later event of that stream before it, while its other streams go on. The stream's next event brings the handler up to date, the failed event first; on a quiet stream, a replay or a catch-up does, or the next start if later events wait behind the failed one. The same holds for a command or fact it sent whose destination fails.
 
 An operator may **suspend** a handler, or every handler reading a scope, at one aggregate root or a whole aggregate (`SuspendStream`, `SuspendAggregate`). A suspension is commanded, not a failure: it keeps no dead letter, stops at once everything of the scope not yet handled (queued, read ahead, in a stream's catch-up), lets a step already in flight finish atomically, replays nothing there until it is lifted, and is lifted only by its explicit `ResumeSuspension`. A suspension is kept in the runtime's operational store, beside its positions, so a restart keeps it and an export and import carry it. Readiness reports it as `SUSPENDED`.
 
@@ -124,9 +124,9 @@ What an event handler fails on goes on the dead letter queue of the bus and stay
 | Scenario | Result |
 |----------|--------|
 | An event handler fails permanently (`INTERNAL`, `UNKNOWN`, `DATA_LOSS`, `UNIMPLEMENTED`) | Its event is dead-lettered and alerted at once |
-| An event handler crashes on an event three times | Its event is dead-lettered and alerted |
+| An event handler crashes on an event 16 times, or as often as the platform sets | Its event is dead-lettered and alerted |
 | An event handler's failure may pass | Its event waits, with alerts, and is tried until it is handled |
-| The target of a command or fact that a handler sent fails | The event that led to it is dead-lettered: at once for a permanent failure, after three crashes. Where the failure may pass, or the target cannot be reached, the event waits |
+| The target of a command or fact that a handler sent fails | The event that led to it is dead-lettered: at once for a permanent failure, after as many crashes as the platform sets. Where the failure may pass, or the target cannot be reached, the event waits |
 | A handler's command or fact to a stream that is over | The event that led to it is dead-lettered and alerted at once, and the handler goes on with the stream's next event |
 | A handler's delete that its target cannot do | The delete is dead-lettered |
 | A client's command or fact that fails | Never dead-lettered: the client is answered the status, and tries again. A bug also raises an alert |
@@ -157,7 +157,7 @@ A target that refuses a policy's command (a business rejection: a business statu
 | A business rejection (typed) | `HandleRefusal`; its outputs are sent like `React`'s, retried, deduplicated at their destinations by their derived ids |
 | A refusal handed to a hand-written policy with no refusal callback | `ANGZARR_REASON_NO_REFUSAL_HANDLER`; dead-lettered and alerted as any failed refusal callback |
 | The refusal callback fails, or its answer fails a check | A policy bug, dead-lettered and alerted. The dead letter is the event, and putting it back runs the whole step again (decision 14.204) |
-| A lost race at the race re-run cap, or a retryable failure | The event waits, and is given again until the message is taken; after a third crash it is dead-lettered |
+| A lost race at the race re-run cap, or a retryable failure | The event waits, and is given again until the message is taken; after as many crashes as the platform sets it is dead-lettered |
 | Any other terminal failure that is the policy's own (a status of the caller's class) | Its trigger is dead-lettered and alerted: the policy's bug |
 | A policy's output names no root, whatever its target | The answer is refused `INTERNAL`, `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT` (with `aggregate` and `command_type`); the trigger dead-lettered and alerted, nothing delivered |
 | A policy's output to an aggregate its coordinator cannot route | `ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE`; the trigger dead-lettered, nothing delivered |

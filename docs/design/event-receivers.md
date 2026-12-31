@@ -191,7 +191,7 @@ handler of its stream (the bus's conformance suite, bus-interface.md
 
 ## 3. A failure
 
-What a failure does is BUS-STUCK-001's and -002's: a bug leaves a dead letter at once, a crash after three, and a failure that may pass
+What a failure does is BUS-STUCK-001's and -002's: a bug leaves a dead letter at once, a crash after as many as the platform sets, and a failure that may pass
 none: its event waits. Nothing of the step is
 written, so the position stays at the event (§5).
 
@@ -206,7 +206,7 @@ position passes it in the same write: the receiver goes on with the stream's nex
 event (BUS-STUCK-008).
 
 **A message its destination failed on** has the event handed again
-whole, after a pause. Where the destination failed for good, or crashed three times, the event is
+whole, after a pause. Where the destination failed for good, or crashed as often as the platform sets, the event is
 dead-lettered, its reason what the destination answered ([policies.md](policies.md) §5). A write the store
 refuses for its size is the component's own failure, fatal
 ([health.md](health.md) §5).
