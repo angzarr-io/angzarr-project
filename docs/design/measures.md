@@ -8,24 +8,26 @@ of them. A series is made only for what the attributes below name.
 
 | Name | Kind, unit | Attributes | What it says |
 |---|---|---|---|
-| `angzarr.event.lag` | histogram, `s` | `handler` | from an event's recording until the handler had handled it |
-| `angzarr.event.duration` | histogram, `s` | `handler`, `target`, `outcome`: `handled`, `failed`, `away`; `error.type` | how long a handler takes with an event, each try, once for each target (§4) |
-| `angzarr.event.duplicates` | counter, `{event}` | `handler`, `outcome`: `skipped`, `discarded` | events that came twice ([readiness-admin.md](readiness-admin.md) §6.1) |
-| `angzarr.message.duration` | histogram, `s` | `aggregate`, `message_type`, `outcome`; `error.type` | how long commands and facts take; with the `outcome` `tried`, one try that crashed (§4) |
-| `angzarr.outbox.entries`, `angzarr.outbox.oldest_age` | gauges, `{entry}`, `s` | `handler` | what waits, and the oldest (§6 there) |
-| `angzarr.dead_letters.entries`, `angzarr.dead_letters.oldest_age` | gauges, `{entry}`, `s` | `handler` | what has failed, and the oldest (§6 there) |
-| `angzarr.handler.suspended` | gauge, 1 or 0 | `handler` | whether it is suspended |
-| `angzarr.runtime.condition` | gauge, 1 or 0 | `condition` | whether a condition holds ([health.md](health.md) §3) |
+| `angzarr.event.lag` | histogram, `s` | `angzarr.handler.name` | from an event's recording until the handler had handled it |
+| `angzarr.event.duration` | histogram, `s` | `angzarr.handler.name`, `angzarr.target`, `angzarr.outcome`: `handled`, `failed`, `away`; `error.type` | how long a handler takes with an event, each try, once for each target (§4) |
+| `angzarr.event.duplicates` | counter, `{event}` | `angzarr.handler.name`, `angzarr.outcome`: `skipped`, `discarded` | events that came twice ([readiness-admin.md](readiness-admin.md) §6.1) |
+| `angzarr.message.duration` | histogram, `s` | `angzarr.aggregate`, `angzarr.message.type`, `angzarr.outcome`; `error.type` | how long commands and facts take; with the `angzarr.outcome` `tried`, one try that crashed (§4) |
+| `angzarr.outbox.entries`, `angzarr.outbox.oldest_age` | gauges, `{entry}`, `s` | `angzarr.handler.name` | what waits, and the oldest (§6 there) |
+| `angzarr.dead_letters.entries`, `angzarr.dead_letters.oldest_age` | gauges, `{entry}`, `s` | `angzarr.handler.name` | what has failed, and the oldest (§6 there) |
+| `angzarr.handler.suspended` | gauge, 1 or 0 | `angzarr.handler.name` | whether it is suspended |
+| `angzarr.runtime.condition` | gauge, 1 or 0 | `angzarr.condition` | whether a condition holds ([health.md](health.md) §3) |
 | `angzarr.bus.connected` | gauge, 1 or 0 | `messaging.system.name` | whether the broker is connected |
 | `angzarr.bus.disconnects` | counter, `{disconnect}` | `messaging.system.name`, `error.type` | connections to the broker that were lost |
-| `angzarr.component.lost` | counter, `{loss}` | `component`, `reason` | how often its business logic in another process ended or went away |
-| `angzarr.store.duration` | histogram, `s` | `operation`: `load`, `write`, `other`; `error.type` | how long the store takes |
+| `angzarr.component.lost` | counter, `{loss}` | `angzarr.component.name`, `angzarr.reason` | how often its business logic in another process ended or went away |
+| `angzarr.store.duration` | histogram, `s` | `angzarr.store.operation`: `load`, `write`, `other`; `error.type` | how long the store takes |
 | `db.client.connection.count`, `db.client.connection.limit`, `db.client.connection.timeouts` | up-down counters, counter | `db.client.connection.pool.name`; the first also `db.client.connection.state` | the connections to the database: in use, idle, allowed; waits that ended in none |
-| `angzarr.refusals` | counter | `command_type`, `refusal_type` | commands refused |
-| `angzarr.causation_depth` | histogram | `aggregate` | how far a chain of reactions has come |
-| `angzarr.relaunch_failed` | counter | `component`, `error.type` | children launched again that did not come up |
+| `angzarr.refusals` | counter | `angzarr.message.type`, `error.type` | commands refused |
+| `angzarr.causation_depth` | histogram | `angzarr.aggregate` | how far a chain of reactions has come |
+| `angzarr.relaunch_failed` | counter | `angzarr.component.name`, `error.type` | children launched again that did not come up |
 
-`error.type` is a failure's code, wherever a measure has it, as in a trace's step; it is there only if something failed. So `angzarr.relaunch_failed` has it and no `reason`.
+The attributes have the names that logs and traces use: [logging.md](logging.md) §2, which also says what Rust calls them until that is built `[proposed]`.
+
+`error.type` is a failure's code, wherever a measure has it, as in a trace's step; it is there only if something failed. In `angzarr.refusals` it is the refusal's type. So `angzarr.relaunch_failed` has it and no `angzarr.reason`.
 
 ## 2. Is it late (MANAGE-MEASURE-005)
 
@@ -52,7 +54,7 @@ of them. A series is made only for what the attributes below name.
   there is no measure of failed serves beside it.
 - **`angzarr.component.lost`** has five reasons:
 
-| `reason` | |
+| `angzarr.reason` | |
 |---|---|
 | `exited` | the process ended by itself, a crash included |
 | `unhealthy` | it was stopped, since its health was failing for the whole grace |
@@ -64,11 +66,11 @@ of them. A series is made only for what the attributes below name.
 
 ## 4. Why did it fail (MANAGE-MEASURE-006)
 
-- **`outcome` `away`** of an event: what it needs is away, and it has not failed (BUS-AWAY-001). `error.type` says what.
-- **`target`** is the aggregate that a message of the try went to: a name from the declarations, never an id. A try is counted once for each, with how that one took its message, or, of several messages to it, the one furthest from handled. If the handler's own logic failed, or nothing was sent,
-  it is counted once without `target`. So the measure counts tries at targets; how many events were handled is the count of `angzarr.event.lag`.
+- **`angzarr.outcome` `away`** of an event: what it needs is away, and it has not failed (BUS-AWAY-001). `error.type` says what.
+- **`angzarr.target`** is the aggregate that a message of the try went to: a name from the declarations, never an id. A try is counted once for each, with how that one took its message, or, of several messages to it, the one furthest from handled. If the handler's own logic failed, or nothing was sent,
+  it is counted once without `angzarr.target`. So the measure counts tries at targets; how many events were handled is the count of `angzarr.event.lag`.
 - **A crash** is `ANGZARR_REASON_HANDLER_PANICKED`, logic that panicked and was caught, or `broken-off`, a call that had begun and ended with no answer, as when its process ends. Logic that is not there is `away`, with `transport` or `not-running`.
-- **`outcome` `tried`** of a command or a fact is no end of it but one try whose logic panicked and was caught, and which is made again: the program lives on, so nobody else can report it. The message's own end is counted beside it, once. So whoever counts messages, or how long they take, leaves `tried` out; whoever counts crashes takes every
+- **`angzarr.outcome` `tried`** of a command or a fact is no end of it but one try whose logic panicked and was caught, and which is made again: the program lives on, so nobody else can report it. The message's own end is counted beside it, once. So whoever counts messages, or how long they take, leaves `tried` out; whoever counts crashes takes every
   outcome with that `error.type`. A try whose program ended is not counted so: whoever restarts the program counts that. If the message then fails for good, its end has `broken-off`; if a later try gets through, no measure has the crash.
 - **A code that stands for several causes** gives its cause instead: of `ANGZARR_REASON_HANDLER_UNAVAILABLE` a crash, the time limit and a call that broke off are told apart ([reason-keys.md](reason-keys.md) §10.8).
 - **`angzarr.store.duration`** is one call of the store, with its wait for a connection and for locks: `load` a stream's history, `write` a step's one write, `other` the rest. It is not

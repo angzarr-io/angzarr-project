@@ -1,4 +1,4 @@
-Feature: Traces and measures - where the time of a request went, and in which program
+Feature: Traces, measures and log lines - where the time of a request went, and in which program
   An operator sees that a request is slow, or that something did not follow,
   and can tell which step took the time: the business logic, the store, a
   wait for the stream, or the target of a message. A trace, as OpenTelemetry
@@ -431,3 +431,69 @@ Feature: Traces and measures - where the time of a request went, and in which pr
     Given the coordinator of aggregate "order" in a program of its own, set to send to a collector with a password in a header
     When the collector refuses it, and the coordinator logs that
     Then the password is in no line of its log, in no error and in no measure
+
+  @MANAGE-LOG-001
+  Rule: Every line that angzarr or one of its libraries logs is a fixed key with named fields, never a text with values in it; a thing has one name in every language, and in logs, traces and measures
+
+    An alarm or a search goes by the key and the fields. A value inside the
+    text makes each line another one, and a thing with two names is found by
+    half. Where the lines go, and in which form, is the program's to decide.
+    The names are in docs/design/logging.md. What no line may hold is said
+    there too, and why a line is no part of a trace (MANAGE-TRACE-003).
+    Not built yet: no line has these keys and names, so each scenario is parked.
+
+  @parked
+  @C-2627
+  Scenario Outline: A log line carries its values as fields, and its key is the same whatever they are
+    Given a component written in <language>, in a program that takes in each log line with its key and its fields
+    When <what happens>, first for order "order-1" with <one value>, then for order "order-2" with <another value>
+    Then two lines have the same key, which holds neither value
+    And the field <field> holds <one value> in the first and <another value> in the second
+
+    Examples:
+      | language | what happens                                                                   | one value            | another value       | field                |
+      | Rust     | the projector "OrderSummary" is given an event of a type it has no handler for | the type OrderTagged | the type OrderMoved | angzarr.message.type |
+      | Python   | the projector "OrderSummary" is given an event of a type it has no handler for | the type OrderTagged | the type OrderMoved | angzarr.message.type |
+      | Rust     | the business logic of "order" fails with an error that has no code             | the text "disk full" | the text "no quota" | exception.message    |
+      | Python   | the business logic of "order" fails with an error that has no code             | the text "disk full" | the text "no quota" | exception.message    |
+
+  @parked
+  @C-2628
+  Scenario: The same event told of by a component in Rust and by one in Python has the same key and the same field names
+    Given the projector "OrderSummary", which does not handle OrderTagged, written once in Rust and once in Python
+    When each of the two is given the OrderTagged event of order "order-1"
+    Then each logs one line for it, and both lines have the same key
+    And both hold these fields, and no other that angzarr names:
+      | field                | holds        |
+      | angzarr.handler.name | OrderSummary |
+      | angzarr.message.type | OrderTagged  |
+
+  @parked
+  @C-2629
+  Scenario: What a log line, a step of a trace and a measure all tell of a command has one name in all three
+    Given the business logic of "order" fails INTERNAL on every PlaceOrder command
+    When order "order-1" is sent a PlaceOrder command, and the measures are read
+    Then the command's log line, its step in the trace and its measure each hold:
+      | name                 | holds                   |
+      | angzarr.aggregate    | order                   |
+      | angzarr.message.type | PlaceOrder              |
+      | angzarr.outcome      | failed                  |
+      | error.type           | the code of the failure |
+    And the log line and the step both hold the root under "angzarr.root" and the command's id under "messaging.message.id"
+
+  @parked
+  @C-2630
+  Scenario Outline: A library's lines go where the program has them go, and the library sets nothing up itself
+    Given a program with a component written in <language>, whose logging is <set up>
+    When the component starts, and is given an event that it logs a warning for
+    Then <what becomes of the line>
+    And the program's logging has the receivers, the form and the level that it had before the component started
+
+    Examples:
+      | language | set up                                        | what becomes of the line                                   |
+      | Rust     | set up by the program to write JSON to a file | the file holds it as one object, each field under its name |
+      | Python   | set up by the program to write JSON to a file | the file holds it as one object, each field under its name |
+      | Rust     | set up by the program to take errors alone    | it is nowhere                                              |
+      | Python   | set up by the program to take errors alone    | it is nowhere                                              |
+      | Rust     | not set up at all                             | it is nowhere                                              |
+      | Python   | not set up at all                             | only what Python itself does with such a line is done      |
