@@ -89,6 +89,9 @@ generated from it, as options.proto's options are read).
   - An aggregate is named by `aggregate`, the name of its streams, which a
     sender uses too; any other component by `component`, its own name. A key
     that either may be behind declares both, and an answer gives one.
+    `[proposed]` It says which, in `named_by`: `aggregate` or `component`.
+    So a message can name whom it is about: it selects on `named_by`, and
+    names in each variant the argument that such an answer has.
   - A `cause` arg flattens a wrapped key and its args as `cause` and
     `cause.<arg>` ([diagnostics.md](diagnostics.md) §5). `cause` stands
     for itself and the `cause.<arg>` names it flattens to; no other

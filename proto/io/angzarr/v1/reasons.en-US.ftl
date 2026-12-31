@@ -6,7 +6,9 @@
 # args, from the value's (reason) option, and only args every answer of the
 # key gives: where answerers give different args (the comment on the value
 # says which), or an arg may be absent (a fold's page or range, a
-# relayed upcast type), the message uses none of them. A wrapped `cause`
+# relayed upcast type), the message uses none of them. But where an answer names
+# an aggregate or another component, `named_by` says which argument it has, and
+# the message selects on it, so it names only what is given [proposed]. A wrapped `cause`
 # renders as its own key's message, so no message names it. Messages are
 # lowercase fragments, so a key reads well inside another message.
 # `just check-reason-keys` holds this file to reasons.proto; every runtime
@@ -43,9 +45,15 @@ ANGZARR_REASON_RETRY_CAP_EXHAUSTED = gave up after { $attempts ->
        *[other] { $attempts } runs
     }, each losing its write to another write to stream { $stream }, at the cap of { $cap }: nothing persisted
 ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE = a policy sent a { $command_type } to aggregate { $aggregate }, which this coordinator cannot route: a bug in the deployment
-ANGZARR_REASON_HANDLER_UNAVAILABLE = the business logic gave no answer: run it again
+ANGZARR_REASON_HANDLER_UNAVAILABLE = the business logic of { $named_by ->
+        [aggregate] aggregate "{ $aggregate }"
+       *[component] component "{ $component }"
+    } gave no answer: run it again
 ANGZARR_REASON_STORE_UNAVAILABLE = the event store did not answer: send it again
-ANGZARR_REASON_UPCASTER_UNAVAILABLE = an upcaster is not serving: send it again
+ANGZARR_REASON_UPCASTER_UNAVAILABLE = the upcaster of { $named_by ->
+        [aggregate] aggregate "{ $aggregate }"
+       *[component] component "{ $component }"
+    } is not serving: send it again
 ANGZARR_REASON_PROGRAM_VERSION_MISMATCH = aggregate "{ $aggregate }" answered as program version "{ $reported }", not "{ $registered }", the version it is registered at, for { $stream }: a bug in the aggregate; nothing was kept
 ANGZARR_REASON_NO_INPUT_AGGREGATE = component "{ $component }": a { $component_kind } names no aggregate it reads
 ANGZARR_REASON_DESCRIPTOR_NO_KIND = component "{ $component }": its descriptor names no kind, or one its coordinator does not take from what answered it
@@ -70,8 +78,14 @@ ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT = the upcaster of component "{ $compon
 ANGZARR_REASON_UPCAST_FROM_CURRENT_TYPE = the upcaster of component "{ $component }" upcasts { $from_type }, one of its current types: a bug in the upcaster
 ANGZARR_REASON_UPCAST_RULE_DUPLICATE = the upcaster of component "{ $component }" has two rules taking { $from_type }: a bug in the upcaster
 ANGZARR_REASON_UPCAST_CHAIN_NOT_CURRENT = the upcaster of component "{ $component }" upcasts { $from_type } along a chain that does not end in its current types: a bug in the upcaster
-ANGZARR_REASON_COMPONENT_BUSY = the component is busy; try again
-ANGZARR_REASON_COMPONENT_STOPPED = the component has stopped taking calls; try again
+ANGZARR_REASON_COMPONENT_BUSY = { $named_by ->
+        [aggregate] aggregate "{ $aggregate }"
+       *[component] component "{ $component }"
+    } is busy; try again
+ANGZARR_REASON_COMPONENT_STOPPED = { $named_by ->
+        [aggregate] aggregate "{ $aggregate }"
+       *[component] component "{ $component }"
+    } has stopped taking calls; try again
 ANGZARR_REASON_DEADLINE_PASSED = the call's deadline, { $deadline }, passed before it was answered
 
 ## Raised for a misconfiguration (decision 14.157): the coordinator's
@@ -131,7 +145,10 @@ ANGZARR_REASON_REACTOR_VERDICT_INVALID = { $component } answered the verdict { $
 ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST = component "{ $component }" answered a { $input_type } with an event after its { $event_type }, which ends the stream and must be the answer's last: a bug in the component
 ANGZARR_REASON_STREAM_DELETED = { $stream } was deleted: its root takes no input again; a new life is a new root
 ANGZARR_REASON_DELETE_NOT_ENABLED = deleting is not enabled in this build: { $stream } keeps its events
-ANGZARR_REASON_WRITE_TOO_LARGE = what the component gave for { $stream } is larger than the store takes: a bug in the component; nothing was written
+ANGZARR_REASON_WRITE_TOO_LARGE = what { $named_by ->
+        [aggregate] aggregate "{ $aggregate }"
+       *[component] component "{ $component }"
+    } gave for { $stream } is larger than the store takes: a bug in the component; nothing was written
 ANGZARR_REASON_AGGREGATE_NO_STORE = aggregate "{ $aggregate }" was given no store: hand one in for it
 ANGZARR_REASON_STORE_CONTENT_UNPLACED = the store holds tables that this release has no place for ({ $tables }): it was left as it was
 ANGZARR_REASON_STORE_UPDATE_NEEDED = the store was written by an earlier release and has to be updated first: run the update, then start again

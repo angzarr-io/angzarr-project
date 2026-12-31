@@ -216,7 +216,7 @@ enum AngzarrReason {
   // the handler's own name.
   // docs/design/reason-keys.md §10.8.
   ANGZARR_REASON_HANDLER_UNAVAILABLE = 21 [(reason) = {
-    args: ["stream", "aggregate", "component", "cause"]
+    args: ["stream", "named_by", "aggregate", "component", "cause"]
     grpc_status: UNAVAILABLE
   }];
   // Raised by the coordinator.
@@ -232,7 +232,7 @@ enum AngzarrReason {
   // reached, or answered a retryable status. docs/design/reason-keys.md
   // §10.10.
   ANGZARR_REASON_UPCASTER_UNAVAILABLE = 23 [(reason) = {
-    args: ["aggregate", "component", "cause"]
+    args: ["named_by", "aggregate", "component", "cause"]
     grpc_status: UNAVAILABLE
   }];
   // Raised by the coordinator.
@@ -386,7 +386,7 @@ enum AngzarrReason {
   // room for: turned away at once; nothing ran. docs/design/reason-keys.md
   // §10.37.
   ANGZARR_REASON_COMPONENT_BUSY = 43 [(reason) = {
-    args: ["aggregate", "component"]
+    args: ["named_by", "aggregate", "component"]
     grpc_status: UNAVAILABLE
   }];
   // Raised by the coordinator.
@@ -395,7 +395,7 @@ enum AngzarrReason {
   // after its stop was requested; the calls it had accepted are served. Nothing
   // ran. docs/design/reason-keys.md §10.38.
   ANGZARR_REASON_COMPONENT_STOPPED = 44 [(reason) = {
-    args: ["aggregate", "component"]
+    args: ["named_by", "aggregate", "component"]
     grpc_status: UNAVAILABLE
   }];
   // Raised by the coordinator (its gRPC server, cutting a call at its
@@ -834,7 +834,7 @@ enum AngzarrReason {
   // and the write is never retried. docs/design/reason-keys.md §10.84;
   // docs/design/health.md §5 (decision 14.189).
   ANGZARR_REASON_WRITE_TOO_LARGE = 96 [(reason) = {
-    args: ["aggregate", "component", "stream", "cause"]
+    args: ["named_by", "aggregate", "component", "stream", "cause"]
     grpc_status: INTERNAL
   }];
   // Raised by the coordinator.
