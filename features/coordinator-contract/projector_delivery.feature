@@ -14,7 +14,8 @@ Feature: Projectors - what they keep, and what they publish
     its read model, and answers its own readers. One that is made anew is made
     of old events, and those outside must not hear them again. Publishing is
     output one way: after a crash the last event can be published twice, under
-    the same id. It is planned; until it is built, a reactor tells the outside.
+    the same id. It is planned; until it is built, a projector tells the outside
+    by its author's own code.
 
   @projector_delivery
   @C-1276

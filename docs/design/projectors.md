@@ -21,8 +21,9 @@ Within one stream the events are in sequence order.
 
 ## 3. Publishing
 
-Planned, not built: use a reactor until then. One that publishes
-([cloudevents.md](cloudevents.md)) keeps no read model. A model
+Planned, not built: until then a projector writes messages for others by the
+author's own code, each under an id made of the event's stream and sequence.
+One that publishes ([cloudevents.md](cloudevents.md)) keeps no read model. A model
 made anew is made of old events, and those outside must not hear them again.
 
 ## 4. The read model

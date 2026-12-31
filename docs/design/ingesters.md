@@ -188,7 +188,9 @@ that an aggregate can take, and check in the ingester what can be checked there.
   answers handled, it is recorded. Look in its stream before you enter it by hand.** An earlier try may have
   recorded it and been cut off before the ingester had noted that; entered by hand under another id, a payment
   is recorded twice. **Warning: read the fact first, and note it elsewhere.** It may be a payment, and nothing
-  brings it back: the feed's place is past it, so its source is not asked for it again. All else is as without a
+  brings it back: the feed's place is past it, so its source is not asked for it again. If the call was cut off when the feed
+  already went on and the dead letter was still there, throw it out again: that call need not say `lose_only_copy`
+  once more, since no feed waits for the fact now `[proposed]`. All else is as without a
   feed: a try that is under way is waited for; and if the source does hand the record in again, it is taken as new.
 - **Each time a fact is lost so**, with a feed or without, one line at WARN says it: the operator's call, the ingester, the feed, the fact's type,
   stream and id, and never its content (C-2599) `[proposed]`.

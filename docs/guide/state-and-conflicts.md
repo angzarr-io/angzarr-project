@@ -412,7 +412,8 @@ blind set of a field never commutes, while an event that says what it
 did can. Anything that leaves the system (CloudEvents, webhooks, Kafka)
 carries resulting state plus a version, through a projector's
 integration-event types, never a raw event. Publishing by a projector is
-planned; until it is built, use a reactor.
+planned; until it is built, a projector writes them by the author's own
+code.
 
 **How it is held.** By review, not by the generator: the generator cannot
 tell which attributes an event changed. A suggested prompt for an LLM
