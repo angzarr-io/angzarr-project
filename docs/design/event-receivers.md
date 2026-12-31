@@ -303,9 +303,9 @@ Scenarios: C-2365 to C-2369 (`event_receiver.feature`), C-2381
 
 - **A dead letter**, which holds the event, and the position
   before the event. Nothing else is written, and nothing tries again by
-  itself but a broker, which is asked to bring the event again (BUS-FEED-003).
+  itself. What a broker brings again causes no try (BUS-STUCK-009).
 - **What brings the event back** is the stream's
-  next event, a replay, a catch-up or a broker's redelivery. The failed event is
+  next event, a start if later events wait, a replay or a catch-up. The failed event is
   handed first, whole, and once it is handled the later ones follow (C-1159). If it
   fails for good again, that is a new dead letter, and the later events are not handed.
 - **The dead letter leaves the DLQ** as its event is given again, by whatever way that came about, in one write

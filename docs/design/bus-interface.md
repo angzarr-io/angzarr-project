@@ -136,11 +136,11 @@ pub async fn drain_to_heads<S: EventRead + Processed>(
 
   BUS-FEED-003 is the rule, and has no exception. An event that the handler
   fails on is a dead letter of angzarr's own, with the reason
-  ([dead-letters.md](dead-letters.md)), and the broker brings it again. What
+  ([dead-letters.md](dead-letters.md)); what the broker then brings again causes no try. What
   lies on a broker's own DLQ is only what its readers died on too often
-  ([distributed-transport.md](distributed-transport.md) §5). Each
-  time an event that waits behind a failed one is brought again, the failed one is
-  read from the store and tried first.
+  ([distributed-transport.md](distributed-transport.md) §5). Where
+  the failure can pass, an event that is brought again has the failed one before it read from
+  the store and tried first, once for each pause (§2.2).
 - **An event comes with its message** (decision 14.221), in process, over gRPC
   and over a broker. The event store is read only for a gap, when the message's
   sequence is later than the one expected next (§16.4). A repeat is answered and
@@ -293,12 +293,18 @@ carries the events.
 
 **Behind a broker, one try for each pause** (BUS-FEED-006; ruling 634). A stream that
 stopped may have a thousand events waiting, and the broker brings each of them again. If each caused a
-try, the failed event would be tried a thousand times for every pause. So a copy remembers,
+try, the failed event would be tried a thousand times for every pause. So for a failure that can pass a copy remembers,
 in memory alone, when the stream's next try is due and the latest event that it had seen by then. What the
 broker brings before that time, up to that event, is told "again later" at once, for the time that is
-left: no try, no alert, no dead letter written. A newer event, and a dead letter that is put back,
-cause a try at once, but for a reactor whose effect gave no answer: its start holds the
+left: no try, no alert. A newer event causes a try at once, but for a reactor whose effect gave no answer: its start holds the
 stream until it has run out ([reactors.md](reactors.md) §6). Each copy remembers for itself, so several copies try as often as they are many.
+
+The copy that has the stream on hold tries by its own clock and does not wait for the broker. The broker is there for the case that this copy is
+gone. So it is always asked to wait as long as the longest pause: one that brought the events sooner would only have them given back once more.
+
+**Behind a dead letter there is no next try** (BUS-STUCK-009, C-2627). What the broker brings again of itself is told
+"again later", whichever copy it comes to and however often: no try, no alert, no new dead letter. An event that the stream recorded after it
+stopped has the failed one given at once, and so have a start, if later events wait, and an operator.
 
 **What every event needs is away**: the store it is read from, the handler's
 own store or its business logic, or, for what sends to a broker, the broker. No
@@ -902,8 +908,8 @@ consumer, by its component alone, so all copies of the component share it, remov
 and the broker removes one that has been idle for the time the host set.
 Messages are kept by limits of age and size, never until every consumer has
 them, because one consumer that never returned would fill the stream and stop
-its publisher for everyone. How often it brings one event again is its own limit, which the
-host sets; what follows past it is the broker's matter (§2). Gaps are
+its publisher for everyone. It brings one event again as often as it takes. A
+host leaves `MaxDeliver` unset: "again later" counts towards it, so past it events would be given up that only wait. Gaps are
 filled from the store, as any (§16.4). Each copy is handed part of the events, also of one
 stream, and what is missing before an event is read from the store
 ([event-receivers.md](event-receivers.md) §4.1).

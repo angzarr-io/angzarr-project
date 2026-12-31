@@ -105,7 +105,7 @@ This is the "claim check" pattern, handled automatically by `OffloadingEventBus`
 
 ## Redelivery Limits
 
-Give a handler's queue no redrive policy, or a `maxReceiveCount` above any store outage you mean to survive:
+Give a handler's queue no redrive policy:
 
 ```yaml
 # CloudFormation/Terraform
@@ -115,7 +115,7 @@ PlayerProjectorQueue:
     QueueName: player-projector-queue
 ```
 
-Angzarr tells the broker that an event is done only once it is handled. It asks for any other again: one that failed, one that waits behind a failed one, one whose handler is suspended, and one that a stop cut off. What happens past the broker's own limit is the broker's matter. Angzarr's dead letters are its own, kept by angzarr when a handler fails, and never the broker's. See [Error Recovery](/operations/error-recovery).
+Angzarr tells the broker that an event is done only once it is handled. It asks for any other again: one that failed, one that waits behind a failed one, one whose handler is suspended, and one that a stop cut off. With a limit, SQS would move events to its own queue that only wait: each time an event is brought counts towards it. Angzarr's dead letters are its own, kept by angzarr when a handler fails, and never the broker's. See [Error Recovery](/operations/error-recovery).
 
 ---
 

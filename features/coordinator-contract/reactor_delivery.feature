@@ -152,15 +152,15 @@ Feature: A reactor asks before it acts
   Scenario Outline: After an answer that the act failed, another copy need not wait to take the event up
     Given two copies of "ShipmentBooker", competing for its events over <event bus>
     And the first copy's logic answered the order's "OrderPlaced" with a failure, <failure>
-    When the second copy is given the event
-    Then it is asked for its verdict at once, and acts only if that says so
+    When the second copy is given <event>
+    Then it is asked for its verdict on "OrderPlaced" at once, and acts only if that says so
 
     Examples:
-      | event bus | failure                                    |
-      | NATS      | for a cause that can pass                  |
-      | NATS      | for good, and the event left a dead letter |
-      | RabbitMQ  | for a cause that can pass                  |
-      | RabbitMQ  | for good, and the event left a dead letter |
+      | event bus | failure                                    | event                  |
+      | NATS      | for a cause that can pass                  | the same event         |
+      | NATS      | for good, and the event left a dead letter | the order's next event |
+      | RabbitMQ  | for a cause that can pass                  | the same event         |
+      | RabbitMQ  | for good, and the event left a dead letter | the order's next event |
 
   @reactor_delivery
   @parked

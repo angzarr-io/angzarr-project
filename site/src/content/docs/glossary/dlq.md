@@ -21,7 +21,7 @@ An event that is given again and fails for good again leaves a new dead letter, 
 
 A message to a stream that is over holds nothing up: the handler goes on with the stream's next event, and only an operator has the dead letter's event given again. For every other cause:
 
-The handler is given no later event of that stream before the failed one, while its other streams go on. Nothing tries the event again by itself, unless a broker carries the events: it is asked to bring the event again. The stream's next event brings the handler up to date, the failed event first. On a quiet stream, an operator puts the dead letter back, and the later events come right after it. If later events wait behind the failed one, the program's next start brings them all too, the failed one first.
+The handler is given no later event of that stream before the failed one, while its other streams go on. Nothing tries the event again by itself, and what a broker brings again of its own accord causes no try either. The stream's next event brings the handler up to date, the failed event first. On a quiet stream, an operator puts the dead letter back, and the later events come right after it. If later events wait behind the failed one, the program's next start brings them all too, the failed one first.
 
 A dead letter leaves the DLQ as soon as its event is given again, whatever brings that about, or when its stream is deleted. From then on the event is tried as any other. An operator can also throw one out: only the entry and its alert go. The event is still in the store and the stream still waits, so this does not mend anything: a release that copes with the event does. angzarr never skips an event for a handler.
 

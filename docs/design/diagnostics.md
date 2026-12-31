@@ -184,8 +184,8 @@ The rows, in full:
   take ([command-handling.md](command-handling.md) §3).
 - **A policy**: [policies.md](policies.md) §2 to §4; a failing refusal
   callback, decision 14.151.
-- **After the dead letter** nothing tries by itself but a broker, which is asked to
-  bring the event again (BUS-FEED-003). The handler is given no later
+- **After the dead letter** nothing tries by itself, and what a broker
+  brings again causes no try (BUS-STUCK-009). The handler is given no later
   event of that stream before the failed one; its other streams go on. The
   stream's next event, a replay or a catch-up has the failed event given first
   (BUS-STUCK-001 and -002), and so has a start if later events wait behind it (C-2468). As it is given, the dead letter is gone (BUS-STUCK-003).

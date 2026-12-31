@@ -240,7 +240,10 @@ The scenarios are C-2300 to C-2304 (`application.feature`).
 **An event that a handler fails on** is a dead letter of angzarr's own, with the
 reason, in the handler's store, whatever carries the events
 ([dead-letters.md](dead-letters.md)). The broker is told "again later", and
-brings the event again. It does not go on the broker's DLQ for that.
+keeps the event. It does not go on the broker's DLQ for that.
+
+**A failure that can pass makes no dead letter anywhere**, neither angzarr's nor the broker's: the event waits, however often it is brought, as long as nobody
+gives the broker a limit that "again later" counts towards (the table below).
 
 **The broker's own DLQ** has only what its readers died on too often: events brought
 to copies that ended, or lost their connection, without an answer. Everything that such a copy held

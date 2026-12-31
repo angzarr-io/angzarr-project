@@ -394,16 +394,16 @@ Feature: Handler failure - what follows when an event handler fails
       | the reactor "ShipmentBooker"  | RecordStockHoldRequest fact | fails every RecordStockHoldRequest fact INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
 
   @BUS-STUCK-009
-  Rule: After a dead letter the failed event is given again, before any later one, at its stream's next event, at a start if later events wait, when a broker brings it, or when an operator puts it back
+  Rule: After a dead letter the failed event is given again, before any later one, at its stream's next event, at a start if later events wait, or when an operator puts it back
 
     So a repair mends every stream that goes on, and no event is passed over. A
     quiet stream waits for an operator: nothing else tries again what no
-    repeat could mend. An event that is given again is no dead letter any more,
+    repeat could mend. That is so behind a broker too: what it brings again of
+    itself causes no try, and it is asked to bring that later (C-2627). An event that is given again is no dead letter any more,
     whatever brought it (BUS-STUCK-003): if it then meets a failure that can
     pass, it is tried again by itself (C-2618). Whoever wants the crashed ones tried again by the
     clock has them put back by a job of his own. The next event: C-1158. A
-    start: C-2468. A broker: BUS-FEED-003 and BUS-FEED-006. An operator:
-    MANAGE-REPLAY-001. A message to a stream that is over holds nothing up,
+    start: C-2468. An operator: MANAGE-REPLAY-001. A message to a stream that is over holds nothing up,
     and only an operator has its event given again: BUS-STUCK-008.
 
   @BUS-STUCK-010

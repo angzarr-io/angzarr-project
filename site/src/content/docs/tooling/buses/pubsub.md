@@ -89,7 +89,7 @@ subscription:
 
 ## Redelivery Limits
 
-Give the subscription no dead letter policy: without one, Pub/Sub redelivers until the message is acknowledged. Angzarr tells the broker that an event is done only once it is handled. It asks for any other again: one that failed, one that waits behind a failed one, one whose handler is suspended, and one that a stop cut off. What happens past the broker's own limit is the broker's matter. Where one must be set, set it above any store outage you mean to survive.
+Give the subscription no dead letter policy: without one, Pub/Sub redelivers until the message is acknowledged. Angzarr tells the broker that an event is done only once it is handled. It asks for any other again: one that failed, one that waits behind a failed one, one whose handler is suspended, and one that a stop cut off. With a dead letter policy, Pub/Sub would give up events that only wait: each time an event is brought counts towards its limit.
 
 Angzarr's dead letters are its own, kept by angzarr when a handler fails, and never the broker's. See [Error Recovery](/operations/error-recovery).
 

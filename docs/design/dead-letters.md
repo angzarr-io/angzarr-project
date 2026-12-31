@@ -21,7 +21,7 @@ An ingester's dead letter holds the fact itself, with its target's stream and it
 The DLQ belongs to the bus. angzarr's own bus keeps its dead letters with the
 handler's records, in the handler's store, and serves them through
 `DeadLetterQueueService`. That is so behind a broker too: an event that a handler failed
-on is here, with the reason, and the broker brings it again. A broker's own DLQ
+on is here, with the reason. The broker keeps it too, and what it brings again of itself causes no try (§5). A broker's own DLQ
 has only what its readers died on too often. Its tools list it and
 put its messages back, and angzarr adds nothing to it
 ([distributed-transport.md](distributed-transport.md) §5).
@@ -129,7 +129,7 @@ Never a dead letter's reason:
 ## 5. How one leaves
 
 As soon as its event is given again (`@BUS-STUCK-003`), whatever brings that about: the stream's next event, a
-start, a broker, a catch-up, or an operator who puts it back. From then on the event is like any other. If what fails can pass, it
+start if later events wait, a catch-up, or an operator who puts it back. From then on the event is like any other. If what fails can pass, it
 is tried until it is handled; if it fails for good, or crashes too often again, that is a new dead letter, with a new
 number and a new alert.
 
@@ -145,9 +145,12 @@ the try loses nothing: the next start gives it (C-2620). The entry is the same a
   none before them. The event waits by itself: neither its failure nor its pause holds up the stream (C-2626).
 - **An ingester's fact** goes back to its place in the buffer ([ingesters.md](ingesters.md) §2) in that write. The row there is its entry (C-2624).
 
-**The cost:** while a bug lasts, each new event of such a stream makes a new dead letter and a new alert. Behind a broker, which is asked to bring
-the event again, one is made about every two minutes without any new event. A number that an operator has read may be gone when
+**The cost:** while a bug lasts, each new event of such a stream makes a new dead letter and a new alert. A number that an operator has read may then be gone when
 he puts it back: he is told so, and puts back by handler or by stream.
+
+**Behind a broker a dead letter rests just the same** (`@BUS-STUCK-009`). The broker is asked to bring its event, and those that wait behind it,
+again later, and that causes no try, no alert and no new dead letter, however often it does and to whichever copy
+(C-2627). New is an event that the stream recorded after it stopped. One that waited already is not, though the broker brings it again.
 
 When the stream is deleted, its dead letters go with it (`@STORE-DELETE-001`).
 

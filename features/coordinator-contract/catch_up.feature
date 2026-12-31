@@ -195,10 +195,11 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
 
     That holds for an event that failed, one too damaged to read, one of a
     suspended handler, one of an aggregate that only newer copies of the handler
-    read, and one that waits behind a failed event; of the last,
-    the failed one is tried first when the broker brings it again. So a short
-    outage mends without a further event of the stream. What the broker does
-    past its own limit, such as its DLQ, is the broker's.
+    read, and one that waits behind a failed event. An event that failed for a cause
+    that can pass is then tried again, so a short outage mends without a further
+    event of the stream; that of a dead letter is not (BUS-STUCK-009). A failure
+    that can pass never has an event given up. So a broker is given no limit to how often it
+    brings one: past such a limit it would give up events that only wait.
 
   @delivery_configurations
   @parked
@@ -211,11 +212,11 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     And once <mended> and the broker delivers it again, "OrderSummary" is handed OrderCreated and OrderConfirmed, in that order, and the broker is told that OrderConfirmed is done
 
     Examples:
-      | event bus | state                                                    | mended                  |
-      | NATS      | failed on the order's OrderCreated event, and still does | it can project them     |
-      | NATS      | is suspended on the order, before its OrderCreated event | the operator resumes it |
-      | RabbitMQ  | failed on the order's OrderCreated event, and still does | it can project them     |
-      | RabbitMQ  | is suspended on the order, before its OrderCreated event | the operator resumes it |
+      | event bus | state                                                                           | mended                  |
+      | NATS      | failed on the order's OrderCreated event, for a cause that can pass and has not | it can project them     |
+      | NATS      | is suspended on the order, before its OrderCreated event                        | the operator resumes it |
+      | RabbitMQ  | failed on the order's OrderCreated event, for a cause that can pass and has not | it can project them     |
+      | RabbitMQ  | is suspended on the order, before its OrderCreated event                        | the operator resumes it |
 
   @catch_up @waiting_mark
   @parked
@@ -364,16 +365,19 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Each event that waits behind a failed one comes again after each
     pause. If each caused a try, a stream with a thousand waiting would raise a
     thousand alerts, and a reactor might act as often. A reactor whose act gave no
-    answer waits longer, for a new event too: HANDLER-ACT-002.
+    answer waits longer, for a new event too: HANDLER-ACT-002. A stream that stopped at
+    a dead letter has no pauses, and what the broker brings again causes no try there: it takes something
+    new (BUS-STUCK-009, C-2627). New is an event that the stream recorded after it
+    stopped, and never one that waited already, whichever copy it is brought to.
 
   @delivery_configurations
   @parked
   @C-2434
   Scenario Outline: However many events wait behind a failed one, it is tried once for each pause
-    Given "OrderSummary", fed over <event bus>, a broker, failed on the event at sequence 5 of order "order-1", and 1000 later events of the order wait
+    Given "OrderSummary", fed over <event bus>, a broker, failed on the event at sequence 5 of order "order-1", for a cause that can pass, and 1000 later events of the order wait
     When the broker brings them all again <when>
     Then the event at sequence 5 is tried <tries>
-    And each event that is not handled is given back, and only a try that failed for good leaves a dead letter and raises an alert
+    And each event that is not handled is given back, and no dead letter is written
 
     Examples:
       | event bus | when                       | tries                         |
@@ -386,17 +390,39 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   @parked
   @C-2435
   Scenario Outline: What is new does not wait for the pause to end
-    Given "OrderSummary", fed over <event bus>, a broker, failed on the event at sequence 5 of order "order-1", and can handle it now
-    And its next try is not due yet
+    Given "OrderSummary", fed over <event bus>, a broker, failed on the event at sequence 5 of order "order-1", <so that it waits>, and can handle it now
     When <something new>
     Then "OrderSummary" is handed the event at sequence 5 at once, and what waited behind it follows
 
     Examples:
-      | event bus | something new                           |
-      | NATS      | order "order-1" records a further event |
-      | NATS      | an operator puts the dead letter back   |
-      | RabbitMQ  | order "order-1" records a further event |
-      | RabbitMQ  | an operator puts the dead letter back   |
+      | event bus | so that it waits                                           | something new                           |
+      | NATS      | for a cause that can pass, and its next try is not due yet | order "order-1" records a further event |
+      | NATS      | for good, which left a dead letter                         | order "order-1" records a further event |
+      | NATS      | for good, which left a dead letter                         | an operator puts the dead letter back   |
+      | RabbitMQ  | for a cause that can pass, and its next try is not due yet | order "order-1" records a further event |
+      | RabbitMQ  | for good, which left a dead letter                         | order "order-1" records a further event |
+      | RabbitMQ  | for good, which left a dead letter                         | an operator puts the dead letter back   |
+
+  @delivery_configurations
+  @parked
+  @C-2627
+  Scenario Outline: What a broker brings again of itself has no dead letter's event tried
+    Given two copies of "OrderSummary", fed over <event bus>, a broker, of which one failed for good on the event at sequence 5 of order "order-1", which left a dead letter
+    And the events at sequences 6 and 7 waited behind it by then, and "OrderSummary" can handle all three now
+    When the broker brings the three again and again for a day, now to the one copy and now to the other
+    Then "OrderSummary" is handed none of them, the dead letter is as it was, no alert is raised, and the broker is asked each time to bring them again later
+    When <something happens>
+    Then "OrderSummary" is handed <events>, in that order, each once
+    And the dead letter has left the DLQ
+
+    Examples:
+      | event bus | something happens                               | events                                |
+      | NATS      | order "order-1" records the event at sequence 8 | the events at sequences 5, 6, 7 and 8 |
+      | NATS      | one of the copies is started again              | the events at sequences 5, 6 and 7    |
+      | NATS      | an operator puts the dead letter back           | the events at sequences 5, 6 and 7    |
+      | RabbitMQ  | order "order-1" records the event at sequence 8 | the events at sequences 5, 6, 7 and 8 |
+      | RabbitMQ  | one of the copies is started again              | the events at sequences 5, 6 and 7    |
+      | RabbitMQ  | an operator puts the dead letter back           | the events at sequences 5, 6 and 7    |
 
   @BUS-ORDER-001
   Rule: A handler is given a stream's events in order, beginning with any it missed, and each one only when it has handled the one before
