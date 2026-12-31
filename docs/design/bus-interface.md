@@ -308,7 +308,7 @@ them in their streams, and no dead letter is written (BUS-AWAY-001).
 
 | What the target's side says | It is |
 |---|---|
-| it cannot be connected to; over a command bus, nobody listens | away |
+| it cannot be connected to | away |
 | it is stopping (`ANGZARR_REASON_COMPONENT_STOPPED`) | away |
 | it has too much to do (`ANGZARR_REASON_COMPONENT_BUSY`) | away: so peaks are evened out |
 | its business logic cannot be reached (`ANGZARR_REASON_HANDLER_UNAVAILABLE` with one of the causes that say so, [reason-keys.md](reason-keys.md) §10.8), or is not described yet | away |

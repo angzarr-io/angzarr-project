@@ -43,12 +43,6 @@ Feature: An application - what it is given, where its parts run, and how it star
       | gRPC         | a ReserveStock command        | the other process opened, which itself listens on no address |
       | gRPC         | a RecordStockHoldRequest fact | the other process opened, which itself listens on no address |
 
-    @command_bus
-    Examples:
-      | command path | message                       | opened                                                                    |
-      | NATS         | a ReserveStock command        | both joined: the "inventory" command bus, neither listening on an address |
-      | NATS         | a RecordStockHoldRequest fact | both joined: the "inventory" command bus, neither listening on an address |
-
     Examples:
       | command path | message                       | opened              |
       | gRPC         | a RecordStockHoldRequest fact | this process opened |
@@ -65,68 +59,41 @@ Feature: An application - what it is given, where its parts run, and how it star
       | command path |
       | gRPC         |
 
-  # A command bus is request-reply with a queue group: it carries a message and
-  # its answer, and keeps neither.
-
-  @command_bus
   @C-2300
-  Scenario Outline: What a target answers over a command bus is what it would answer over a call
-    Given a policy "OrderToInventory" that answers OrderPlaced with a ReserveStock command for "inventory" "inv-7", which another process holds and takes from its command bus, <command bus>
+  Scenario Outline: What a target in another process answers is what it would answer beside its sender
+    # Proposed.
+    Given a policy "OrderToInventory" that answers OrderPlaced with a ReserveStock command for "inventory" "inv-7", which another process holds and which is reached over <command path>
     And <case>
     When order "order-1" records OrderPlaced
     Then <outcome>
 
     Examples:
-      | command bus | case                                                            | outcome                                                                                                                          |
-      | NATS        | "inventory" "inv-7" refuses it with OutOfStock                  | the refusal callback of "OrderToInventory" is handed the whole refusal, and its compensation is recorded in order "order-1"      |
-      | NATS        | no process listens for "inventory" "inv-7"                      | the event waits, with an alert and no dead letter, and once a process listens "inv-7" records it once                            |
-      | NATS        | "inventory" "inv-7" records it, and its answer is lost          | it is sent again under the same id, answered as a repeat, recorded once, and the position of "OrderToInventory" passes the event |
-      | NATS        | the command is larger than the command bus is set to carry      | it is not sent, and the event leaves a dead letter whose reason names the size and the limit                                     |
-      | NATS        | the answer to it is larger than the command bus is set to carry | "inv-7" holds the reservation, "OrderToInventory" is told that it was recorded, and its position passes the event                |
+      | command path | case                                                    | outcome                                                                                                                          |
+      | gRPC         | "inventory" "inv-7" refuses it with OutOfStock          | the refusal callback of "OrderToInventory" is handed the whole refusal, and its compensation is recorded in order "order-1"      |
+      | gRPC         | the process that holds "inventory" "inv-7" does not run | the event waits, with an alert and no dead letter, and once that process runs "inv-7" records it once                            |
+      | gRPC         | "inventory" "inv-7" records it, and its answer is lost  | it is sent again under the same id, answered as a repeat, recorded once, and the position of "OrderToInventory" passes the event |
 
-  @command_bus
   @C-2301
-  Scenario Outline: A command bus goes on once its server is back
-    Given two processes that send each other commands over command buses on one server, <command bus>, and that server went away and came back
+  Scenario Outline: Commands between two processes go on once a dropped connection can be made again
+    # Proposed.
+    Given two processes that send each other commands over <command path>, and whose connections dropped and can be made again
     When each process records an event whose policy sends the other a command
     Then each command is recorded once by its target, and neither process was started again
 
     Examples:
-      | command bus |
-      | NATS        |
+      | command path |
+      | gRPC         |
 
-  @command_bus
-  @C-2302
-  Scenario Outline: Each of several processes takes from a command bus only the streams it holds
-    Given one process takes "inventory" "inv-7" from the command bus, <command bus>, and another "inventory" "inv-8"
-    When a command is sent to each of the two streams
-    Then each is recorded once, in the process that holds the stream, and neither process saw the other's
-
-    Examples:
-      | command bus |
-      | NATS        |
-
-  @command_bus
   @C-2303
-  Scenario Outline: A command that takes long holds up no other stream of its command bus
-    Given the business code of "inventory" has not answered a ReserveStock command for "inv-7", taken from its command bus, <command bus>
-    When a ReserveStock command for "inventory" "inv-8" is sent over the same command bus
+  Scenario Outline: A command that takes long holds up no other stream reached over the same connection
+    # Proposed.
+    Given the business code of "inventory" has not answered a ReserveStock command for "inv-7", sent to its process over <command path>
+    When a ReserveStock command for "inventory" "inv-8" is sent over the same connection
     Then "inv-8" records it, and its sender is answered, while the first still waits
 
     Examples:
-      | command bus |
-      | NATS        |
-
-  @command_bus
-  @C-2304
-  Scenario Outline: A process that stops answers the commands it has taken from its command bus
-    Given a process has taken a ReserveStock command for "inventory" "inv-7" from its command bus, <command bus>, and has not answered it
-    When that process is asked to stop
-    Then it takes no further command from the bus, "inv-7" records the reservation, and the sender is told so before the process ends
-
-    Examples:
-      | command bus |
-      | NATS        |
+      | command path |
+      | gRPC         |
 
   @PLATFORM-PLACE-001
   Rule: Whether a component's business logic runs in the same process, in a child process or across a network, and which bus and store it uses, is its platform's choice, and changes nothing in the business logic
@@ -242,12 +209,6 @@ Feature: An application - what it is given, where its parts run, and how it star
       | command path | sets              | limit      |
       | gRPC         | says nothing of   | 30 seconds |
       | gRPC         | sets at 5 seconds | 5 seconds  |
-
-    @command_bus
-    Examples:
-      | command path | sets              | limit      |
-      | NATS         | says nothing of   | 30 seconds |
-      | NATS         | sets at 5 seconds | 5 seconds  |
 
   @PLATFORM-START-001
   Rule: An application whose parts do not fit together, or whose store is refused, does not start; one whose store was away and is refused when it comes stops; its platform is told why; a store or a component that is only away does not keep it from starting

@@ -179,7 +179,7 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
     A handler's author, and a client, need not know what a broker carries. The
     store always has the whole event, so the reference can name it there. The
     cost: for each such event the handler's side has to reach the aggregate it
-    came from. A command over a bus has no such way: C-2300 and what follows it.
+    came from.
 
   @delivery_configurations
   @parked
