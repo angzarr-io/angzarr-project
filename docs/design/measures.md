@@ -128,8 +128,11 @@ A measure does not replace an alert. The measures show since when, and how often
 | `AngzarrTargetKeepsFailing` | a handler tries, and nothing gets through to a target, or through its own logic | 5 minutes |
 | `AngzarrDeadLetters` | a handler has more dead letters | 0 |
 | `AngzarrHandlerSuspended` | a handler is suspended, wholly or for some streams | |
-| `AngzarrBrokerDisconnected` | an application has no connection to its broker | 1 minute |
+| `AngzarrBrokerDisconnected` | an application has no connection to its broker | 2 minutes |
 | `AngzarrLogicCrashes` | the logic of a handler or an aggregate crashes, from the first time on and until 15 minutes after the last | |
 
-  Tries of one event can lie 10 minutes and more apart, so what looks for failed tries looks back 15 minutes, and a success stays in view for 12. So `AngzarrTargetKeepsFailing` fires 5 minutes after the first failure at a handler
-  that had little to do, and up to 17 after the last success at a busy one.
+  Tries of one event can lie 10 minutes and more apart, so what looks for failed tries looks back 15 minutes, and as long for a success. So `AngzarrTargetKeepsFailing` fires 5 minutes after the first failure at a handler
+  that had little to do, and up to 20 after the last success at a busy one.
+
+  An alert names the application by the resource attribute `service.namespace`, which the application's chart sets, and which Prometheus puts before `service.name` in `job`. Two applications without it are one to the rules where their components have the same names.
+  The alerts fall silent with the application or its collector; that these have ended is for Kubernetes' own alerts.

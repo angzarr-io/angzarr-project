@@ -359,6 +359,11 @@ Feature: Traces and measures - where the time of a request went, and in which pr
     not there has not crashed, nor has one that answers too late. See
     docs/design/measures.md section 7.
 
+    A trial of an application has components of the same names as the one that
+    customers use, so an alert says which of the two it is of. An application or
+    a collector that has ended measures nothing, and no alert tells of that:
+    Kubernetes' own do.
+
   @C-2608
   Scenario Outline: Whoever runs Prometheus is told of what a person has to look at, and by its name
     Given the alert rules with the thresholds that they have unless told otherwise
@@ -371,9 +376,21 @@ Feature: Traces and measures - where the time of a request went, and in which pr
       | nothing that "OrderToInventory" sends gets through to "inventory" for 5 minutes  | "OrderToInventory" and "inventory"      |
       | "OrderToInventory" has a dead letter                                             | "OrderToInventory"                      |
       | "OrderToInventory" is suspended                                                  | "OrderToInventory"                      |
-      | an application has had no connection to its broker for a minute                  | the application and the broker          |
+      | an application has had no connection to its broker for two minutes               | the application and the broker          |
       | the logic of "OrderToInventory" crashes, for the first time or again             | "OrderToInventory"                      |
       | the logic of the aggregate "inventory" crashes on a command or a fact            | "inventory", and not who sent it        |
+
+  @C-2680
+  Scenario: Work that goes well in one application does not hide what fails in another
+    Given two applications, each with a policy "OrderToInventory" and an aggregate "inventory"
+    When nothing gets through to "inventory" for 5 minutes in one, and everything does in the other
+    Then an alert names the policy, the aggregate and the application in which nothing gets through
+
+  @C-2681
+  Scenario: What was mended calls nobody any more
+    Given nothing got through from the policy "OrderToInventory" to "inventory" for a while
+    When a release mends it, and the event that waited is handled
+    Then the alert is over, and stays so though nothing more happens
 
   @C-2609
   Scenario: An application is installed without alert rules
