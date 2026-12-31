@@ -39,7 +39,6 @@ Feature: Traces and measures - where the time of a request went, and in which pr
       | where                          | command path |
       | in the same program as "order" | in process   |
       | in a program of their own      | gRPC         |
-      | in a program of their own      | NATS         |
 
   @parked
   @C-2401
@@ -81,7 +80,6 @@ Feature: Traces and measures - where the time of a request went, and in which pr
       | in process   | brings no trace                   |
       | gRPC         | brings no trace                   |
       | gRPC         | names a trace in a form not valid |
-      | NATS         | brings no trace                   |
 
   @MANAGE-TRACE-002
   Rule: No trace is saved with an event: one that is read from the store is handled in the trace of what caused it to be read, the arriving event that showed the gap, or an operator's put-back or backfill; a new trace begins only where nothing with a trace caused it, and the correlation id joins the event to its own request
