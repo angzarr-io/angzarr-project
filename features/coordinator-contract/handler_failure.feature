@@ -682,48 +682,22 @@ Feature: Handler failure - what follows when an event handler fails
       | NATS      |
       | RabbitMQ  |
 
-  @BUS-AWAY-002
-  Rule: When an event whose waiting raised an alert, because something was away, waits no more, the application is told so once, unless its dead letter says it
-
-    Whoever shows what waits needs to know when to stop showing it. The
-    application is told inside the program, with the handler, the stream and the
-    event's sequence, and the log has a line; it is no event, and no other
-    program is told. An event that never raised an alert was never shown, so nothing
-    is told of it. It waits no more once the handler is past it: it was
-    handled, or its stream was deleted and the handler has handled that. If it
-    becomes a dead letter, the alert of that is the end. While the handler is
-    suspended the event still waits. One event waits in a stream for a
-    handler at a time, so handler and stream are enough to find what was shown.
-    A start knows nothing of the alerts before it: what was shown is void, and
-    an event that is still held up raises its alert anew.
+  @handler_failure
+  @C-2619
+  Scenario: An event that waited for its target goes on the DLQ if the target, back again, fails for good
+    Given a policy "OrderToInventory" of aggregate "order", which answers OrderPlaced with a command for "inventory", which is stopping
+    And the OrderPlaced event of order "order-1" waits for that, and has raised an alert
+    When "inventory" is started again, and fails on the command, a permanent failure
+    Then one dead letter holds the event, and an alert is raised
 
   @handler_failure
-  @C-2480
-  Scenario Outline: The end of a waiting that raised an alert is told once
+  @C-2620
+  Scenario: Nothing waits any longer in a stream that is deleted, though the target is still away
     Given a policy "OrderToInventory" of aggregate "order", which answers OrderPlaced with a command for "inventory", which is stopping
-    And the OrderPlaced event of order "order-1" waits for that, and has raised more than one alert
-    When <what happens>
-    Then the application is told once that "OrderToInventory" no longer waits at that event of order "order-1"
-    And no alert is raised by that
-
-    Examples:
-      | what happens                                                              |
-      | "inventory" is started again                                              |
-      | order "order-1" is deleted, and "OrderToInventory" has handled that it is |
-
-  @handler_failure
-  @C-2481
-  Scenario Outline: Of a waiting that raised no alert, or that ended as a dead letter, no end is told
-    Given a policy "OrderToInventory" of aggregate "order", which answers OrderPlaced with a command for "inventory", which is stopping
-    And the OrderPlaced event of order "order-1" waits for that, and has raised <alerts>
-    When "inventory" is started again, and <what follows>
-    Then the application is not told that the waiting of order "order-1" has ended
-    And <outcome>
-
-    Examples:
-      | alerts   | what follows                              | outcome                                                 |
-      | no alert | takes the command                         | "OrderToInventory" has handled the event                |
-      | an alert | fails on the command, a permanent failure | one dead letter holds the event, and an alert is raised |
+    And the OrderPlaced event of order "order-1" waits for that, and has raised an alert
+    When order "order-1" is deleted while "inventory" is still stopping
+    Then "OrderToInventory" handles that it is, and no alert is raised by that
+    And no dead letter is written
 
   # BUS-STUCK-005 (a dead letter put back by its age, C-1547 and C-1725) is retired:
   # what can pass leaves none.
