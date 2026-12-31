@@ -172,7 +172,9 @@ outcome the same way whichever it is.
   as SERVING again at the first observation of SERVING.
 - **A connection that closes.** The connection to a child may close while
   the child lives on: HTTP/2 closes one by itself, as after many calls that ran
-  out of their time. That says nothing of the child's health, and restarts
+  out of their time. Or the child takes no new call on it and only finishes what is
+  open, as a server with a maximum connection age does; the host's watches would
+  keep such a connection for ever, so for the host it has closed. That says nothing of the child's health, and restarts
   nothing. The host sends it no call, connects to it again, and goes on
   once its health has answered there, both statuses watched anew. A watch
   that ends alone is taken the same way. The host's channel never connects
