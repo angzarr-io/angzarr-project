@@ -308,8 +308,8 @@ Scenarios: C-2365 to C-2369 (`event_receiver.feature`), C-2381
   next event, a start if later events wait, a replay or a catch-up. The failed event is
   handed first, whole, and once it is handled the later ones follow (C-1159). If it
   fails for good again, that is a new dead letter, and the later events are not handed.
-- **The dead letter leaves the DLQ** as its event is given again, by whatever way that came about, in one write
-  that makes the event's entry in the outbox again (BUS-STUCK-003; [dead-letters.md](dead-letters.md) §5). An operator can throw it out; nobody can have the
+- **The dead letter leaves the DLQ** as its event is given again, by whatever way that came about, by one
+  mark on its row (BUS-STUCK-003; [dead-letters.md](dead-letters.md) §5). An operator can throw it out; nobody can have the
   receiver skip the event.
 - **A refusal callback that fails** fails the
   event's step, so the dead letter is the event's, and the whole

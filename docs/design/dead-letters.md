@@ -186,7 +186,7 @@ that is left alone:
 - **no running component is that handler**: `ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN` (args `component`
   and `component_kind`; C-1153).
 
-So the answer does not say whether a repair helped: that is seen on the DLQ afterwards, and in the outbox's measures.
+So the answer does not say whether a repair helped: that is seen on the DLQ afterwards, and in the measures of what waits, which count an event that is given again until it is handled `[proposed]`.
 
 What the stream recorded after it follows once it is handled, in order and up to
 the stream's end, with no further event of the stream (C-1159, C-1900). If one of the later events fails, it is a dead letter of its
