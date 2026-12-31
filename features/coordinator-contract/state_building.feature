@@ -102,13 +102,15 @@ Feature: State - what business logic decides on
   @C-2600
   Scenario Outline: If the state cannot take one event of a decision, none of them is recorded, and the client is told
     Given order "order-1" holds OrderCreated and ItemAdded "apple"
-    And the projector "OrderSummary" follows "order"
+    And the projector "OrderSummary" follows "order", and has handled both
     And business logic answers <message> with <events>, and <trouble> when it applies the DiscountApplied
     When a client sends <message> to order "order-1"
     Then order "order-1" holds OrderCreated and ItemAdded "apple", and nothing more
-    And no event waits for "OrderSummary", and it is handed none
+    And no event waits for "OrderSummary"
     And the call fails <error>, which tells it <repeat>
     And an alert is raised, naming "order"
+    When a client sends an AddNote command to order "order-1"
+    Then its OrderNoteAdded event is the next that "OrderSummary" is handed, and the only one
 
     Examples:
       | message                   | events                             | trouble | error                                                                                                      | repeat                               |
