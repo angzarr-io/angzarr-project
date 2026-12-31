@@ -334,6 +334,8 @@ malformed input, never this. (Decision 14.49.)
 The coordinator could not reach a business process. An answer names whose it
 is under one of two args: an aggregate's by `aggregate`, the name of its streams,
 which a sender uses too; an event handler's by `component`, the handler's own name.
+An ingester's client asks its coordinator and no business process: it puts that
+coordinator's socket under `component`, as `ANGZARR_COORDINATOR_SOCKET=<socket>`.
 The process is not running, the stream of the call ended without its proper
 close ([handler-contract.md](handler-contract.md) §9), or the
 call timed out before an answer (`cause`, the transport's failure, a

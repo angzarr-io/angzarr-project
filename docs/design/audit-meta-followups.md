@@ -161,14 +161,14 @@ deleted outright, with no `reserved` statements.
   - **Normative pipeline order**: validate, assign ids, dedup, resolve
     Handling, business code.
   - **`EventMeta` = `{command_id 13, causation_id 15, fact 16,
-    correlation_id 14, recorded_at 5, program_version 7}`**; `Provenance`,
+    correlation_id 14, recorded_at 5, rules_version 7}`**; `Provenance`,
     the actor and `base_sequence` are deleted. **No actor anywhere**
     (`Edition.created_by` and `DeadLetterReplay.operator` too): who-did-it
     goes to security logs.
   - **`program_version` per response**: `CommandHandlerService.Handle`
-    returns `CommandHandlerResponse { events, program_version,
+    returns `CommandHandlerResponse { events, rules_version,
     snapshot_refused }`; snapshot validity is checked in the client library.
-    `ComponentDescriptor.program_version` is deleted.
+    `ComponentDescriptor.rules_version` is deleted.
   - **State options**: `(state)` = `StateOptions { repeated
     ConflictResolution conflict_resolutions }` (50106, replacing the bool);
     `ComponentDescriptor.state` = `StateDescriptor { type_url, options }`;
@@ -219,7 +219,7 @@ deleted outright, with no `reserved` statements.
     `ComponentDescriptor`) on connect and every reconnect; nothing is
     delivered before, and it is `SERVING` only after a successful Describe.
   - **`program_version` is the build version**, reported per response and at
-    registration (`ComponentDescriptor.program_version` 4, required), stamped
+    registration (`ComponentDescriptor.rules_version` 4, required), stamped
     in full; a response reporting another version is refused as a handler
     bug.
   - **The coordinator selects snapshots**, and queries use the same rule:
@@ -338,7 +338,7 @@ markers can go wrong.
   `Outcome` field.
 - **Where `program_version` comes from** (pass 5, revised in passes 12 and
   14): it is the business binary's full build version, reported with every
-  response (`CommandHandlerResponse.program_version`) and at registration
+  response (`CommandHandlerResponse.rules_version`) and at registration
   (`ComponentDescriptor.program_version`), and stamped in full.
 - **Who decides snapshot validity** (pass 12, revised in pass 14): the
   coordinator, against the registered state type and the aggregate's
