@@ -303,6 +303,12 @@ Feature: Traces and measures - where the time of a request went, and in which pr
     is a code, never a text, so there are few of them. Which stream it was is
     in the trace and the log.
 
+    One try of an event can send messages to several aggregates. It is measured
+    once for each of them, under its name, as the message to that one ended, so
+    that one that nothing gets through to shows beside others that all is well
+    with. Of several messages to one, one that failed counts. Where the handler's own logic
+    failed, or sent nothing, the try is measured once, under no aggregate's name.
+
   @C-2494
   Scenario Outline: The measures tell the causes of a failure apart
     Given a projector "OrderSummary" of aggregate "order"
@@ -315,6 +321,12 @@ Feature: Traces and measures - where the time of a request went, and in which pr
       | its business logic does not answer in time              | one that failed | the time limit        |
       | its business logic says that it cannot handle this one  | one that failed | the code that it gave |
       | its business logic in a child process cannot be reached | one that waits  | what is away          |
+
+  @C-2607
+  Scenario: The measures say which of its targets a handler does not get through to
+    Given a policy "OrderToSuppliers" that sends each order to the aggregates "inventory" and "shipping"
+    When order "order-1" is placed while "inventory" is away, and the measures are read
+    Then they hold a try of "OrderToSuppliers" that waits for "inventory", and one that "shipping" took
 
   @C-2495
   Scenario Outline: The measures say how long the store took, and why it failed
@@ -333,6 +345,40 @@ Feature: Traces and measures - where the time of a request went, and in which pr
       | Postgres | and the server is silent past the limit | a write that failed, with a silent server as the cause                        |
       | Postgres | and the server takes no connection      | a write that failed, with the refused connection as the cause                 |
       | Postgres | while all connections stay in use       | a write that failed, since no connection was free, and all connections in use |
+
+  @MANAGE-ALERT-001
+  Rule: Whoever runs Prometheus installs angzarr's alert rules on their own, with thresholds of their own; no application's installation brings them
+
+    One Prometheus may watch many applications, and each installation with rules
+    of its own would call people several times for one thing. It takes the
+    Prometheus Operator, whose kind the rules are, and applications that send
+    their measures (MANAGE-MEASURE-007).
+
+    An event that crashes its handler is tried again and may have no dead letter
+    for long, so the alert is what tells people of a crash. A program that is
+    not there has not crashed, nor has one that answers too late. See
+    docs/design/measures.md section 7.
+
+  @C-2608
+  Scenario Outline: Whoever runs Prometheus is told of what a person has to look at, and by its name
+    Given the alert rules with the thresholds that they have unless told otherwise
+    When <what happens>
+    Then an alert names <whom>, and it is over once that is
+
+    Examples:
+      | what happens                                                                     | whom                                    |
+      | an event has waited for the policy "OrderToInventory" for over 5 minutes         | "OrderToInventory"                      |
+      | nothing that "OrderToInventory" sends gets through to "inventory" for 5 minutes  | "OrderToInventory" and "inventory"      |
+      | "OrderToInventory" has a dead letter                                             | "OrderToInventory"                      |
+      | "OrderToInventory" is suspended                                                  | "OrderToInventory"                      |
+      | an application has had no connection to its broker for a minute                  | the application and the broker          |
+      | the logic of "OrderToInventory" crashes, for the first time or again             | "OrderToInventory"                      |
+      | the logic of the aggregate "inventory" crashes on a command or a fact            | "inventory", and not who sent it        |
+
+  @C-2609
+  Scenario: An application is installed without alert rules
+    When an application is installed
+    Then no alert rule is installed with it, and none is asked for
 
   @MANAGE-MEASURE-007
   Rule: angzarr's own program sends its measures and traces to where OpenTelemetry's standard settings say, under the name of its component; without them it sends nothing, and it never waits for who receives them
