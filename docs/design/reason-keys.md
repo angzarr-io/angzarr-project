@@ -651,7 +651,9 @@ again. Nothing is registered (decision 14.157).
 
 A component (`component`, as it is registered or configured;
 `component_kind`, its kind) given, or answering, the descriptor of
-another component of its kind: one naming another aggregate, output
+another component of its kind (`described_component`, the name in that
+descriptor `[proposed]`): one with another name than the one it is
+configured by; one naming another aggregate, output
 aggregate or sources than the component's code reads or sends to; or, for
 a child its host registered by its first description, a restarted child
 describing another name or other routing than that one. Raised where a
@@ -710,22 +712,21 @@ Refused before anything starts (decision 14.157).
 
 ### 10.48 `ANGZARR_REASON_CONFIGURED_NOT_REGISTERED`
 
-A component (`component`, of `component_kind`) that the runtime's
-configuration lists to run in process, and the application did not
-register. The configuration and the registry are held to each other at
-start, both ways (§10.49): no component runs that the configuration does
-not name, and none it names is missing. An upcaster it lists for a
-component not registered here is ANGZARR_REASON_UPCASTER_UNKNOWN_AGGREGATE
-(§9.3). Decision 14.157.
+A component (`component`) that the runtime's configuration lists without
+a launch command, so to run in process, and the application did not
+register. Its kind is not known: a component says it itself. The
+configuration and the registry are held to each other at start, both ways
+(§10.49): no component runs that the configuration does not name, and none
+it names is missing. Decisions 14.157 and 14.238.
 
 ### 10.49 `ANGZARR_REASON_REGISTERED_NOT_CONFIGURED`
 
 A component (`component`, of `component_kind`) the application registered
-in process, which the runtime's configuration does not list as an
-in-process component of that kind: every component is listed (§10.48;
-decision 14.157). `angzarr lint app` answers it before the build for an
-aggregate the application's protos declare and its
-configuration does not list.
+in process, which the runtime's configuration does not list without a
+launch command, though it lists others: every component is listed but a
+reactor, which may be left out (§10.48; decision 14.157). `angzarr lint
+app` answers it before the build for an aggregate the application's protos
+declare and its configuration does not list.
 
 ### 10.50 `ANGZARR_REASON_EXPOSED_NOT_AGGREGATE`
 
@@ -1082,24 +1083,9 @@ a host's conformance probe refuses (`docs/design/child-protocol.md` §5 and
 ### 11.4 `EMBEDDED_REASON_PROBE_INPUT`
 
 A host's conformance probe given an input a child of its kind (`kind`, as
-its configuration names it: `aggregate`, `policy`, `projector`) does not
+it describes itself: `aggregate`, `policy`, `projector`) does not
 handle: a command for a policy, a book of events for an aggregate. Nothing is
 sent to the child (`docs/design/child-protocol.md` §7; decision 14.62).
-
-### 11.5 `EMBEDDED_REASON_LANGUAGE_NOT_LOADED`
-
-A component (`component`, its name in the host's configuration) written in
-a language (`language`) that is not one of the languages the host loaded
-(`loaded`, their names, in order, comma-separated). A component's
-language says where it runs, in the host's process or as a child, and how
-a child of it is launched (`docs/design/child-protocol.md` §9; decision
-14.157).
-
-### 11.6 `EMBEDDED_REASON_NO_LAUNCH`
-
-A component to run as a child (`component`), written in a language
-(`language`) with no default launch command, and given no launch command
-of its own (decision 14.157).
 
 ### 11.7 `EMBEDDED_REASON_LAUNCH_EMPTY`
 

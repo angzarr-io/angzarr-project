@@ -408,14 +408,11 @@ derives are refused under keys of their own ([reason-keys.md](reason-keys.md)
 
 `angzarr lint app` answers each lint of an application's configuration under the
 key that a runtime's host answers for the same condition at start
-([reason-keys.md](reason-keys.md) §10): a component listed that the protos do not
-declare, `ANGZARR_REASON_COMPONENT_NOT_DECLARED`; one name listed twice,
-`ANGZARR_REASON_DUPLICATE_COMPONENT`; an aggregate declared and not listed,
+([reason-keys.md](reason-keys.md) §10): an aggregate declared and not listed,
 `ANGZARR_REASON_REGISTERED_NOT_CONFIGURED`; an `expose` on what is no aggregate,
 `ANGZARR_REASON_EXPOSED_NOT_AGGREGATE`; a policy whose input aggregate no listed
 component has, `ANGZARR_REASON_INPUT_AGGREGATE_ABSENT`; a configuration that does
-not load, `ANGZARR_REASON_CONFIG_INVALID`; a language with no launch,
-`EMBEDDED_REASON_NO_LAUNCH`; a launch with no program,
+not load, `ANGZARR_REASON_CONFIG_INVALID`; a launch with no program,
 `EMBEDDED_REASON_LAUNCH_EMPTY`.
 
 ## 15. Root fields
