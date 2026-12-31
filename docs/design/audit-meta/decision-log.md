@@ -12425,8 +12425,9 @@ given up.** The owner's ruling, 2026-12-29 (774).
 which ends the command bus.
 - Events go over one interface to a broker, NATS's JetStream or RabbitMQ. Whatever
   wants an answer goes by gRPC, everywhere: commands, facts, deletes and questions.
-- The command bus over plain NATS goes once its last user has left it. Until then
-  `distributed-transport.md` §4.1 and C-2300 to C-2304 stand. Nothing new is built on it.
+- There is no command bus over plain NATS. What its scenarios held and gRPC has as well, C-2300,
+  C-2301 and C-2303 hold over gRPC `[proposed]`; C-2302 and C-2304 are retired, their ids never
+  reused (C-2102, C-1120 and C-1199 hold the like).
 - Refused: both, one job each. It was the easy choice, and RabbitMQ has no counterpart
   to it, so an application's broker would have decided how its commands travel.
 - Cost, accepted: a program without an address cannot be called. It follows events, and
