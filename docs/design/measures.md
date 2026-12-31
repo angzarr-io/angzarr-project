@@ -11,7 +11,7 @@ of them. A series is made only for what the attributes below name.
 | `angzarr.event.lag` | histogram, `s` | `handler` | from an event's recording until the handler had handled it |
 | `angzarr.event.duration` | histogram, `s` | `handler`, `target`, `outcome`: `handled`, `failed`, `away`; `error.type` | how long a handler takes with an event, each try, once for each target (§4) |
 | `angzarr.event.duplicates` | counter, `{event}` | `handler`, `outcome`: `skipped`, `discarded` | events that came twice ([readiness-admin.md](readiness-admin.md) §6.1) |
-| `angzarr.message.duration` | histogram, `s` | `aggregate`, `message_type`, `outcome`; `error.type` | how long commands and facts take |
+| `angzarr.message.duration` | histogram, `s` | `aggregate`, `message_type`, `outcome`; `error.type` | how long commands and facts take; with the `outcome` `tried`, one try that crashed (§4) |
 | `angzarr.outbox.entries`, `angzarr.outbox.oldest_age` | gauges, `{entry}`, `s` | `handler` | what waits, and the oldest (§6 there) |
 | `angzarr.dead_letters.entries`, `angzarr.dead_letters.oldest_age` | gauges, `{entry}`, `s` | `handler` | what has failed, and the oldest (§6 there) |
 | `angzarr.handler.suspended` | gauge, 1 or 0 | `handler` | whether it is suspended |
@@ -68,6 +68,8 @@ of them. A series is made only for what the attributes below name.
 - **`target`** is the aggregate that a message of the try went to: a name from the declarations, never an id. A try is counted once for each, with how that one took its message, or, of several messages to it, the one furthest from handled. If the handler's own logic failed, or nothing was sent,
   it is counted once without `target`. So the measure counts tries at targets; how many events were handled is the count of `angzarr.event.lag`.
 - **A crash** is `ANGZARR_REASON_HANDLER_PANICKED`, logic that panicked and was caught, or `broken-off`, a call that had begun and ended with no answer, as when its process ends. Logic that is not there is `away`, with `transport` or `not-running`.
+- **`outcome` `tried`** of a command or a fact is no end of it but one try whose logic panicked and was caught, and which is made again: the program lives on, so nobody else can report it. The message's own end is counted beside it, once. So whoever counts messages, or how long they take, leaves `tried` out; whoever counts crashes takes every
+  outcome with that `error.type`. A try whose program ended is not counted so: whoever restarts the program counts that. If the message then fails for good, its end has `broken-off`; if a later try gets through, no measure has the crash.
 - **A code that stands for several causes** gives its cause instead: of `ANGZARR_REASON_HANDLER_UNAVAILABLE` a crash, the time limit and a call that broke off are told apart ([reason-keys.md](reason-keys.md) §10.8).
 - **`angzarr.store.duration`** is one call of the store, with its wait for a connection and for locks: `load` a stream's history, `write` a step's one write, `other` the rest. It is not
   `db.client.operation.duration`, which is one operation of the database.
@@ -127,7 +129,7 @@ A measure does not replace an alert. The measures show since when, and how often
 | `AngzarrHandlerFallsBehind` | the oldest event that waits is older | 300 seconds |
 | `AngzarrTargetKeepsFailing` | a handler tries, and nothing gets through to a target, or through its own logic | 5 minutes |
 | `AngzarrDeadLetters` | a handler has more dead letters | 0 |
-| `AngzarrHandlerSuspended` | a handler is suspended, wholly or for some streams | |
+| `AngzarrHandlerSuspended` | a handler is suspended | |
 | `AngzarrBrokerDisconnected` | an application has no connection to its broker | 2 minutes |
 | `AngzarrLogicCrashes` | the logic of a handler or an aggregate crashes, from the first time on and until 15 minutes after the last | |
 

@@ -359,6 +359,11 @@ Feature: Traces and measures - where the time of a request went, and in which pr
     not there has not crashed, nor has one that answers too late. See
     docs/design/measures.md section 7.
 
+    A crash that was caught leaves the program running, so an alert tells of it
+    though a later try of the command gets through. One that ended the program
+    raises none if a later try gets through: whoever restarts the program counts
+    that.
+
     A trial of an application has components of the same names as the one that
     customers use, so an alert says which of the two it is of. An application or
     a collector that has ended measures nothing, and no alert tells of that:
@@ -379,6 +384,7 @@ Feature: Traces and measures - where the time of a request went, and in which pr
       | an application has had no connection to its broker for two minutes               | the application and the broker          |
       | the logic of "OrderToInventory" crashes, for the first time or again             | "OrderToInventory"                      |
       | the logic of the aggregate "inventory" crashes on a command or a fact            | "inventory", and not who sent it        |
+      | a crash of "inventory" is caught, and the command gets through on its next try   | "inventory"                             |
 
   @C-2680
   Scenario: Work that goes well in one application does not hide what fails in another
