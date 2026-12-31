@@ -129,8 +129,8 @@ every runtime embeds (decision 14.60).
 
 A retryable failure carries a key too (decision 14.51): every failure a
 coordinator retries, or hands back for its caller to retry, is answered
-under a key of its own, so that when the retries are spent, whoever gives
-up (the coordinator, as the dead letter's reason, or a caller that owns
+under a key of its own, so that whoever reports it (the coordinator, in an
+alert, or as the dead letter's reason after too many crashes, or a caller that owns
 its retries, as its last answer) reports the key, never a bare status.
 
 A key that is removed is simply gone from its enum; the decision log
@@ -608,8 +608,9 @@ idempotent ([command-handling.md](command-handling.md) §3), and an input
 is, by its id: a resend under the same command_id (a client's own,
 reused) or fact_id (always derived) is answered DUPLICATE when the write
 landed, and decided afresh when it did not. Whoever gives up when the
-retries are spent reports this key (§7): a caller that owns its retries
-as its last answer, a coordinator as the dead letter's reason.
+retries are spent reports this key (§7), as its last answer: a caller that
+owns its retries. Never a dead letter's reason: an event handler's event waits,
+and is tried until it is handled (BUS-STUCK-002).
 
 Not ANGZARR_REASON_HANDLER_UNAVAILABLE (§10.8), the coordinator's own
 timeout on business code, which travels UNAVAILABLE: this key is the

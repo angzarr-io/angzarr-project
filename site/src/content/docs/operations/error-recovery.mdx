@@ -3,7 +3,7 @@ title: Error Recovery
 ---
 
 
-Angzarr's error recovery follows from one rule: the gRPC status alone decides an error's class (decision 14.37), and the class decides what happens next. A business error goes back to its caller; a retryable bug is retried with backoff up to a cap; anything that cannot be finished is dead-lettered and alerted for an operator. A refused policy command comes back to the policy's refusal callback, which answers with outputs, a compensation to the source among them (see Policy Refusals, below).
+Angzarr's error recovery follows from one rule: the gRPC status alone decides an error's class (decision 14.37), and the class decides what happens next. A business error goes back to its caller; a retryable bug is retried with backoff until it passes; a bug that is not retryable, and a crash that keeps coming, is dead-lettered and alerted for an operator. A refused policy command comes back to the policy's refusal callback, which answers with outputs, a compensation to the source among them (see Policy Refusals, below).
 
 ---
 
@@ -17,16 +17,16 @@ flowchart TB
     BizA[Business, immediate return:<br/>ABORTED, re-read and re-decide]
     BugF[Bug, fatal:<br/>dead-lettered and alerted]
     BugR[Bug, retryable:<br/>retried with backoff and jitter]
-    Cap{Cap reached?}
+    Crash{A crash, as often<br/>as the platform sets?}
     DLQ[Dead letter + alert]
 
     Fail --> Class
     Class --> BizF
     Class --> BizA
     Class --> BugF --> DLQ
-    Class --> BugR --> Cap
-    Cap -->|no| BugR
-    Cap -->|yes| DLQ
+    Class --> BugR --> Crash
+    Crash -->|no| BugR
+    Crash -->|yes| DLQ
 ```
 
 ---
@@ -71,7 +71,7 @@ Every status belongs to one of four classes (decision 14.37). The authoritative 
 | Bug, fatal | `INTERNAL`, `UNKNOWN`, `DATA_LOSS`, `UNIMPLEMENTED` | Never retried, and alerted at once; an event handler's event is dead-lettered, also where a command or fact it sent fails so, and a client is told. Never a policy's `HandleRefusal`. |
 | Bug, retryable | `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `RESOURCE_EXHAUSTED` and every other code | Retried, on by default, with exponential backoff and jitter. A client's command or fact is not: the client is told. An event handler's own step, and what it sent, until it succeeds; only after 16 crashes, or as many as the platform sets, is its event dead-lettered. Never a policy's `HandleRefusal`. |
 
-The backoff's scale and jitter factor and the number of tries are coordinator configuration. Bugs and destinations that stay unreachable leave a dead letter and an alert, which are for your monitoring to act on: page someone, restart or replace a service. Angzarr retries and reports; it does neither of those.
+The backoff's scale and jitter factor, and the number of crashes, are coordinator configuration. A bug leaves a dead letter and an alert. A destination that stays unreachable leaves no dead letter: the event waits, with alerts. Both are for your monitoring to act on: page someone, restart or replace a service. Angzarr retries and reports; it does neither of those.
 
 Only the runtime answers `INVALID_ARGUMENT` and `ABORTED` (decision 14.163). A component's own `INVALID_ARGUMENT` or `ABORTED` is remapped to `INTERNAL` `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`, its key the `cause`, its args `cause.<arg>`, and the original status's name `cause.status`: a bug of the component's, never answered as sent. A handler that means "bad input" refuses with a typed refusal.
 

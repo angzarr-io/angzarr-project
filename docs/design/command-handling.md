@@ -115,8 +115,8 @@ status alone decides an error's class, one of four (decision 14.37):
               (BUS-AWAY-001). Every
               retryable failure carries a key
               ([reason-keys.md](reason-keys.md) §7; decision 14.51), so
-              whoever gives up when the retries are spent reports it: the dead
-              letter's reason, or a caller's last answer.
+              whoever reports it names it: an alert, the dead letter after
+              too many crashes, or a caller's last answer.
 ```
 
 Only the runtime answers INVALID_ARGUMENT and ABORTED (decision 14.163).
@@ -179,8 +179,9 @@ meets a bug of the destination's like any other.
 
 **What angzarr does not mend is operations' to act on.** angzarr heals
 what it can: it tries again what may pass, for as long as it takes, and catches a stream up at its next event.
-A bug, or a destination that stays unreachable, is an error, reported by an
-alert, a dead letter, a log and the readiness
+A bug is an error, reported by an alert, a dead letter, a log and the readiness.
+A destination that stays unreachable leaves no dead letter: the event waits, and
+the alert, the log and the readiness say so
 ([bus-interface.md](bus-interface.md) §2.3). The systems and people who
 watch those react, and may take steps angzarr does not (page someone,
 restart or replace a service). Monitoring them is part of running

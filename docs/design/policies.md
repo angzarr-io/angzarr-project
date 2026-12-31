@@ -221,9 +221,9 @@ event; it decides nothing.
     other status is no business answer: the message is sent again under
     the same id, or it is the policy's own bug, as §2 says.
   - Whose failure it is decides what the dead letter says. A command or fact its
-    destination fails as its own bug, crashes on, or loses at
-    the race re-run cap is the destination's failure: the event's dead letter has as its
-    reason what the destination answered.
+    destination fails as its own bug, or crashes on as often as the platform sets,
+    is the destination's failure: the event's dead letter has as its
+    reason what the destination answered. One that loses at the race re-run cap leaves none: the event waits.
     A message its destination rejects as the policy's own output (a
     status of the caller's class, INVALID_ARGUMENT among them;
     ANGZARR_REASON_UNKNOWN_COMMAND_TYPE; ANGZARR_REASON_NO_FACT_HANDLER;

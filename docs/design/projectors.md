@@ -70,8 +70,10 @@ as 14.41 applies it to a projector):
 
 ```text
   Retryable   UNAVAILABLE, DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED and every
-              status outside the other classes.
-  Fatal       INTERNAL, UNKNOWN, DATA_LOSS, and a status of the caller's
+              status outside the other classes. Tried until it passes; a
+              crash is dead-lettered once it has come as often as the
+              platform sets.
+  Fatal       INTERNAL, UNKNOWN, DATA_LOSS, UNIMPLEMENTED, and a status of the caller's
               class (FAILED_PRECONDITION and the others), which from a
               projector is its bug. A projector's own INVALID_ARGUMENT or
               ABORTED is remapped by the runtime to INTERNAL

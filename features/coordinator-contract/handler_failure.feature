@@ -150,8 +150,8 @@ Feature: Handler failure - what follows when an event handler fails
     minutes, will hardly: then the event is put on the DLQ. The number is the
     platform's to change, and with 0 the event stays with the bus, however
     often it crashes. The crashes of an event need not follow one another, and
-    are counted in memory: a restart begins anew. An event that is on the DLQ
-    already is there again with the next crash. A failure that nothing explains
+    are counted in memory: a restart begins anew, and so does an event that an
+    operator puts back, which is tried as any other. A failure that nothing explains
     is a permanent one, and so is code that is not written yet: GEN-ANSWER-003.
     The cost: a fault that calls itself passing shows only in the alerts and
     the measures. If the logic ends the whole program, no dead letter
@@ -180,11 +180,11 @@ Feature: Handler failure - what follows when an event handler fails
   @C-1485
   Scenario Outline: An event whose failure can pass is tried until it passes
     Given <handler> of aggregate "order", and <what fails> for the events of order "order-1"
-    When order "order-1" records OrderPlaced, and a day passes
-    Then no dead letter is written, <handler> is not suspended, and an alert is raised
+    When order "order-1" and order "order-2" each record OrderPlaced, and a day passes
+    Then no dead letter is written, <handler> is not suspended, each failed try is logged, and an alert is raised
     And meanwhile <handler> handles the OrderPlaced event of order "order-2"
     When that fails no longer
-    Then <handler> handles OrderPlaced of order "order-1", with no later event of the order needed
+    Then <handler> handles OrderPlaced of order "order-1", once, with no later event of the order needed
 
     Examples:
       | handler                       | what fails                                                          |
@@ -398,7 +398,9 @@ Feature: Handler failure - what follows when an event handler fails
 
     So a repair mends every stream that goes on, and no event is passed over. A
     quiet stream waits for an operator: nothing else tries again what no
-    repeat could mend. Whoever wants the crashed ones tried again by the
+    repeat could mend. An event that was put back is no dead letter any more:
+    if it then meets a failure that can pass, it is tried again by itself
+    (C-2618). Whoever wants the crashed ones tried again by the
     clock has them put back by a job of his own. The next event: C-1158. A
     start: C-2468. A broker: BUS-FEED-003 and BUS-FEED-006. An operator:
     MANAGE-REPLAY-001. A message to a stream that is over holds nothing up,
@@ -410,6 +412,10 @@ Feature: Handler failure - what follows when an event handler fails
     A short failure passes soon, and a long one is not worth a call every
     second. The pauses are the platform's to change. A handler works on few
     streams at once (BUS-FEED-008), so one that waits does not keep a place.
+    A pause begins when the call has ended. After a reactor's act that gave no
+    answer it may begin up to 70 seconds after the act did (HANDLER-ACT-002).
+    Logic in a process of its own that ends at a crash is away for every stream
+    until it is up again, and not only for the one that ended it.
     What is new does not wait for the pause to end: BUS-FEED-006. At each try
     the handler is asked again, and what its messages did before is known by
     their ids: BUS-ORDER-002.
@@ -422,6 +428,22 @@ Feature: Handler failure - what follows when an event handler fails
     Then "OrderSummary" is handed the event after 1 second, then after 1.6 times as long each time, and after 2 minutes from then on
     When it handles the event, and answers UNAVAILABLE for the order's next one
     Then it is handed that one again after 1 second
+
+  @handler_failure
+  @C-2618
+  Scenario Outline: An event that is put back and meets a failure that can pass is tried until it is handled
+    Given <handler> of aggregate "order" that failed for good on the OrderPlaced event of order "order-1", which left a dead letter
+    And a release that now answers UNAVAILABLE to that event
+    When an operator puts the dead letter back, and an hour passes
+    Then the event is on no dead letter, and <handler> is handed it again and again, with the pauses of any other event
+    When <handler> can handle it, and the order records nothing more
+    Then <handler> handles it, once
+
+    Examples:
+      | handler                       |
+      | the projector "OrderSummary"  |
+      | the policy "OrderToInventory" |
+      | the reactor "ShipmentBooker"  |
 
   @handler_failure
   @C-2614

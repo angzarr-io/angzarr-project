@@ -285,7 +285,7 @@ tries each call once. If that fails, the stream is held and its place is free at
 The pauses are 1 s at first, each 1.6 times the last, at most 120 s, a fifth of each at random,
 the host's to override. They begin anew once the event is handled. The crashes and the pause are
 remembered in memory: a start begins both anew, and each copy counts for itself. An alert is raised at each
-failed try from the third on, a number that nobody sets `[proposed]`, and with each dead letter. An event that has its dead letter already is counted on it at the next crash. Logic in the
+failed try from the third on, a number that nobody sets `[proposed]`, and with each dead letter. An event that is put back is tried as any other, and counted from nothing. Logic in the
 application's own process that does not answer keeps its stream until the call has ended.
 
 A transport is told "again later" (§2). The dead letter is angzarr's own, whatever
@@ -1123,8 +1123,9 @@ What we do differently, and why:
   again.
 - **Acknowledge only after the answer, and show what waits**: evented's
   auto-ack lost failed messages and its unbounded backoff stalled a stream on
-  a bug in silence; the bus writes the position after the answer, tries a few
-  times, and then leaves a dead letter that alerts (§2.2, §6).
+  a bug in silence; the bus writes the position after the answer, tries what may pass
+  again with alerts, and leaves a dead letter that alerts for a bug at once, and for a crash that
+  keeps coming (§2.2, §6).
 - **One event of a stream at a time for a policy** (§2): evented's
   coordinators handled a root's books in sequence (the gap repair
   assumed it), which a saga's outputs need; the bus keeps that order for
@@ -1183,9 +1184,9 @@ per check. The checks:
   its destination has not answered leaves the event to be handed again;
 - one handler's messages reach a destination stream in the order of the
   source stream that caused them;
-- a handler's transient is tried as often as its host set, and then leaves a
-  dead letter, its other streams going on; the stream's next event has the failed
-  one handed first, then the rest in order;
+- a handler's transient is tried until it is handled, its other streams going on, and
+  leaves no dead letter; a crash leaves one once it has come as often as the host set; the
+  stream's next event has the failed one handed first, then the rest in order;
 - a handler's bug leaves a dead letter at once; nothing passes the event but its
   handling or the deletion of its stream;
 - the same event failing again counts on the same dead letter, which is gone once
