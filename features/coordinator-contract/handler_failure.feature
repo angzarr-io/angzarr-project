@@ -399,7 +399,7 @@ Feature: Handler failure - what follows when an event handler fails
     So a repair mends every stream that goes on, and no event is passed over. A
     quiet stream waits for an operator: nothing else tries again what no
     repeat could mend. That is so behind a broker too: what it brings again of
-    itself causes no try, and it is asked to bring that later (C-2627). An event that is given again is no dead letter any more,
+    itself causes no try, and it is asked to bring that later (C-2631). An event that is given again is no dead letter any more,
     whatever brought it (BUS-STUCK-003): if it then meets a failure that can
     pass, it is tried again by itself (C-2618). Whoever wants the crashed ones tried again by the
     clock has them put back by a job of his own. The next event: C-1158. A

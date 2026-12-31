@@ -302,7 +302,7 @@ stream until it has run out ([reactors.md](reactors.md) §6). Each copy remember
 The copy that has the stream on hold tries by its own clock and does not wait for the broker. The broker is there for the case that this copy is
 gone. So it is always asked to wait as long as the longest pause: one that brought the events sooner would only have them given back once more.
 
-**Behind a dead letter there is no next try** (BUS-STUCK-009, C-2627). What the broker brings again of itself is told
+**Behind a dead letter there is no next try** (BUS-STUCK-009, C-2631). What the broker brings again of itself is told
 "again later", whichever copy it comes to and however often: no try, no alert, no new dead letter. An event that the stream recorded after it
 stopped has the failed one given at once, and so have a start, if later events wait, and an operator.
 
@@ -419,7 +419,7 @@ A start does steps 3 and 4 for the streams on which something waits. No hearer l
 | | The hearer's entry |
 |---|---|
 | a handler handled the event, or passed over it by its type | goes in the write of its position, with those of all events that this write moves past, and none before them |
-| a dead letter's event is given again, whatever brings that about | is made again in the write that takes the dead letter away, before the event is given ([dead-letters.md](dead-letters.md) §5; C-2620) |
+| a dead letter's event is given again, whatever brings that about | is made again in the write that takes the dead letter away, before the event is given ([dead-letters.md](dead-letters.md) §5; C-2633) |
 | an event that the handler went on past is put back (BUS-STUCK-008) | is made again below the position. That it is there is the mark: this event alone is given, and its entry goes in the write that says it is done |
 | a dead letter at 5; 6 and 7 behind it | 5 goes in the write of the dead letter, 6 and 7 stay. A start hands 5 first, as the stream's next event does (C-2468) |
 | a dead letter with nothing behind it | goes, the handler suspended or not; neither a start nor a resume tries it again (C-1478, C-2477) |

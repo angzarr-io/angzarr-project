@@ -154,7 +154,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     had the event yet (STORE-KEEP-002). It goes once that one has handled the
     event, or has it as a dead letter, or the broker has taken it. It is made again
     in the write that takes a dead letter away because its event is given again, also
-    where a handler's records are in another store than the event (C-2620, C-2625). A start gives
+    where a handler's records are in another store than the event (C-2633, C-2625). A start gives
     each what it has notes for, the earliest event first, and nobody waits for
     another. So a delete and an end are told too, though no event follows them.
     An event whose handler ends the whole program is given again as well, and the

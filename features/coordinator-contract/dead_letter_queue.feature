@@ -49,7 +49,7 @@ Feature: The dead letter queue - what a handler failed on, until it is given aga
     many crashes were counted before that: as many as the platform sets where a
     crash put it there, and for a permanent failure mostly none (C-2622). It leaves
     the DLQ in one write with the note that it is still to be handled, so it
-    is never on neither: C-2620. Nothing groups or holds back an alert:
+    is never on neither: C-2633. Nothing groups or holds back an alert:
     monitoring does that. The cost: while a bug lasts, each new event of such a
     stream makes a new dead letter and a new alert. A dead letter goes with its
     stream when that is deleted (C-1347), and an operator can throw one out:
@@ -177,7 +177,7 @@ Feature: The dead letter queue - what a handler failed on, until it is given aga
     Then "OrderBoard" handles OrderPlaced
     And one new dead letter of "OrderBoard" holds the OrderConfirmed event of that order, and OrderShipped is not given to it
 
-  @C-2620
+  @C-2633
   Scenario Outline: An event that has left the DLQ to be given again is not lost in a crash
     Given <handler> of aggregate "order", and dead letter 21, which holds the last event of order "order-1"
     And <handler> can handle it now

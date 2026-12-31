@@ -367,7 +367,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     thousand alerts, and a reactor might act as often. A reactor whose act gave no
     answer waits longer, for a new event too: HANDLER-ACT-002. A stream that stopped at
     a dead letter has no pauses, and what the broker brings again causes no try there: it takes something
-    new (BUS-STUCK-009, C-2627). New is an event that the stream recorded after it
+    new (BUS-STUCK-009, C-2631). New is an event that the stream recorded after it
     stopped, and never one that waited already, whichever copy it is brought to.
 
   @delivery_configurations
@@ -405,7 +405,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
 
   @delivery_configurations
   @parked
-  @C-2627
+  @C-2631
   Scenario Outline: What a broker brings again of itself has no dead letter's event tried
     Given two copies of "OrderSummary", fed over <event bus>, a broker, of which one failed for good on the event at sequence 5 of order "order-1", which left a dead letter
     And the events at sequences 6 and 7 waited behind it by then, and "OrderSummary" can handle all three now

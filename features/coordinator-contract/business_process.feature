@@ -255,7 +255,7 @@ Feature: Business logic in another process - given each thing in a call of its o
       | the projector "OrderSummary"  | across a network   |
 
   @parked
-  @C-2619
+  @C-2632
   Scenario Outline: An event that ends the process each time, and is never open alone, is tried on and never counted
     Given the projector "OrderSummary" of aggregate "order", its business logic running <logic runs>, set to three crashes, and started again whenever it ends
     And its process ends each time it is given the OrderPlaced event of order "order-1", and an event of another order is open each time

@@ -135,7 +135,7 @@ number and a new alert.
 
 **One write takes the dead letter away and makes the event's entry in the outbox again**
 ([bus-interface.md](bus-interface.md) §2.4), before the event is given. So the event is always in one of the two, and a crash between that write and
-the try loses nothing: the next start gives it (C-2620). The entry is the same as that of an event which was just recorded, and there is no other mark.
+the try loses nothing: the next start gives it (C-2633). The entry is the same as that of an event which was just recorded, and there is no other mark.
 
 - **A handler that another program feeds**, with a broker or without, has its records in its own store and not the event. The entry is made
   there too, in the same write, and refers to the event as the handler's position and its dead letter do. The start reads the event where it is, as for a
@@ -150,7 +150,7 @@ he puts it back: he is told so, and puts back by handler or by stream.
 
 **Behind a broker a dead letter rests just the same** (`@BUS-STUCK-009`). The broker is asked to bring its event, and those that wait behind it,
 again later, and that causes no try, no alert and no new dead letter, however often it does and to whichever copy
-(C-2627). New is an event that the stream recorded after it stopped. One that waited already is not, though the broker brings it again.
+(C-2631). New is an event that the stream recorded after it stopped. One that waited already is not, though the broker brings it again.
 
 When the stream is deleted, its dead letters go with it (`@STORE-DELETE-001`).
 
