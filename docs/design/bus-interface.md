@@ -282,7 +282,7 @@ tries each call once. If that fails, the stream is held and its place is free at
 | a crash, or a call that broke off | tried again likewise, but counted, unless other events were open in the process that ended (BUS-STUCK-007): after 16 crashes on one event, or as many as the host sets for the application, a dead letter; with 0 never. A component in a pod of its own has its own number |
 | any other, code that is not written yet among them (GEN-ANSWER-003) | a dead letter at once |
 
-The pauses are 1 s at first, each 1.6 times the last, at most 120 s, a fifth of each at random,
+The pauses are 1 s at first, each 1.6 times the last, at most 10 minutes, a fifth of each at random,
 the host's to override. They begin anew once the event is handled. The crashes and the pause are
 remembered in memory: a start begins both anew, and each copy counts for itself. An alert is raised at each
 failed try from the third on, a number that nobody sets `[proposed]`, and with each dead letter. An event that is given again after its dead letter is tried as any other, and counted from nothing (BUS-STUCK-003). Logic in the
@@ -292,7 +292,7 @@ A transport is told "again later" (§2). The dead letter is angzarr's own, whate
 carries the events.
 
 **Behind a broker, one try for each pause** (BUS-FEED-006; ruling 634). A stream that
-stopped may have a thousand events waiting, and the broker brings each of them again. If each caused a
+waits may have a thousand events waiting, and the broker brings each of them again. If each caused a
 try, the failed event would be tried a thousand times for every pause. So for a failure that can pass a copy remembers,
 in memory alone, when the stream's next try is due and the latest event that it had seen by then. What the
 broker brings before that time, up to that event, is told "again later" at once, for the time that is
@@ -315,7 +315,8 @@ that was sent and broke off is a crash, counted if nothing else was open there
 is counted. The
 connection is tried again until it succeeds, with an alert at each failed try
 after a few quick ones, on one curve: 1 s at first, multiplied by 1.6, at most
-120 s, a fifth of each taken off at random, the host's to override. What
+120 s, a fifth of each taken off at random, the host's to override. That is less than a stream's longest pause, since
+every stream waits for this one connection. What
 waits stays with the bus (§2), and goes on when it is back.
 
 **What only some events need is away**: the coordinator that keeps them, the

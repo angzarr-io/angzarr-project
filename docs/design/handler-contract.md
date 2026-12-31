@@ -328,7 +328,7 @@ again as any other, after a pause of its own (BUS-STUCK-010), and once the logic
   UNAVAILABLE and may send again. A handler's event whose command was open there counts one crash. An upcaster's calls for events are treated as the handler's own.
 
 The cost: where the handler is always busy, the event that ends its process may never be open alone. It is then tried on
-without being counted, about every two minutes at the longest pause, and ends the process each time; the alert goes on. An event that is alone when the process is ended from outside, by a release or for want of memory,
+without being counted, about every ten minutes at the longest pause, and ends the process each time; the alert goes on. An event that is alone when the process is ended from outside, by a release or for want of memory,
 counts one crash although it did nothing.
 
 **Logic in the application's own process** that ends that process ends the coordinator too, with its pauses and counts. Every

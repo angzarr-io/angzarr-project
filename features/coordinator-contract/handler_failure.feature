@@ -407,7 +407,7 @@ Feature: Handler failure - what follows when an event handler fails
     and only an operator has its event given again: BUS-STUCK-008.
 
   @BUS-STUCK-010
-  Rule: A stream that waits is tried again after 1 second, then ever more slowly, up to every 2 minutes, and holds up no other stream
+  Rule: A stream that waits is tried again after 1 second, then ever more slowly, up to every 10 minutes, and holds up no other stream
 
     A short failure passes soon, and a long one is not worth a call every
     second. The pauses are the platform's to change. A handler works on few
@@ -422,10 +422,10 @@ Feature: Handler failure - what follows when an event handler fails
 
   @handler_failure
   @C-2613
-  Scenario: The pauses of a stream that waits grow to two minutes, and do not end
+  Scenario: The pauses of a stream that waits grow to ten minutes, and do not end
     Given the projector "OrderSummary", which answers UNAVAILABLE for the OrderPlaced event of order "order-1", a platform that sets no pauses, and chance left out
     When an hour passes
-    Then "OrderSummary" is handed the event after 1 second, then after 1.6 times as long each time, and after 2 minutes from then on
+    Then "OrderSummary" is handed the event after 1 second, then after 1.6 times as long each time, and after 10 minutes from then on
     When it handles the event, and answers UNAVAILABLE for the order's next one
     Then it is handed that one again after 1 second
 
