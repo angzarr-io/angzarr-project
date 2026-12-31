@@ -1046,10 +1046,10 @@ EmbeddedReason (decision 14.64): what whatever runs a child process (the
 component host) answers when the child breaks the launch protocol
 (`docs/design/child-protocol.md` §7): its readiness (its readiness
 service SERVING on the host's path), its exit, and a conformance probe's input; and when its
-configuration cannot launch a child (§11.5 to §11.8, decision 14.157):
-each of those a refusal to start, INTERNAL, before any child starts, as
-core's misconfigurations are (§10). `angzarr lint app` answers §11.6 and
-§11.7 for the same configuration before the build.
+configuration cannot launch a child (§11.7 and §11.8, decision 14.157):
+each of those two a refusal to start, INTERNAL, before any child starts, as
+core's misconfigurations are (§10). `angzarr lint app` answers §11.7
+for the same configuration before the build.
 
 ### 11.1 `EMBEDDED_REASON_CHILD_NOT_SERVING`
 

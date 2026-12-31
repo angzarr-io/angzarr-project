@@ -138,7 +138,9 @@ are misconfigurations, refused before any child starts (decision 14.157),
 as are core's a host meets once a child has described itself: one that is
 no component of a kind (`ANGZARR_REASON_DESCRIPTOR_NO_KIND`), or that has
 another name than its configuration gives it
-(`ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT`).
+(`ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT`). An upcaster that has an
+entry of its own, and not its component's `upcaster`, a host refuses under
+a code of its own, which says where it belongs.
 `angzarr lint app` answers `EMBEDDED_REASON_LAUNCH_EMPTY` for the same
 configuration before the build. A host's failures of the machine around
 it, which are no misconfiguration (a launch program not found or that

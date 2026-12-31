@@ -121,8 +121,8 @@ its own it can be given a new version whenever the fold changes (a snapshot of
 another state type is not offered; [snapshots.md](snapshots.md) §3), while the
 commands, facts, refusals and events stay as they are.
 
-**component_name** is the component's ONE name (decision 14.87): the host
-configuration's [[component]] entry, the generated registration, the derived
+**component_name** is the component's ONE name (decision 14.87): its entry
+in the `components` of the host's configuration, the generated registration, the derived
 reaction ids and Produced.component all use it. Required, with no default:
 lower-case ASCII letters, digits and "-", starting with a letter. Two components
 of one descriptor set may not share one (decision 14.132), since it seeds derived
