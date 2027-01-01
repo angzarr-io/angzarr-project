@@ -52,6 +52,7 @@ A name of OpenTelemetry's [conventions](https://github.com/open-telemetry/semant
 | `angzarr.conflict_mode`, `angzarr.conflict_pairs` | a stale command's conflict mode, and the pairs of types that commuted | L | `mode`, `pairs` |
 | `angzarr.store.name` | the store, by the platform's name for it | L | `store` |
 | `angzarr.store.operation` | what the store was asked | M | `operation` |
+| `angzarr.serialization.operation`, `angzarr.serialization.peer` | whether messages were encoded or decoded, and for whom ([measures.md](measures.md) §4) | M | M as here |
 | `angzarr.migration.count` | how many migrations were applied | L | `applied` |
 | `angzarr.condition` | a condition of the runtime | M | `condition` |
 | `angzarr.feed` | an ingester's feed | L | `feed` |

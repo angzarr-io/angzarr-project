@@ -373,11 +373,23 @@ Feature: Traces, measures and log lines - where the time of a request went, and 
     When a client sends order "order-1" a command meanwhile, and the measures are read
     Then they hold a wait of two seconds, which is a part of that command's write
 
+  @C-2716
+  Scenario: The measures hold a command that a stop cut off
+    Given an application, and business logic of "order" that has not answered a command yet
+    When the application is stopped without waiting for it, and the measures are read
+    Then they hold that one command of "order", which failed, with the stop as the cause
+
+  @C-2717
+  Scenario: The measures tell how much of the time went into encoding and decoding events
+    Given an order "order-1" with an event, in an application with a store of its own
+    When a client sends it one more command, and the measures are read
+    Then they hold time for events that were read from the store, and for events that were written to it
+
   @MANAGE-MEASURE-008
   Rule: angzarr reports through OpenTelemetry how many events each aggregate has recorded
 
-    [proposed] How many were handled says little alone: beside how many were recorded
-    it says whether a handler keeps up.
+    How many were handled says little alone: beside how many were recorded it says
+    whether a handler keeps up.
 
   @C-2714
   Scenario: The measures count what was recorded, and nothing that was not
