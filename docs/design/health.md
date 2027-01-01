@@ -376,7 +376,7 @@ its start limit, it exits first, or its description is refused) is
 stopped, and another is launched after the restart backoff's delay,
 the component's calls failing retryably meanwhile. Each such failure is
 logged and counted in the metric `angzarr.relaunch_failed` (attributes
-`component` and `error.type`, the failure's code), for an alert rule to fire
+`angzarr.component.name` and `error.type`, the failure's code), for an alert rule to fire
 on a child that keeps failing to come back.
 
 Each end of a child and each new launch is logged. After as many restarts as the host allows, or where a

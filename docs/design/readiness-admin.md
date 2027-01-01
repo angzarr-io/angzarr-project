@@ -190,7 +190,7 @@ Its HTTP path is `POST /v1/admin/readiness/{component}:catch-up`.
 
 All measures in one table: [measures.md](measures.md).
 
-Two pairs of gauges for each handler (rulings 725 and 726), beside `angzarr.handler.suspended`. The attribute is `handler`; no stream, id or
+Two pairs of gauges for each handler (rulings 725 and 726), beside `angzarr.handler.suspended`. The attribute is `angzarr.handler.name`; no stream, id or
 word of a message is in one.
 
 | Name | Unit | What it says |
@@ -208,6 +208,7 @@ word of a message is in one.
   never waits for the store, so one that does not answer holds up no other measure (C-2485). There is no timer and no setting, and where nobody
   collects nothing is read (C-2486). The number is one collection old; the first one after a start gives nothing, never a false 0.
 - **The age** is worked out at the collection, by the host's clock, and is never less than 0. So it grows on while the store is away. An event
+  that is given again after its dead letter counts from when that was marked, for nothing keeps when it was recorded beside it `[proposed]`. An event
   without a time counts, and has no age. After a delete only the delete event waits, with its own time. An imported entry is as old as its event.
 - **Several copies** over one store each report the whole: take the highest, not the sum (C-2487). Several stores in one program are added
   up, with the oldest age of all `[proposed]`.
@@ -218,9 +219,9 @@ word of a message is in one.
 
 ### 6.1 Events that came twice
 
-`angzarr.event.duplicates`, a counter in `{event}` (ruling 729; rule MANAGE-MEASURE-004). Its attributes are `handler` and `outcome`:
+`angzarr.event.duplicates`, a counter in `{event}` (ruling 729; rule MANAGE-MEASURE-004). Its attributes are `angzarr.handler.name` and `angzarr.outcome`:
 
-| `outcome` | What happened | Where it is known |
+| `angzarr.outcome` | What happened | Where it is known |
 |---|---|---|
 | `skipped` | an event was brought to the handler, by a broker or from another program, though the handler was past it, or while the same event waited here already. The logic did not run for it | in the hub, as a turn reads the position: a message for an event below it counts; of several for one event of the turn, all but one |
 | `discarded` | the logic ran, and the result was thrown away: another copy had saved the event first | where the write is refused since the position moved, and the position is now past the event |

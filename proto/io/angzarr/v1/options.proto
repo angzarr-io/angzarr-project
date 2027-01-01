@@ -48,7 +48,7 @@ message ComponentOptions {
   // ASCII letters, digits and "-", starting with a letter. No two components of an
   // application have the same.
   //
-  // An aggregate has a second name, `aggregate: {aggregate: "player-stream"}`, for the
+  // An aggregate has a second name, `aggregate: {aggregate: "player"}`, for the
   // streams that it owns. They are two names for two things, though they may be the
   // same word.
   //
@@ -62,7 +62,7 @@ message ComponentOptions {
   // to say.
   oneof kind {
     // It takes commands and facts, decides, and records events in streams of its own.
-    // It has the name of these streams: `aggregate: {aggregate: "player-stream"}`.
+    // It has the name of these streams: `aggregate: {aggregate: "player"}`.
     AggregateDecl aggregate = 2;
     // It turns an aggregate's events into commands and facts for others: `policy: {}`.
     PolicyDecl policy = 3;
@@ -86,8 +86,8 @@ message ComponentOptions {
 // ```proto
 // message Player {
 //   option (io.angzarr.v1.component) = {
-//     component_name: "player-aggregate"
-//     aggregate: {aggregate: "player-stream"}
+//     component_name: "agg-player"
+//     aggregate: {aggregate: "player"}
 //   };
 //   message Takes { Deposit deposit = 1; }
 //   message Keeps { PlayerState player_state = 1; }
@@ -110,7 +110,7 @@ message ComponentOptions {
 // nested in its declaration, with the fact's name, holds an Emits, empty if it records
 // nothing. docs/design/component-options.md section 7.
 message AggregateDecl {
-  // The name of the streams that this aggregate owns: "player-stream" is the aggregate
+  // The name of the streams that this aggregate owns: "player" is the aggregate
   // of every player's stream. It is stored with every event, whoever sends a command or
   // follows an event names the aggregate by it, and the root of a stream with a
   // natural key is made from it. Required: ASCII letters, digits, "-" and "_",
@@ -258,8 +258,8 @@ extend google.protobuf.MessageOptions {
   // ```proto
   // message Player {
   //   option (io.angzarr.v1.component) = {
-  //     component_name: "player-aggregate"       // the component's name
-  //     aggregate: {aggregate: "player-stream"}  // its kind, and the name of its streams
+  //     component_name: "agg-player"       // the component's name
+  //     aggregate: {aggregate: "player"}  // its kind, and the name of its streams
   //   };
   //   message Takes { Deposit deposit = 1; }          // a command
   //   message Keeps { PlayerState player_state = 1; }  // its state

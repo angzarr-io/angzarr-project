@@ -1,4 +1,4 @@
-Feature: Traces and measures - where the time of a request went, and in which program
+Feature: Traces, measures and log lines - where the time of a request went, and in which program
   An operator sees that a request is slow, or that something did not follow,
   and can tell which step took the time: the business logic, the store, a
   wait for the stream, or the target of a message. A trace, as OpenTelemetry
@@ -300,6 +300,12 @@ Feature: Traces and measures - where the time of a request went, and in which pr
     is a code, never a text, so there are few of them. Which stream it was is
     in the trace and the log.
 
+    One try of an event can send messages to several aggregates. It is measured
+    once for each of them, under its name, as the message to that one ended, so
+    that one that nothing gets through to shows beside others that all is well
+    with. Of several messages to one, one that failed counts. Where the handler's own logic
+    failed, or sent nothing, the try is measured once, under no aggregate's name.
+
   @C-2494
   Scenario Outline: The measures tell the causes of a failure apart
     Given a projector "OrderSummary" of aggregate "order"
@@ -312,6 +318,12 @@ Feature: Traces and measures - where the time of a request went, and in which pr
       | its business logic does not answer in time              | one that failed | the time limit        |
       | its business logic says that it cannot handle this one  | one that failed | the code that it gave |
       | its business logic in a child process cannot be reached | one that waits  | what is away          |
+
+  @C-2607
+  Scenario: The measures say which of its targets a handler does not get through to
+    Given a policy "OrderToSuppliers" that sends each order to the aggregates "inventory" and "shipping"
+    When order "order-1" is placed while "inventory" is away, and the measures are read
+    Then they hold a try of "OrderToSuppliers" that waits for "inventory", and one that "shipping" took
 
   @C-2495
   Scenario Outline: The measures say how long the store took, and why it failed
@@ -330,6 +342,63 @@ Feature: Traces and measures - where the time of a request went, and in which pr
       | Postgres | and the server is silent past the limit | a write that failed, with a silent server as the cause                        |
       | Postgres | and the server takes no connection      | a write that failed, with the refused connection as the cause                 |
       | Postgres | while all connections stay in use       | a write that failed, since no connection was free, and all connections in use |
+
+  @MANAGE-ALERT-001
+  Rule: Whoever runs Prometheus installs angzarr's alert rules on their own, with thresholds of their own; no application's installation brings them
+
+    One Prometheus may watch many applications, and each installation with rules
+    of its own would call people several times for one thing. It takes the
+    Prometheus Operator, whose kind the rules are, and applications that send
+    their measures (MANAGE-MEASURE-007).
+
+    An event that crashes its handler is tried again and may have no dead letter
+    for long, so the alert is what tells people of a crash. A program that is
+    not there has not crashed, nor has one that answers too late. See
+    docs/design/measures.md section 7.
+
+    A crash that was caught leaves the program running, so an alert tells of it
+    though a later try of the command gets through. One that ended the program
+    raises none if a later try gets through: whoever restarts the program counts
+    that.
+
+    A trial of an application has components of the same names as the one that
+    customers use, so an alert says which of the two it is of. An application or
+    a collector that has ended measures nothing, and no alert tells of that:
+    Kubernetes' own do.
+
+  @C-2608
+  Scenario Outline: Whoever runs Prometheus is told of what a person has to look at, and by its name
+    Given the alert rules with the thresholds that they have unless told otherwise
+    When <what happens>
+    Then an alert names <whom>, and it is over once that is
+
+    Examples:
+      | what happens                                                                     | whom                                    |
+      | an event has waited for the policy "OrderToInventory" for over 5 minutes         | "OrderToInventory"                      |
+      | nothing that "OrderToInventory" sends gets through to "inventory" for 5 minutes  | "OrderToInventory" and "inventory"      |
+      | "OrderToInventory" has a dead letter                                             | "OrderToInventory"                      |
+      | "OrderToInventory" is suspended                                                  | "OrderToInventory"                      |
+      | an application has had no connection to its broker for two minutes               | the application and the broker          |
+      | the logic of "OrderToInventory" crashes, for the first time or again             | "OrderToInventory"                      |
+      | the logic of the aggregate "inventory" crashes on a command or a fact            | "inventory", and not who sent it        |
+      | a crash of "inventory" is caught, and the command gets through on its next try   | "inventory"                             |
+
+  @C-2680
+  Scenario: Work that goes well in one application does not hide what fails in another
+    Given two applications, each with a policy "OrderToInventory" and an aggregate "inventory"
+    When nothing gets through to "inventory" for 5 minutes in one, and everything does in the other
+    Then an alert names the policy, the aggregate and the application in which nothing gets through
+
+  @C-2681
+  Scenario: What was mended calls nobody any more
+    Given nothing got through from the policy "OrderToInventory" to "inventory" for a while
+    When a release mends it, and the event that waited is handled
+    Then the alert is over, and stays so though nothing more happens
+
+  @C-2609
+  Scenario: An application is installed without alert rules
+    When an application is installed
+    Then no alert rule is installed with it, and none is asked for
 
   @MANAGE-MEASURE-007
   Rule: angzarr's own program sends its measures and traces to where OpenTelemetry's standard settings say, under the name of its component; without them it sends nothing, and it never waits for who receives them
@@ -361,3 +430,69 @@ Feature: Traces and measures - where the time of a request went, and in which pr
     Given the coordinator of aggregate "order" in a program of its own, set to send to a collector with a password in a header
     When the collector refuses it, and the coordinator logs that
     Then the password is in no line of its log, in no error and in no measure
+
+  @MANAGE-LOG-001
+  Rule: Every line that angzarr or one of its libraries logs is a fixed key with named fields, never a text with values in it; a thing has one name in every language, and in logs, traces and measures
+
+    An alarm or a search goes by the key and the fields. A value inside the
+    text makes each line another one, and a thing with two names is found by
+    half. Where the lines go, and in which form, is the program's to decide.
+    The names are in docs/design/logging.md. What no line may hold is said
+    there too, and why a line is no part of a trace (MANAGE-TRACE-003).
+    Not built yet: no line has these keys and names, so each scenario is parked.
+
+  @parked
+  @C-2627
+  Scenario Outline: A log line carries its values as fields, and its key is the same whatever they are
+    Given a component written in <language>, in a program that takes in each log line with its key and its fields
+    When <what happens>, first for order "order-1" with <one value>, then for order "order-2" with <another value>
+    Then two lines have the same key, which holds neither value
+    And the field <field> holds <one value> in the first and <another value> in the second
+
+    Examples:
+      | language | what happens                                                                   | one value            | another value       | field                |
+      | Rust     | the projector "OrderSummary" is given an event of a type it has no handler for | the type OrderTagged | the type OrderMoved | angzarr.message.type |
+      | Python   | the projector "OrderSummary" is given an event of a type it has no handler for | the type OrderTagged | the type OrderMoved | angzarr.message.type |
+      | Rust     | the business logic of "order" fails with an error that has no code             | the text "disk full" | the text "no quota" | exception.message    |
+      | Python   | the business logic of "order" fails with an error that has no code             | the text "disk full" | the text "no quota" | exception.message    |
+
+  @parked
+  @C-2628
+  Scenario: The same event told of by a component in Rust and by one in Python has the same key and the same field names
+    Given the projector "OrderSummary", which does not handle OrderTagged, written once in Rust and once in Python
+    When each of the two is given the OrderTagged event of order "order-1"
+    Then each logs one line for it, and both lines have the same key
+    And both hold these fields, and no other that angzarr names:
+      | field                | holds        |
+      | angzarr.handler.name | OrderSummary |
+      | angzarr.message.type | OrderTagged  |
+
+  @parked
+  @C-2629
+  Scenario: What a log line, a step of a trace and a measure all tell of a command has one name in all three
+    Given the business logic of "order" fails INTERNAL on every PlaceOrder command
+    When order "order-1" is sent a PlaceOrder command, and the measures are read
+    Then the command's log line, its step in the trace and its measure each hold:
+      | name                 | holds                   |
+      | angzarr.aggregate    | order                   |
+      | angzarr.message.type | PlaceOrder              |
+      | angzarr.outcome      | failed                  |
+      | error.type           | the code of the failure |
+    And the log line and the step both hold the root under "angzarr.root" and the command's id under "messaging.message.id"
+
+  @parked
+  @C-2630
+  Scenario Outline: A library's lines go where the program has them go, and the library sets nothing up itself
+    Given a program with a component written in <language>, whose logging is <set up>
+    When the component starts, and is given an event that it logs a warning for
+    Then <what becomes of the line>
+    And the program's logging has the receivers, the form and the level that it had before the component started
+
+    Examples:
+      | language | set up                                        | what becomes of the line                                   |
+      | Rust     | set up by the program to write JSON to a file | the file holds it as one object, each field under its name |
+      | Python   | set up by the program to write JSON to a file | the file holds it as one object, each field under its name |
+      | Rust     | set up by the program to take errors alone    | it is nowhere                                              |
+      | Python   | set up by the program to take errors alone    | it is nowhere                                              |
+      | Rust     | not set up at all                             | it is nowhere                                              |
+      | Python   | not set up at all                             | only what Python itself does with such a line is done      |

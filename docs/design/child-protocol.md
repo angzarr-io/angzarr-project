@@ -128,24 +128,24 @@ the child's name in the host's configuration.
 | `EMBEDDED_REASON_CHILD_EXIT_STATUS` | INTERNAL | `component`, `exit_code` | it exited on its stdin's end with a status other than 0 (section 5) |
 | `EMBEDDED_REASON_CHILD_NOT_EXITED` | INTERNAL | `component`, `ended` | it did not exit by itself on its stdin's end within its grace (section 5); `ended` how it did: `signalled`, `terminated`, `killed` or `not-running` |
 | `EMBEDDED_REASON_PROBE_INPUT` | INVALID_ARGUMENT | `component`, `kind` | a probe given an input a child of its kind (`aggregate`, `policy`, `projector`) does not handle; nothing is sent |
-| `EMBEDDED_REASON_LANGUAGE_NOT_LOADED` | INTERNAL | `component`, `language`, `loaded` | its configuration names a language the host has not loaded (`loaded`, the languages it has, comma-separated) |
-| `EMBEDDED_REASON_NO_LAUNCH` | INTERNAL | `component`, `language` | its language has no default launch command, and its configuration gives none |
 | `EMBEDDED_REASON_LAUNCH_EMPTY` | INTERNAL | `component` | its configuration gives a launch command with no program in it |
 | `EMBEDDED_REASON_SOCKET_DIR_TOO_LONG` | INTERNAL | `socket_dir`, `max_bytes` | the host's socket directory is too long for a socket name in it to fit the path limit (section 1): at most `max_bytes` bytes |
 
 The first fails a host's start of the child, which then stops it
 (section 5). The two shutdown keys are a probe's: a host stopping its
-children reports how each ended rather than refusing one. The last four
+children reports how each ended rather than refusing one. The last two
 are misconfigurations, refused before any child starts (decision 14.157),
-as are core's a host meets: a child described as another kind than its
-configuration names (`ANGZARR_REASON_DESCRIPTOR_NO_KIND`), or as another
-component of its kind (`ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT`).
-`angzarr lint app` answers `EMBEDDED_REASON_NO_LAUNCH` and
-`EMBEDDED_REASON_LAUNCH_EMPTY` for the same configuration before the
-build. A host's failures of the machine around it, which are no
-misconfiguration (a launch program not found or that cannot start, a
-socket directory not private to its owner, a socket it cannot connect
-to), are its own, under codes of its own.
+as are core's a host meets once a child has described itself: one that is
+no component of a kind (`ANGZARR_REASON_DESCRIPTOR_NO_KIND`), or that has
+another name than its configuration gives it
+(`ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT`). An upcaster that has an
+entry of its own, and not its component's `upcaster`, a host refuses under
+a code of its own, which says where it belongs.
+`angzarr lint app` answers `EMBEDDED_REASON_LAUNCH_EMPTY` for the same
+configuration before the build. A host's failures of the machine around
+it, which are no misconfiguration (a launch program not found or that
+cannot start, a socket directory not private to its owner, a socket it
+cannot connect to), are its own, under codes of its own.
 
 ## 8. Supervision
 
@@ -168,8 +168,20 @@ outcome the same way whichever it is.
 - **The failure threshold.** One failed observation is not acted on: a
   status is taken as failed only once the failure threshold of
   consecutive failed observations is reached (a status other than
-  SERVING, a check failing or passing its deadline, a watch ending), and
+  SERVING, a check failing or passing its deadline), and
   as SERVING again at the first observation of SERVING.
+- **A connection that closes.** The connection to a child may close while
+  the child lives on: HTTP/2 closes one by itself, as after many calls that ran
+  out of their time. Or the child takes no new call on it and only finishes what is
+  open, as a server with a maximum connection age does; the host's watches would
+  keep such a connection for ever, so for the host it has closed. That says nothing of the child's health, and restarts
+  nothing. The host sends it no call, connects to it again, and goes on
+  once its health has answered there, both statuses watched anew. A watch
+  that ends alone is taken the same way. The host's channel never connects
+  again by itself: the socket of a child that has ended still takes
+  connections for a moment, and an event sent there would break off. A child
+  that cannot be connected to again fails its checks, and is restarted for
+  that as any unhealthy one.
 - **Ready, unready.** A child is unready once its readiness is failed by
   the threshold, and while it is unhealthy (below); ready again once its
   readiness is SERVING and it is healthy. While it is unready, the host
@@ -225,8 +237,8 @@ that exits by itself is the host's to restart as it chooses
 
 ## 9. Not specified here
 
-- Which command launches a child of a given language: the host's
-  configuration.
+- Which command launches a child: the host's configuration, which gives
+  it whole.
 
 ## 10. The constants' declaration
 

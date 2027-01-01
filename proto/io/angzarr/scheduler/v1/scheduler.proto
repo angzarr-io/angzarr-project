@@ -21,7 +21,7 @@ option ruby_package = "Angzarr::Scheduler";
 // takes: it goes to the alarm's target.
 message SchedulerAggregate {
   option (io.angzarr.v1.component) = {
-    component_name: "scheduler"
+    component_name: "agg-scheduler"
     aggregate: {aggregate: "scheduler"}
   };
 

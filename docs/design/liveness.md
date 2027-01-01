@@ -61,9 +61,10 @@ underneath is selected per use, by the host's configuration.
   cannot replace: a wedged holder's watch stays open, still SERVING,
   while it answers nothing.
 - One failed observation (a status other than SERVING, a check failing
-  or passing its deadline, a watch ending) is not acted on: the holder is
+  or passing its deadline) is not acted on: the holder is
   `lost` once `failure_threshold` consecutive observations failed, and
-  `alive` again at the first SERVING.
+  `alive` again at the first SERVING. A watch that ends is no observation:
+  it is opened again, on a new connection.
 - Its parameters and their defaults are child supervision's
   ([child-protocol.md](child-protocol.md) §8; `failure_threshold` 3, at
   least 1). The holder's stop is told by its liveness going NOT_SERVING

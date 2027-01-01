@@ -8,24 +8,26 @@ of them. A series is made only for what the attributes below name.
 
 | Name | Kind, unit | Attributes | What it says |
 |---|---|---|---|
-| `angzarr.event.lag` | histogram, `s` | `handler` | from an event's recording until the handler had handled it |
-| `angzarr.event.duration` | histogram, `s` | `handler`, `outcome`: `handled`, `failed`, `away`; `error.type` | how long a handler takes with an event, each try |
-| `angzarr.event.duplicates` | counter, `{event}` | `handler`, `outcome`: `skipped`, `discarded` | events that came twice ([readiness-admin.md](readiness-admin.md) §6.1) |
-| `angzarr.message.duration` | histogram, `s` | `aggregate`, `message_type`, `outcome`; `error.type` | how long commands and facts take |
-| `angzarr.outbox.entries`, `angzarr.outbox.oldest_age` | gauges, `{entry}`, `s` | `handler` | what waits, and the oldest (§6 there) |
-| `angzarr.dead_letters.entries`, `angzarr.dead_letters.oldest_age` | gauges, `{entry}`, `s` | `handler` | what has failed, and the oldest (§6 there) |
-| `angzarr.handler.suspended` | gauge, 1 or 0 | `handler` | whether it is suspended |
-| `angzarr.runtime.condition` | gauge, 1 or 0 | `condition` | whether a condition holds ([health.md](health.md) §3) |
+| `angzarr.event.lag` | histogram, `s` | `angzarr.handler.name` | from an event's recording until the handler had handled it |
+| `angzarr.event.duration` | histogram, `s` | `angzarr.handler.name`, `angzarr.target`, `angzarr.outcome`: `handled`, `failed`, `away`; `error.type` | how long a handler takes with an event, each try, once for each target (§4) |
+| `angzarr.event.duplicates` | counter, `{event}` | `angzarr.handler.name`, `angzarr.outcome`: `skipped`, `discarded` | events that came twice ([readiness-admin.md](readiness-admin.md) §6.1) |
+| `angzarr.message.duration` | histogram, `s` | `angzarr.aggregate`, `angzarr.message.type`, `angzarr.outcome`; `error.type` | how long commands and facts take; with the `angzarr.outcome` `tried`, one try that crashed (§4) |
+| `angzarr.outbox.entries`, `angzarr.outbox.oldest_age` | gauges, `{entry}`, `s` | `angzarr.handler.name` | what waits, and the oldest (§6 there) |
+| `angzarr.dead_letters.entries`, `angzarr.dead_letters.oldest_age` | gauges, `{entry}`, `s` | `angzarr.handler.name` | what has failed, and the oldest (§6 there) |
+| `angzarr.handler.suspended` | gauge, 1 or 0 | `angzarr.handler.name` | whether it is suspended |
+| `angzarr.runtime.condition` | gauge, 1 or 0 | `angzarr.condition` | whether a condition holds ([health.md](health.md) §3) |
 | `angzarr.bus.connected` | gauge, 1 or 0 | `messaging.system.name` | whether the broker is connected |
 | `angzarr.bus.disconnects` | counter, `{disconnect}` | `messaging.system.name`, `error.type` | connections to the broker that were lost |
-| `angzarr.component.lost` | counter, `{loss}` | `component`, `reason` | how often its business logic in another process ended or went away |
-| `angzarr.store.duration` | histogram, `s` | `operation`: `load`, `write`, `other`; `error.type` | how long the store takes |
+| `angzarr.component.lost` | counter, `{loss}` | `angzarr.component.name`, `angzarr.reason` | how often its business logic in another process ended or went away |
+| `angzarr.store.duration` | histogram, `s` | `angzarr.store.operation`: `load`, `write`, `other`; `error.type` | how long the store takes |
 | `db.client.connection.count`, `db.client.connection.limit`, `db.client.connection.timeouts` | up-down counters, counter | `db.client.connection.pool.name`; the first also `db.client.connection.state` | the connections to the database: in use, idle, allowed; waits that ended in none |
-| `angzarr.refusals` | counter | `command_type`, `refusal_type` | commands refused |
-| `angzarr.causation_depth` | histogram | `aggregate` | how far a chain of reactions has come |
-| `angzarr.relaunch_failed` | counter | `component`, `error.type` | children launched again that did not come up |
+| `angzarr.refusals` | counter | `angzarr.message.type`, `error.type` | commands refused |
+| `angzarr.causation_depth` | histogram | `angzarr.aggregate` | how far a chain of reactions has come |
+| `angzarr.relaunch_failed` | counter | `angzarr.component.name`, `error.type` | children launched again that did not come up |
 
-`error.type` is a failure's code, wherever a measure has it, as in a trace's step; it is there only if something failed. So `angzarr.relaunch_failed` has it and no `reason`.
+The attributes have the names that logs and traces use: [logging.md](logging.md) §2, which also says what Rust calls them until that is built `[proposed]`.
+
+`error.type` is a failure's code, wherever a measure has it, as in a trace's step; it is there only if something failed. In `angzarr.refusals` it is the refusal's type. So `angzarr.relaunch_failed` has it and no `angzarr.reason`.
 
 ## 2. Is it late (MANAGE-MEASURE-005)
 
@@ -35,7 +37,8 @@ of them. A series is made only for what the attributes below name.
   says which types it follows, so the coordinator cannot tell. Where it follows one event in a hundred, each of its own can be ten minutes late while the 95th percentile stays near 0. So an alarm on lateness goes by
   `angzarr.outbox.oldest_age` as well `[proposed]`.
 - Two machines' clocks are compared where the handler is in another program.
-- An event that waits is in no histogram yet. That one shows in `angzarr.outbox.oldest_age`, and behind a broker in the broker's own queue.
+- An event that waits is in no histogram yet. That one shows in `angzarr.outbox.oldest_age`. Behind a broker this is the age of the oldest event that the copy was brought and has not handled: one that waits for its turn, that the handler is at, or whose stream is held.
+  What the broker has yet to bring shows in the broker's own queue, and so does what a stopped or suspended stream gave back to it.
 - Buckets reach from 10 ms to a day `[proposed]`: 0.01, 0.1, 0.5, 1, 5, 10, 30, 60, 300, 900, 3600, 14400, 86400.
 - **What sends to a broker is no handler** `[proposed]`. It is in no `angzarr.event.*`, or it would hide how late the application's own handlers are. How late it is itself shows in
   `angzarr.outbox.*`, where it stands under the name of its entries.
@@ -51,7 +54,7 @@ of them. A series is made only for what the attributes below name.
   there is no measure of failed serves beside it.
 - **`angzarr.component.lost`** has five reasons:
 
-| `reason` | |
+| `angzarr.reason` | |
 |---|---|
 | `exited` | the process ended by itself, a crash included |
 | `unhealthy` | it was stopped, since its health was failing for the whole grace |
@@ -63,7 +66,12 @@ of them. A series is made only for what the attributes below name.
 
 ## 4. Why did it fail (MANAGE-MEASURE-006)
 
-- **`outcome` `away`** of an event: what it needs is away, and it has not failed (BUS-AWAY-001). `error.type` says what.
+- **`angzarr.outcome` `away`** of an event: what it needs is away, and it has not failed (BUS-AWAY-001). `error.type` says what.
+- **`angzarr.target`** is the aggregate that a message of the try went to: a name from the declarations, never an id. A try is counted once for each, with how that one took its message, or, of several messages to it, the one furthest from handled. If the handler's own logic failed, or nothing was sent,
+  it is counted once without `angzarr.target`. So the measure counts tries at targets; how many events were handled is the count of `angzarr.event.lag`.
+- **A crash** is `ANGZARR_REASON_HANDLER_PANICKED`, logic that panicked and was caught, or `broken-off`, a call that had begun and ended with no answer, as when its process ends. Logic that is not there is `away`, with `transport` or `not-running`.
+- **`angzarr.outcome` `tried`** of a command or a fact is no end of it but one try whose logic panicked and was caught, and which is made again: the program lives on, so nobody else can report it. The own end of a client's message is counted beside it, once. A message that a handler sends is tried again by its handler, as a new call: it has one end for each try, a crash among them as `failed`, and no `tried`. So whoever counts messages, or how long they take, leaves `tried` out; whoever counts crashes takes every
+  outcome with that `error.type`. A try whose program ended is not counted so: whoever restarts the program counts that. If the message then fails for good, its end has `broken-off`; if a later try gets through, no measure has the crash.
 - **A code that stands for several causes** gives its cause instead: of `ANGZARR_REASON_HANDLER_UNAVAILABLE` a crash, the time limit and a call that broke off are told apart ([reason-keys.md](reason-keys.md) §10.8).
 - **`angzarr.store.duration`** is one call of the store, with its wait for a connection and for locks: `load` a stream's history, `write` a step's one write, `other` the rest. It is not
   `db.client.operation.duration`, which is one operation of the database.
@@ -116,3 +124,19 @@ A measure does not replace an alert. The measures show since when, and how often
   A client that its host lets give up is alerted once as it does, however soon, and the alert says that it is tried no more `[proposed]`.
 - **A database that is away at the start** likewise, for as long as it lasts (C-2107).
 - **Business logic that is not launched again** is alerted once, with the component and why (C-2501; [health.md](health.md) §7).
+- **Prometheus' alert rules** (MANAGE-ALERT-001) are a chart of their own, `angzarr-alerts-prometheus` `[proposed]`, installed once for each Prometheus. Its thresholds and the labels of its `PrometheusRule` are values.
+
+| Alert `[proposed]` | Fires | Threshold |
+|---|---|---|
+| `AngzarrHandlerFallsBehind` | the oldest event that waits is older | 300 seconds |
+| `AngzarrTargetKeepsFailing` | a handler tries, and nothing gets through to a target, or through its own logic | 5 minutes |
+| `AngzarrDeadLetters` | a handler has more dead letters | 0 |
+| `AngzarrHandlerSuspended` | a handler is suspended | |
+| `AngzarrBrokerDisconnected` | an application has no connection to its broker | 2 minutes |
+| `AngzarrLogicCrashes` | the logic of a handler or an aggregate crashes, from the first time on and until 15 minutes after the last | |
+
+  Tries of one event can lie 10 minutes and more apart, so what looks for failed tries looks back 15 minutes, and as long for a success. So `AngzarrTargetKeepsFailing` fires 5 minutes after the first failure at a handler
+  that had little to do, and up to 20 after the last success at a busy one.
+
+  An alert names the application by the resource attribute `service.namespace`, which the application's chart sets, and which Prometheus puts before `service.name` in `job`. Two applications without it are one to the rules where their components have the same names.
+  The alerts fall silent with the application or its collector; that these have ended is for Kubernetes' own alerts.

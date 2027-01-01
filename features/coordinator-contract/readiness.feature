@@ -104,6 +104,11 @@ Feature: Readiness - what an event handler reports: what is suspended, and wheth
     right, not the sum. What was recorded before a handler was added does not
     wait in the outbox, and is not counted.
 
+    Behind a broker nothing waits in the outbox. The age is then that of the
+    oldest event that the copy was brought and has not handled, so that a stream
+    that is held shows though all others get on. A copy knows only of what it
+    was brought: after a restart the age is there again once the event is.
+
   @readiness
   @C-2483
   Scenario Outline: The measures say how many events wait for a handler, and how old the oldest is
@@ -156,6 +161,16 @@ Feature: Readiness - what an event handler reports: what is suspended, and wheth
     Examples:
       | store    |
       | Postgres |
+
+  @readiness
+  @C-2606
+  Scenario: The measures say how old the oldest event is that waits behind a broker
+    Given a policy "OrderToInventory" of aggregate "order" that is brought its events by a broker
+    And the event of order "order-1" waits since its target is away, recorded an hour ago
+    When "OrderToInventory" has handled the event of order "order-2", and the measures are read
+    Then they report no event for "OrderToInventory" in the outbox, the oldest an hour old
+    When the target is back and the event is handled, and the measures are read
+    Then they report that none waits
 
   @MANAGE-MEASURE-004
   Rule: For each handler, angzarr reports through OpenTelemetry how many events came to it twice, and whether it skipped them or its work on them was thrown away

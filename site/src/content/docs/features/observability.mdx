@@ -92,34 +92,23 @@ The rules are `docs/design/policies.md` §3 and §4.
 
 ## Structured Logging
 
-The framework emits structured logs at key points:
+Every line that angzarr or one of its libraries logs is a fixed key with named fields, never a text with values in it. A thing has the same name in every language, and in logs, traces and metrics, so one search finds the line and the step. The names, and what is built of them, are in `docs/design/logging.md`.
 
-```json title="illustrative - structured log (info)"
+```json title="illustrative - a refused command, as a JSON line"
 {
-  "level": "info",
-  "component": "coordinator",
-  "aggregate": "hand",
-  "aggregate_id": "hand-xyz-789",
-  "correlation_id": "session-abc-123",
-  "event": "command_received",
-  "command_type": "PlayerActed",
-  "timestamp": "2024-01-15T10:30:00.123Z"
+  "timestamp": "2026-01-15T10:30:00.125Z",
+  "level": "INFO",
+  "message": "command_arrived",
+  "angzarr.aggregate": "hand",
+  "angzarr.root": "0192a6b0-0000-7000-8000-0000000000a1",
+  "messaging.message.id": "0192a6b0-0000-7000-8000-0000000000e1",
+  "angzarr.message.type": "examples.PlayerActed",
+  "angzarr.outcome": "refused",
+  "error.type": "examples.NotYourTurn"
 }
 ```
 
-```json title="illustrative - structured log (warn)"
-{
-  "level": "warn",
-  "component": "coordinator",
-  "aggregate": "hand",
-  "aggregate_id": "hand-xyz-789",
-  "correlation_id": "session-abc-123",
-  "event": "command_rejected",
-  "command_type": "PlayerActed",
-  "reason": "Not player's turn",
-  "timestamp": "2024-01-15T10:30:00.125Z"
-}
-```
+Each library logs through its language's standard interface: `tracing` in Rust, `logging` in Python. Your program decides where the lines go, in which form, and from which level on; a library sets nothing up itself.
 
 ### Log Levels
 

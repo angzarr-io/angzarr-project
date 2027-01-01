@@ -429,9 +429,10 @@ enum AngzarrReason {
   // refusal to register.
   // A component (`component`, a `component_kind`) registered, configured
   // or first described as one component, given or answering the
-  // descriptor of another of its kind. docs/design/reason-keys.md §10.42.
+  // descriptor of another of its kind (`described_component`, the name in it).
+  // docs/design/reason-keys.md §10.42.
   ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT = 48 [(reason) = {
-    args: ["component", "component_kind"]
+    args: ["component", "component_kind", "described_component"]
     grpc_status: INTERNAL
   }];
   // Raised by the coordinator.
@@ -457,11 +458,11 @@ enum AngzarrReason {
     grpc_status: INTERNAL
   }];
   // Raised by the runtime's host, as a refusal to start.
-  // A component (`component`, a `component_kind`) its configuration lists
-  // to run in process, which the application did not register.
+  // A component (`component`) its configuration lists without a launch
+  // command, which the application did not register.
   // docs/design/reason-keys.md §10.48.
   ANGZARR_REASON_CONFIGURED_NOT_REGISTERED = 52 [(reason) = {
-    args: ["component", "component_kind"]
+    args: ["component"]
     grpc_status: INTERNAL
   }];
   // Raised by the runtime's host, as a refusal to start; and by

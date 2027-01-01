@@ -83,11 +83,11 @@ ANGZARR_REASON_DEADLINE_PASSED = the call's deadline, { $deadline }, passed befo
 
 ANGZARR_REASON_COMPONENT_NOT_DECLARED = no generated descriptor declares component "{ $component }": declare it in its protos, or name it by its declared name
 ANGZARR_REASON_DESCRIPTOR_UNDECODABLE = the generated descriptor of component "{ $component }" does not decode ({ $ext_err_txt }): generate it again
-ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT = component "{ $component }", a { $component_kind }, is given the descriptor of another component: register it by its own
+ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT = component "{ $component }", a { $component_kind }, is given the descriptor of another component, "{ $described_component }": register or configure it by the name in its own
 ANGZARR_REASON_AGGREGATE_NOT_REGISTERED = aggregate { $aggregate } is not registered here: register it
 ANGZARR_REASON_NO_EXECUTOR = the runtime was given no executor to run its tasks on: give it one
 ANGZARR_REASON_CONFIG_INVALID = the configuration at { $path } does not load
-ANGZARR_REASON_CONFIGURED_NOT_REGISTERED = component "{ $component }", a { $component_kind } the configuration lists, is not registered: register it, or take it out of the configuration
+ANGZARR_REASON_CONFIGURED_NOT_REGISTERED = component "{ $component }", which the configuration lists without a launch command, is not registered: give it one if it is a program of its own, or name it as it is registered
 ANGZARR_REASON_REGISTERED_NOT_CONFIGURED = component "{ $component }", a { $component_kind } of this application, is not listed in the configuration: list it
 ANGZARR_REASON_EXPOSED_NOT_AGGREGATE = component "{ $component }", a { $component_kind }, is exposed to callers: only an aggregate takes calls
 ANGZARR_REASON_LISTENER_NOT_LOOPBACK = a listener declared loopback is bound to { $address }, which is not a loopback address
