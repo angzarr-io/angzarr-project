@@ -300,7 +300,11 @@ left: no try, no alert. A newer event causes a try at once, but for two: after a
 stream until it has run out ([reactors.md](reactors.md) §6). Each copy remembers for itself, so several copies try as often as they are many.
 
 The copy that has the stream on hold tries by its own clock and does not wait for the broker. The broker is there for the case that this copy is
-gone. So it is always asked to wait as long as the longest pause: one that brought the events sooner would only have them given back once more.
+gone. So for an event that waits for something that is away, or after a crash, it is asked to wait until after the next try: for the pause that would follow
+that one, so 1.6 s at first and 10 minutes at last. If this copy is still there, and still has the stream on hold, it says "again later" once more, for the pause
+of that moment. If it is gone, by a release or a crash, another copy has the event about as soon again as the target was away, and after
+10 minutes at most: a release that restarts a target and its policy together costs seconds `[proposed]`. Everything else that is given back, such as what
+waits behind a dead letter, comes again after the longest pause. A broker with one delay for the whole queue, as RabbitMQ over AMQP 0.9.1, has it at 1 minute `[proposed]`.
 
 **Behind a dead letter there is no next try** (BUS-STUCK-009, C-2631). What the broker brings again of itself is told
 "again later", whichever copy it comes to and however often: no try, no alert, no new dead letter. An event that the stream recorded after it
