@@ -1500,9 +1500,10 @@ only thing that flows back.
 
 ### 16.9 Big events
 
-`GetEvents` chunks its books (at most 1000 pages and 3 MiB a book, under a
+`GetEvents` chunks its books (at most 1000 pages and 2 MiB a book, under a
 transport's 4 MiB message; a page larger than that travels alone, in a book
-of its own). angzarr's own gRPC links carry any page that the store takes, so a
+of its own), and a history goes to an aggregate's logic in books of the same size
+([handler-contract.md](handler-contract.md) §9). angzarr's own gRPC links carry any page that the store takes, so a
 page is never chunked, and a read never yields a reference. Only a broker has a
 limit of its own, and there the claim check is used
 ([distributed-transport.md](distributed-transport.md) §4).

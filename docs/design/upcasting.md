@@ -150,8 +150,10 @@ shape, with their sequences and EventMeta, read-only, or a lone command or
 fact payload, which has no stream sequence (decision 14.97).
 
 **One stream for each load.** The coordinator opens a stream for the old events
-that one load met, or for one lone payload, sends each in a message of its own
-and closes its side. The upcaster answers each as soon as it has it, and closes
+that one load met, or for one lone payload, sends the events in event books
+([handler-contract.md](handler-contract.md) §9 says how many go in one)
+and closes its side. The upcaster answers each book by one message, which holds each of its
+events in the current shape, as soon as it has it, and closes
 with OK after the last. So however long the history, no message grows with it,
 and the coordinator must read answers while it still sends, or both sides wait
 for each other. A stream that ends before each was answered gave nothing: what
@@ -160,7 +162,8 @@ needed the old events, or none if other calls were open there too (PLATFORM-CALL
 tries, and the sender of a command or a fact, or a reader, is told to send the
 same again. An upcaster that could not be reached, so that nothing was sent, is
 away, and no try is counted (§5). The upcaster belongs to one
-component, so a request names none.
+component, so a request names none, and its books leave their cover unset:
+an upcaster is told of no stream `[proposed]`.
 
 It answers each payload with exactly one (§7), in its current shape, transformed where a rule
 applies, keyed by the page's sequence (decision 14.96), or

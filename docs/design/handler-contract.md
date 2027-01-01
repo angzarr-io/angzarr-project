@@ -115,7 +115,7 @@ what Record is handed is one ReferenceBook and that stream. The history is
 the stream as loaded: the starting state (a snapshot that passed the
 coordinator's validity checks, [snapshots.md](snapshots.md) §3) and every
 page after it. They come over one stream (§9): the snapshot if there is one,
-each event in a message of its own, then the command (CommandToDecide) or the
+the events in event books (§9), then the command (CommandToDecide) or the
 fact (FactToRecord) with the time it was accepted. The head is one past the
 last event, or past the snapshot where no event follows it, or 0.
 
@@ -260,19 +260,29 @@ one that came (§9.1).
 
 | Kind | Goes out | Comes back |
 |---|---|---|
-| Aggregate | the snapshot if one is offered, each event of the history, then the command or fact | one answer |
+| Aggregate | the snapshot if one is offered, the history in event books, then the command or fact | one answer |
 | Policy, projector | the stream's cover, then each event of one delivery (§9.1) | one answer to each event |
 | Policy | a refusal | one answer |
 | Reactor | what a verdict is asked of; on a second stream, what is acted on | one answer on each |
-| Upcaster | each old event of one load, or one lone payload | each in its current form |
+| Upcaster | the old events of one load in event books, or one lone payload | for each book one message with each event in its current form |
 
 `ComponentService.Describe` and the health service stay single calls. Logic in
 the coordinator's own process is called with the same messages and no gRPC, and
 an author's function is the same in both: the generated code reads the stream.
 
-**Why a stream.** A history has no size limit as a whole, since each event is a
-message. A single event may still be larger than gRPC's own limit of 4 MiB,
+**Why a stream.** A history has no size limit as a whole, since it is cut into
+as many books as it takes. A single event may still be larger than gRPC's own limit of 4 MiB,
 which angzarr lifts between its processes.
+
+**How many events go in one book.** At most 1,000 events and 2 MiB of them; an event larger
+than that goes in a book of its own. The coordinator cuts, by the rule by which
+`GetEvents` cuts its answers ([bus-interface.md](bus-interface.md) §16.9), and nobody sets
+it. A receiver takes books of any size and counts on none: the component library
+puts them together again, and business code folds one event after the other and sees no
+book. An event in a message of its own, as a policy and a projector are given it, would
+cost a long history dearly: gRPC's work is for each message, and in Python it is many times
+that of reading the event. A book's cover is that of the command or
+fact; a call with a book of another stream is not whole, and decides nothing.
 
 **Handled, or not.** The answer says that the thing was handled, once it is
 there whole: an upcaster's, once each old event it was sent has come back. How the

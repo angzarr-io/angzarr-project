@@ -15,6 +15,13 @@ snapshotted: its descriptor carries no StateDescriptor, its answers carry
 no state, nothing is written, offered or held in a runtime's state cache
 for its streams, and every load folds its stream from the first event.
 
+**A state may be left out, and seldom should be.** Without one every command hands
+the business logic the stream's whole history, so each costs more than the one before.
+What the generator writes for such an aggregate says so, and `angzarr lint app` names it: a warning, which
+leaves the exit status as it is. Two reasons may speak for leaving it out: the streams are
+short, or nobody raises the version when a rule changes, and then the old state would go on
+being used (§4).
+
 An aggregate's snapshots are a framework
 optimisation, never business data. One is kept, the newest (STORE-KEEP-005); how often one is
 taken is configured per aggregate. Business milestones are

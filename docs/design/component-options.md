@@ -398,6 +398,7 @@ the rest, each under a reason key ([reason-keys.md](reason-keys.md) §13; decisi
   `angzarr lint app` warns of
     a cycle in the graph of what is sent and followed (§10)
     a command with no Refuses (§6)
+    an aggregate with no Keeps (§3)
 ```
 
 An empty or ill-formed aggregate name (§3), and an (id_part) mark on a message

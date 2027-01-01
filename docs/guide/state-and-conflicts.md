@@ -53,9 +53,9 @@ client library reads for you. `Handle` is sent, in this order, each a
 `HandleRequest`:
 
 - `snapshot`: a validated snapshot, if one is offered;
-- `event`, once for each: every event after it, as the coordinator loaded the
-  stream, up to the head;
-- `window`, for an AGGREGATE_HANDLES command only, once for each: the events
+- `history`, event books that each hold many events: every event after it, as the
+  coordinator loaded the stream, up to the head;
+- `window`, for an AGGREGATE_HANDLES command only, event books too: the events
   after the client's expected sequence (§5);
 - `command`, last: the `CommandBook` (its cover, the stream; its page, with
   the `command_id`, the `correlation_id`, the payload and its provenance: the
