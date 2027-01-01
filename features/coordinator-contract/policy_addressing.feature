@@ -72,7 +72,6 @@ Feature: What a handler sends, and what angzarr adds to it
     Given a policy "OrderToOrder" whose business code answers each of the first nine ItemAdded events with an AddItem command for another order, a new one each time
     When a client's AddItem command for "order" "order-1" is handled
     Then the provenance of the first reaction names causation depth 1, and that of the ninth, sent like the first, depth 9
-    And the coordinator's causation-depth measure records 9 for "order"
     And nothing is dead-lettered for the chain's depth
 
   @HANDLER-SEND-002

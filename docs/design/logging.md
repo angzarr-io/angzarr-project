@@ -70,7 +70,6 @@ A name of OpenTelemetry's [conventions](https://github.com/open-telemetry/semant
 | `log.iostream` | a child's `stdout` or `stderr` | L | `output` |
 | `angzarr.probe` | a readiness probe | L | |
 | `angzarr.field`, `angzarr.predicate`, `rpc.status_code` | of a value that a check refused: its field, the check, and the status answered | L | |
-| `db.client.connection.pool.name`, `db.client.connection.state` | the pool of connections, and what they are at | M | |
 
 - **A stream is two fields**, as in a trace, so that one search finds a line and a step.
 - **`error.type` in place of `reason`**, for it is what traces and measures already have. `angzarr.reason` is left for what is no failure's code.

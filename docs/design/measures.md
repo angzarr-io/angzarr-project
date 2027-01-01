@@ -1,6 +1,6 @@
 # Measures
 
-What angzarr reports through OpenTelemetry, and how its own program sends it. Rules MANAGE-MEASURE-001 to -007. Names of ours are under `angzarr.`; a name of
+What angzarr reports through OpenTelemetry, and how its own program sends it. Rules MANAGE-MEASURE-001 to -008. Names of ours are under `angzarr.`; a name of
 OpenTelemetry's [conventions](https://github.com/open-telemetry/semantic-conventions) (1.46.0) is used as it is. No stream, id, root, word of a message, address or login is in any
 of them. A series is made only for what the attributes below name.
 
@@ -8,10 +8,12 @@ of them. A series is made only for what the attributes below name.
 
 | Name | Kind, unit | Attributes | What it says |
 |---|---|---|---|
-| `angzarr.event.lag` | histogram, `s` | `angzarr.handler.name` | from an event's recording until the handler had handled it |
+| `angzarr.event.lag` | histogram, `s` | `angzarr.handler.name` | from an event's recording until the handler had handled it: a slow database shows in it too (§2) |
 | `angzarr.event.duration` | histogram, `s` | `angzarr.handler.name`, `angzarr.target`, `angzarr.outcome`: `handled`, `failed`, `away`; `error.type` | how long a handler takes with an event, each try, once for each target (§4) |
 | `angzarr.event.duplicates` | counter, `{event}` | `angzarr.handler.name`, `angzarr.outcome`: `skipped`, `discarded` | events that came twice ([readiness-admin.md](readiness-admin.md) §6.1) |
-| `angzarr.message.duration` | histogram, `s` | `angzarr.aggregate`, `angzarr.message.type`, `angzarr.outcome`; `error.type` | how long commands and facts take; with the `angzarr.outcome` `tried`, one try that crashed (§4) |
+| `angzarr.message.duration` | histogram, `s` | `angzarr.aggregate`, `angzarr.message.type`, `angzarr.outcome`; `error.type` | how long commands and facts take, each once; one that was turned away as busy too (§4) |
+| `angzarr.logic.duration` | histogram, `s` | `angzarr.component.name`; `error.type` | how long the business logic alone takes, each call (§4) |
+| `angzarr.event.recorded` | counter, `{event}` | `angzarr.aggregate` | events that were recorded (§2) |
 | `angzarr.outbox.entries`, `angzarr.outbox.oldest_age` | gauges, `{entry}`, `s` | `angzarr.handler.name` | what waits, and the oldest (§6 there) |
 | `angzarr.dead_letters.entries`, `angzarr.dead_letters.oldest_age` | gauges, `{entry}`, `s` | `angzarr.handler.name` | what has failed, and the oldest (§6 there) |
 | `angzarr.handler.suspended` | gauge, 1 or 0 | `angzarr.handler.name` | whether it is suspended |
@@ -19,10 +21,8 @@ of them. A series is made only for what the attributes below name.
 | `angzarr.bus.connected` | gauge, 1 or 0 | `messaging.system.name` | whether the broker is connected |
 | `angzarr.bus.disconnects` | counter, `{disconnect}` | `messaging.system.name`, `error.type` | connections to the broker that were lost |
 | `angzarr.component.lost` | counter, `{loss}` | `angzarr.component.name`, `angzarr.reason` | how often its business logic in another process ended or went away |
-| `angzarr.store.duration` | histogram, `s` | `angzarr.store.operation`: `load`, `write`, `other`; `error.type` | how long the store takes |
-| `db.client.connection.count`, `db.client.connection.limit`, `db.client.connection.timeouts` | up-down counters, counter | `db.client.connection.pool.name`; the first also `db.client.connection.state` | the connections to the database: in use, idle, allowed; waits that ended in none |
+| `angzarr.store.duration` | histogram, `s` | `angzarr.store.operation`: `load`, `write`, `other`, and with SQLite `wait`; `error.type` | how long the store takes |
 | `angzarr.refusals` | counter | `angzarr.message.type`, `error.type` | commands refused |
-| `angzarr.causation_depth` | histogram | `angzarr.aggregate` | how far a chain of reactions has come |
 | `angzarr.relaunch_failed` | counter | `angzarr.component.name`, `error.type` | children launched again that did not come up |
 
 The attributes have the names that logs and traces use: [logging.md](logging.md) §2, which also says what Rust calls them until that is built `[proposed]`.
@@ -32,6 +32,8 @@ The attributes have the names that logs and traces use: [logging.md](logging.md)
 ## 2. Is it late (MANAGE-MEASURE-005)
 
 - **`angzarr.event.lag`** is taken once for each event that a handler has handled, as its position is saved: the clock now, less the time at which the event was recorded, and never less than 0.
+  The event's time is taken before the logic decides on it and the store writes it, so a slow write or a slow database makes every handler look late: where `angzarr.message.duration` and `angzarr.store.duration` rise with it, it is not the handler.
+  Not from the commit on: nobody knows that time as the event is written.
   Not taken: a try that failed, an event skipped as a repeat. One that was caught up or put back is as old as it is, which makes a peak.
 - **It errs low for a handler that follows few of its aggregate's types** (C-2502, not built). An event that the handler passes over by its type is counted too, mostly with a time near 0: neither the handler's description nor its answer
   says which types it follows, so the coordinator cannot tell. Where it follows one event in a hundred, each of its own can be ten minutes late while the 95th percentile stays near 0. So an alarm on lateness goes by
@@ -39,7 +41,8 @@ The attributes have the names that logs and traces use: [logging.md](logging.md)
 - Two machines' clocks are compared where the handler is in another program.
 - An event that waits is in no histogram yet. That one shows in `angzarr.outbox.oldest_age`. Behind a broker this is the age of the oldest event that the copy was brought and has not handled: one that waits for its turn, that the handler is at, or whose stream is held.
   What the broker has yet to bring shows in the broker's own queue, and so does what a stopped or suspended stream gave back to it.
-- Buckets reach from 10 ms to a day `[proposed]`: 0.01, 0.1, 0.5, 1, 5, 10, 30, 60, 300, 900, 3600, 14400, 86400.
+- Buckets reach from 10 ms to a day `[proposed]`: 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 300, 900, 3600, 14400, 86400.
+- **`angzarr.event.recorded`** (MANAGE-MEASURE-008) counts the events of a step once the store has them, under the aggregate whose they are; an end or a delete is none. Beside the count of `angzarr.event.lag` it says whether a handler keeps up.
 - **What sends to a broker is no handler** `[proposed]`. It is in no `angzarr.event.*`, or it would hide how late the application's own handlers are. How late it is itself shows in
   `angzarr.outbox.*`, where it stands under the name of its entries.
 - `angzarr.handler.suspended` is given for every handler from the start, 0 or 1, not only once one is asked for `[proposed]`. Else a suspended handler without events has no series after a restart.
@@ -70,14 +73,14 @@ The attributes have the names that logs and traces use: [logging.md](logging.md)
 - **`angzarr.target`** is the aggregate that a message of the try went to: a name from the declarations, never an id. A try is counted once for each, with how that one took its message, or, of several messages to it, the one furthest from handled. If the handler's own logic failed, or nothing was sent,
   it is counted once without `angzarr.target`. So the measure counts tries at targets; how many events were handled is the count of `angzarr.event.lag`.
 - **A crash** is `ANGZARR_REASON_HANDLER_PANICKED`, logic that panicked and was caught, or `broken-off`, a call that had begun and ended with no answer, as when its process ends. Logic that is not there is `away`, with `transport` or `not-running`.
-- **`angzarr.outcome` `tried`** of a command or a fact is no end of it but one try whose logic panicked and was caught, and which is made again: the program lives on, so nobody else can report it. The own end of a client's message is counted beside it, once. A message that a handler sends is tried again by its handler, as a new call: it has one end for each try, a crash among them as `failed`, and no `tried`. So whoever counts messages, or how long they take, leaves `tried` out; whoever counts crashes takes every
-  outcome with that `error.type`. A try whose program ended is not counted so: whoever restarts the program counts that. If the message then fails for good, its end has `broken-off`; if a later try gets through, no measure has the crash.
+- **A crash of a command's or a fact's logic** is in `angzarr.logic.duration` at every try, though a later try gets through; the message itself is counted once, as it ended. If the program ended at the first try and the message then fails for good, its end has `broken-off`.
+- **A call that was turned away** is in `angzarr.message.duration` as `failed`, with `ANGZARR_REASON_COMPONENT_BUSY` or, as the program stops, `ANGZARR_REASON_COMPONENT_STOPPED`. It is quick, so whoever asks how long commands take asks for `accepted` alone.
+- **`angzarr.logic.duration`** is one call of an aggregate's or a handler's own code, each try, and for code in another process with the way there and back. Not in it: reading the history, translating old events, the write. A refusal is an answer and no failure. A call that found nobody there counts too, with that cause.
 - **A code that stands for several causes** gives its cause instead: of `ANGZARR_REASON_HANDLER_UNAVAILABLE` a crash, the time limit and a call that broke off are told apart ([reason-keys.md](reason-keys.md) §10.8).
-- **`angzarr.store.duration`** is one call of the store, with its wait for a connection and for locks: `load` a stream's history, `write` a step's one write, `other` the rest. It is not
+- **`angzarr.store.duration`** is one call of the store, with its wait for a connection and for locks: `load` a stream's history, `write` a step's one write, `other` the rest, and `wait` how long a write waited until it was its turn, which is a part of that `write` and is never added to it. SQLite takes one write at a time, and its store alone says when that was. It is not
   `db.client.operation.duration`, which is one operation of the database.
 - **The store's own codes** `[proposed]`. A driver's failure without an answer from the server is not one code but told apart: `angzarr-store-postgres-unanswered` (the server is silent past the limit), `angzarr-store-postgres-connect-refused`
   (no connection was made), `angzarr-store-postgres-pool-timed-out` (all connections stayed in use). `angzarr-store-postgres-driver-failed` is what is left.
-- **`db.client.connection.*`** are reported by who made the pool: angzarr's own program, or the host. A wait that ended without a connection counts in `.timeouts`, and is a `pool-timed-out` in the store's duration.
 
 - **A handler gives its failures codes of its own**, and may give a text for one. What is not shaped as a code (letters, digits, `-`, `_` and `.`, at most 100) is `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR` here `[proposed]`; the
   dead letter and the log have the text.
@@ -134,6 +137,8 @@ A measure does not replace an alert. The measures show since when, and how often
 | `AngzarrHandlerSuspended` | a handler is suspended | |
 | `AngzarrBrokerDisconnected` | an application has no connection to its broker | 2 minutes |
 | `AngzarrLogicCrashes` | the logic of a handler or an aggregate crashes, from the first time on and until 15 minutes after the last | |
+
+  A crash that was caught is read from `angzarr.logic.duration`. A program that ended is read from the ends of events and messages instead: so the alert leaves out one that ended under a command which then got through `[proposed]`, for whoever restarts the program counts that.
 
   Tries of one event can lie 10 minutes and more apart, so what looks for failed tries looks back 15 minutes, and as long for a success. So `AngzarrTargetKeepsFailing` fires 5 minutes after the first failure at a handler
   that had little to do, and up to 20 after the last success at a busy one.

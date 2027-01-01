@@ -341,7 +341,49 @@ Feature: Traces, measures and log lines - where the time of a request went, and 
       | store    | the store does                          | a write                                                                       |
       | Postgres | and the server is silent past the limit | a write that failed, with a silent server as the cause                        |
       | Postgres | and the server takes no connection      | a write that failed, with the refused connection as the cause                 |
-      | Postgres | while all connections stay in use       | a write that failed, since no connection was free, and all connections in use |
+      | Postgres | while all connections stay in use       | a write that failed, since no connection was free                             |
+
+  @C-2710
+  Scenario Outline: The measures tell the time of the business logic apart from that of everything else
+    Given <business logic> takes 2 seconds, and the store takes 3 seconds for each write
+    When order "order-1" is placed, "OrderSummary" is given the event, and the measures are read
+    Then they hold one call of <business logic> that took 2 seconds
+
+    Examples:
+      | business logic                                     |
+      | the business logic of the aggregate "order"        |
+      | the business logic of the projector "OrderSummary" |
+
+  @C-2711
+  Scenario: The measures show each crash of a command's business logic, and the command once
+    Given the business logic of "order" crashes the first time, which is caught, and not the second
+    When order "order-1" is placed, and the measures are read
+    Then they hold two calls of the business logic of "order", the first with the crash as its cause
+    And one command, which was accepted
+
+  @C-2712
+  Scenario: The measures count a command that was turned away since its aggregate was busy
+    Given "order" has as many commands under way as it takes at once
+    When a client sends order "order-1" one more, and the measures are read
+    Then they hold a command of "order" that failed, with being busy as the cause
+
+  @C-2713
+  Scenario: The measures tell a write that waited for its turn from a slow disk
+    Given an application whose store is SQLite, and another write that holds it for two seconds
+    When a client sends order "order-1" a command meanwhile, and the measures are read
+    Then they hold a wait of two seconds, which is a part of that command's write
+
+  @MANAGE-MEASURE-008
+  Rule: angzarr reports through OpenTelemetry how many events each aggregate has recorded
+
+    [proposed] How many were handled says little alone: beside how many were recorded
+    it says whether a handler keeps up.
+
+  @C-2714
+  Scenario: The measures count what was recorded, and nothing that was not
+    Given an aggregate "order" that records two events for one command, and refuses another
+    When both commands are sent, and the measures are read
+    Then they count two events recorded by "order"
 
   @MANAGE-ALERT-001
   Rule: Whoever runs Prometheus installs angzarr's alert rules on their own, with thresholds of their own; no application's installation brings them
@@ -382,6 +424,13 @@ Feature: Traces, measures and log lines - where the time of a request went, and 
       | the logic of "OrderToInventory" crashes, for the first time or again             | "OrderToInventory"                      |
       | the logic of the aggregate "inventory" crashes on a command or a fact            | "inventory", and not who sent it        |
       | a crash of "inventory" is caught, and the command gets through on its next try   | "inventory"                             |
+
+  @C-2715
+  Scenario: A program that ended under a command which then got through is left to whoever restarts programs
+    # Proposed: the alert could tell of it, but Kubernetes counts the restart.
+    Given the program of the aggregate "inventory" ends at the first try of a command
+    When it is started again, and the command gets through on its next try
+    Then no alert names "inventory"
 
   @C-2680
   Scenario: Work that goes well in one application does not hide what fails in another
