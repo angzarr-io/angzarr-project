@@ -295,15 +295,16 @@ waits may have a thousand events waiting, and the broker brings each of them aga
 try, the failed event would be tried a thousand times for every pause. So for a failure that can pass a copy remembers,
 in memory alone, when the stream's next try is due and the latest event that it had seen by then. What the
 broker brings before that time, up to that event, is told "again later" at once, for the time that is
-left: no try, no alert. A newer event causes a try at once, but for two: after a crash it waits for the pause, or a busy stream would use up its
+left: no try, no alert. A newer event causes a try at once, and if that fails too, the pause under way ends when it would have `[proposed]`: on a stream
+with many new events the pauses grow no faster than on a quiet one. Two cause none: after a crash it waits for the pause, or a busy stream would use up its
 16 crashes within seconds (C-2634), and after a reactor's effect that gave no answer the start holds the
 stream until it has run out ([reactors.md](reactors.md) §6). Each copy remembers for itself, so several copies try as often as they are many.
 
 The copy that has the stream on hold tries by its own clock and does not wait for the broker. The broker is there for the case that this copy is
 gone. So for an event that waits for something that is away, or after a crash, it is asked to wait until after the next try: for the pause that would follow
 that one, so 1.6 s at first and 10 minutes at last. If this copy is still there, and still has the stream on hold, it says "again later" once more, for the pause
-of that moment. If it is gone, by a release or a crash, another copy has the event about as soon again as the target was away, and after
-10 minutes at most: a release that restarts a target and its policy together costs seconds `[proposed]`. Everything else that is given back, such as what
+of that moment. If it is gone, by a release or a crash, a copy that starts then has the event about as soon again as the target was away, and after
+10 minutes at most: a release that restarts a target and its policy together costs seconds `[proposed]`. A copy that had the stream on hold itself goes on with its own pauses. Everything else that is given back, such as what
 waits behind a dead letter, comes again after the longest pause. A broker with one delay for the whole queue, as RabbitMQ over AMQP 0.9.1, has it at 1 minute `[proposed]`.
 
 **Behind a dead letter there is no next try** (BUS-STUCK-009, C-2631). What the broker brings again of itself is told

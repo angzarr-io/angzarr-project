@@ -427,7 +427,8 @@ Feature: Handler failure - what follows when an event handler fails
     until it is up again, and not only for the one that ended it.
     A new event of the stream does not wait for the pause to end, whatever the bus, but
     for two cases: a reactor's act may still be going on (HANDLER-ACT-002), or the last try
-    crashed (C-2634). Else the 16 crashes of a busy stream would be used up within seconds. At each try
+    crashed (C-2634). Else the 16 crashes of a busy stream would be used up within seconds. A try that a new
+    event caused, and that fails, lengthens no pause: the one under way ends when it would have. At each try
     the handler is asked again, and what its messages did before is known by
     their ids: BUS-ORDER-002.
 
