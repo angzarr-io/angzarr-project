@@ -42,7 +42,7 @@ The attributes have the names that logs and traces use: [logging.md](logging.md)
 - An event that waits is in no histogram yet. That one shows in `angzarr.outbox.oldest_age`. Behind a broker this is the age of the oldest event that the copy was brought and has not handled: one that waits for its turn, that the handler is at, or whose stream is held.
   What the broker has yet to bring shows in the broker's own queue, and so does what a stopped or suspended stream gave back to it.
 - Buckets reach from 10 ms to a day `[proposed]`: 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 300, 900, 3600, 14400, 86400.
-- **`angzarr.event.recorded`** (MANAGE-MEASURE-008) counts the events of a step once the store has them, under the aggregate whose they are; an end or a delete is none. Beside the count of `angzarr.event.lag` it says whether a handler keeps up.
+- **`angzarr.event.recorded`** (MANAGE-MEASURE-008) counts the events of a step once the store has them, under the aggregate whose they are; a stream's end is one of them, a delete is none. Beside the count of `angzarr.event.lag` it says whether a handler keeps up.
 - **What sends to a broker is no handler** `[proposed]`. It is in no `angzarr.event.*`, or it would hide how late the application's own handlers are. How late it is itself shows in
   `angzarr.outbox.*`, where it stands under the name of its entries.
 - `angzarr.handler.suspended` is given for every handler from the start, 0 or 1, not only once one is asked for `[proposed]`. Else a suspended handler without events has no series after a restart.
@@ -138,7 +138,7 @@ A measure does not replace an alert. The measures show since when, and how often
 | `AngzarrBrokerDisconnected` | an application has no connection to its broker | 2 minutes |
 | `AngzarrLogicCrashes` | the logic of a handler or an aggregate crashes, from the first time on and until 15 minutes after the last | |
 
-  A crash that was caught is read from `angzarr.logic.duration`. A program that ended is read from the ends of events and messages instead: so the alert leaves out one that ended under a command which then got through `[proposed]`, for whoever restarts the program counts that.
+  A crash that was caught is read from `angzarr.logic.duration`. A program that ended, and a crash of an upcaster, are read from the ends of events and messages instead: so the alert leaves out one that ended under a command which then got through `[proposed]`, for whoever restarts the program counts that.
 
   Tries of one event can lie 10 minutes and more apart, so what looks for failed tries looks back 15 minutes, and as long for a success. So `AngzarrTargetKeepsFailing` fires 5 minutes after the first failure at a handler
   that had little to do, and up to 20 after the last success at a busy one.
