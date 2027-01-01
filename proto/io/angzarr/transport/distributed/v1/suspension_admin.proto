@@ -1,8 +1,6 @@
-// Suspension admin service: an operator suspends an event handler at one
-// stream or a whole aggregate it reads, and resumes that suspension, or
-// angzarr's own of a whole handler (decision 14.163; the RPCs, decision 14.167; the messages core's, the
-// RPCs the transport's, decision 14.64). Semantics and keys:
-// docs/design/bus-interface.md §6.1; the RPCs: docs/design/admin.md §4.
+// Suspension admin service: an operator suspends an event handler at one stream or a whole
+// aggregate it reads, and resumes that suspension, or angzarr's own of a whole handler (the
+// messages are core's, the RPCs the transport's).
 
 syntax = "proto3";
 
@@ -21,7 +19,7 @@ option ruby_package = "Angzarr::Transport::Distributed";
 // ----- SuspendStream ----------------------------------------------------
 
 // One stream, named by its Cover: exactly that stream, in its edition
-// (unset: main) (decision 14.180).
+// (unset: main).
 message SuspendStreamRequest {
   // The event handler, by its registered name.
   string component = 1;

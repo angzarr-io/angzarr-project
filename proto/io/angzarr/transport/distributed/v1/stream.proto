@@ -12,20 +12,17 @@ option ruby_package = "Angzarr::Transport::Distributed";
 
 // region event_stream_service
 // EventStreamService: streams events to subscribers as they commit, and
-// nothing else (decision 14.202); the broker-free path to live events and
-// the browser's (decision 14.134). docs/design/cross-process-delivery.md.
+// nothing else; the broker-free path to live events and the browser's.
 service EventStreamService {
-  // Subscribe to one target (SubscribeRequest.target): one stream, or
-  // every stream of one aggregate. Live only:
-  // from the moment it is open, what commits in the target and what the
-  // caller may see. Nothing committed before is sent, and no stream is
-  // listed: history is EventQueryService.GetEvents'. The first answer says that
-  // the subscriber is connected; each one after it is an
-  // EventBook of one stream's pages, in sequence order per stream only. An
-  // event that cannot be upcast is a page of its own sequence and no body
-  // [proposed]. A subscriber that stops reading is dropped
+  // Subscribe to one target (SubscribeRequest.target): one stream, or every
+  // stream of one aggregate. Live only: from the moment it is open, what
+  // commits in the target and what the caller may see. Nothing committed before
+  // is sent, and no stream is listed: history is EventQueryService.GetEvents'.
+  // The first answer says that the subscriber is connected; each one after it
+  // is an EventBook of one stream's pages, in sequence order per stream only.
+  // An event that cannot be upcast is a page of its own sequence and no body. A
+  // subscriber that stops reading is dropped
   // (DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW).
-  // docs/design/queries-and-subscriptions.md §4.
   rpc Subscribe(SubscribeRequest) returns (stream SubscribeResponse) {
     option (google.api.http) = {
       get: "/v1/stream/{stream.cover.aggregate}/{stream.cover.root.value}"
@@ -39,25 +36,22 @@ service EventStreamService {
 // endregion
 
 // region subscribe_request
-// What to subscribe to (decision 14.202). No target names a place to start
-// from.
+// What to subscribe to. No target names a place to start from.
 message SubscribeRequest {
   oneof target {
     // One stream's pages.
     StreamFrom stream = 1;
-    // Every page of one aggregate's streams (decision 14.128).
+    // Every page of one aggregate's streams.
     AggregateFrom aggregate = 2;
   }
 }
 
-// One stream: what commits to it on cover.edition's timeline
-// (docs/design/queries-and-subscriptions.md §5).
+// One stream: what commits to it on cover.edition's timeline.
 message StreamFrom {
   io.angzarr.v1.Cover cover = 1;
 }
 
-// One aggregate: what commits to its streams
-// (docs/design/queries-and-subscriptions.md §5).
+// One aggregate: what commits to its streams.
 message AggregateFrom {
   // Required.
   string aggregate = 1;
@@ -78,7 +72,6 @@ message SubscribeResponse {
 // (https://www.w3.org/TR/trace-context/): the two headers' values, unchanged.
 // For a call that carries messages of many traces; any other has the headers.
 // Never stored. One that is not valid counts as none.
-// docs/design/distributed-transport.md §6.
 message TraceContext {
   string traceparent = 1; // Which trace, and which step of it led here
   string tracestate = 2; // What tracing systems add for themselves; may be empty

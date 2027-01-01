@@ -1,14 +1,11 @@
-// The admin application's registry (decision 14.167): each component of a
-// distributed deployment registers its admin address with the admin
-// application at its start and keeps the registration on a lease it
-// renews; the admin application learns the admin services the component
-// serves through gRPC server reflection (grpc.reflection.v1.ServerReflection)
-// and forwards an operator's admin call to it. angzarr does not check who
-// asks. Registration, the lease, reflection, forwarding and the failures:
-// docs/design/admin.md. An admin registration is not a
-// component's registration with its coordinator (a descriptor held,
-// docs/design/component-registration.md §4): it is always called the admin
-// registration.
+// The admin application's registry: each component of a distributed
+// deployment registers its admin address with the admin application at its
+// start and keeps the registration on a lease it renews; the admin
+// application learns the admin services the component serves through gRPC
+// server reflection (grpc.reflection.v1.ServerReflection) and forwards an
+// operator's admin call to it. angzarr does not check who asks. An admin
+// registration is not a component's registration with its coordinator (a
+// descriptor held): it is always called the admin registration.
 
 syntax = "proto3";
 
@@ -29,9 +26,9 @@ option ruby_package = "Angzarr::Transport::Distributed";
 // ----- RegisterAdmin ----------------------------------------------------
 
 // One instance of a component, registering or renewing its admin
-// registration (docs/design/admin.md §2.2). The same request both
-// registers and renews: one the admin application holds no live lease for
-// is registered anew, its services read by reflection first.
+// registration. The same request both registers and renews: one the admin
+// application holds no live lease for is registered anew, its services
+// read by reflection first.
 message RegisterAdminRequest {
   // The component's registered name (its descriptor's), globally unique.
   string component = 1;
@@ -70,15 +67,14 @@ message RegisterAdminResponse {
   AdminRegistration registration = 1;
   // How long the registration lasts unrenewed: the admin application's
   // configuration (default 30 s). The instance renews every heartbeat
-  // interval (default 10 s), never above a third of it
-  // (docs/design/liveness.md §2, the heartbeat mechanism, the default).
+  // interval (default 10 s), never above a third of it.
   google.protobuf.Duration lease = 2;
 }
 
 // ----- DeregisterAdmin --------------------------------------------------
 
-// An instance leaving at its stop (docs/design/admin.md §2.4).
-// Idempotent: an instance not registered is a success.
+// An instance leaving at its stop. Idempotent: an instance not
+// registered is a success.
 message DeregisterAdminRequest {
   string component = 1;
   io.angzarr.v1.UUID instance = 2;
@@ -98,9 +94,9 @@ message ListAdminRegistrationsResponse {
 // ----- Service ----------------------------------------------------------
 
 // Served by the admin application. RegisterAdmin and DeregisterAdmin are a
-// framework component's (its mTLS identity, docs/design/distributed-transport.md
-// §1); any other caller is PERMISSION_DENIED. ListAdminRegistrations is an
-// operator's; angzarr does not check who asks (docs/design/admin.md §2.6).
+// framework component's (its mTLS identity); any other caller is
+// PERMISSION_DENIED. ListAdminRegistrations is an operator's; angzarr does not
+// check who asks.
 service AdminRegistryService {
   // Register or renew one instance's admin registration.
   rpc RegisterAdmin(RegisterAdminRequest) returns (RegisterAdminResponse);

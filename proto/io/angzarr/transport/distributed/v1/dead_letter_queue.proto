@@ -1,5 +1,5 @@
-// The dead letter queue (DLQ) of angzarr's own bus: listing it, putting
-// dead letters back on the bus, and throwing one out. docs/design/dead-letters.md.
+// The dead letter queue (DLQ) of angzarr's own bus: listing it, putting dead
+// letters back on the bus, and throwing one out.
 
 syntax = "proto3";
 
@@ -21,10 +21,10 @@ service DeadLetterQueueService {
   // Puts them back on the bus: each event is tried as any other. The answer does
   // not wait for the try.
   rpc ReplayDeadLetters(ReplayDeadLettersRequest) returns (ReplayDeadLettersResponse);
-  // Throws one out: the entry and its alert are gone, and nothing
-  // else changes. The event stays in its stream, and what waits behind it goes
-  // on waiting. An ingester's fact is in no stream yet and is lost with it, and
-  // what waits behind that goes on. docs/design/dead-letters.md §5.
+  // Throws one out: the entry and its alert are gone, and nothing else changes.
+  // The event stays in its stream, and what waits behind it goes on waiting. An
+  // ingester's fact is in no stream yet and is lost with it, and what waits
+  // behind that goes on.
   rpc DiscardDeadLetter(DiscardDeadLetterRequest) returns (DiscardDeadLetterResponse);
 }
 // endregion
@@ -74,11 +74,10 @@ message DiscardDeadLetterRequest {
   // The caller knows that this dead letter holds the only copy of a fact, such
   // as a payment, has read it, and gives it up: nothing brings it back. The fact
   // goes with its dead letter, and its feed goes on. Of any other dead letter it
-  // changes nothing. Set it for the one dead letter that was refused, never in
-  // a script for all.
-  // Put it back once more first: if it does not come back, and nothing of the
-  // feed waits, it was recorded. Look in its stream before you enter it by hand.
-  // [proposed]
+  // changes nothing. Set it for the one dead letter that was refused, never in a
+  // script for all. Put it back once more first: if it does not come back, and
+  // nothing of the feed waits, it was recorded. Look in its stream before you
+  // enter it by hand.
   bool lose_only_copy = 2;
 }
 

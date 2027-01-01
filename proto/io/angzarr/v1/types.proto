@@ -1,22 +1,12 @@
-// DOC: This file is referenced in site/src/content/docs/reference/patterns.mdx
-//      Update documentation when making changes to the concurrency
-//      region, Handling, Cover (editions), Snapshot, the identity fields,
-//      or the CommandPage and FactPage provenance. The call modes are
-//      RPCs, documented in docs/design/command-handling.md.
-// Behaviour of these messages: docs/design/identity-and-streams.md,
-// pipeline.md, snapshots.md, diagnostics.md, dead-letters.md,
-// component-descriptors.md (decision 14.109) and
-// bus-interface.md §2.3 (ComponentReadiness) and health.md (RuntimeReadiness).
-
 syntax = "proto3";
 package io.angzarr.v1;
 
 import "google/protobuf/any.proto";
 import "google/protobuf/timestamp.proto";
 import "io/angzarr/v1/options.proto";
-// Core imports nothing of angzarr's other packages and nothing of sererr
-// (decision 14.64): what a transport adds rides that transport's envelope
-// around these messages, never a field of theirs.
+// Core imports nothing of angzarr's other packages and nothing of sererr:
+// what a transport adds rides that transport's envelope around these
+// messages, never a field of theirs.
 
 option csharp_namespace = "Angzarr";
 option go_package = "github.com/angzarr-io/angzarr-client-go/proto/io/angzarr/v1;angzarr";
@@ -24,15 +14,14 @@ option java_multiple_files = true;
 option java_package = "io.angzarr";
 option ruby_package = "Angzarr";
 
-// Type URLs: emitted as "/" + the fully-qualified name; read by the text
-// after the last "/", matched exactly. docs/design/identity-and-streams.md §1.
+// Type URLs: emitted as "/" + the fully-qualified name; read by the text after
+// the last "/", matched exactly.
 
 // region uuid
 // A UUID as its 16 bytes, most significant first (RFC 9562 byte order):
 // the one type for every UUID on the wire (roots, command ids, correlation
-// ids; decision 9.1). A set value that is not exactly 16 bytes is
-// malformed (INVALID_ARGUMENT); unset means "not supplied". Sources, text
-// form and JSON: docs/design/identity-and-streams.md §2.
+// ids). A set value that is not exactly 16 bytes is malformed
+// (INVALID_ARGUMENT); unset means "not supplied".
 message UUID {
   bytes value = 1;
 }
@@ -43,26 +32,20 @@ message UUID {
 //   ANGZARR_ROOT_NAMESPACE             = d4741b1a-52cd-43cf-add1-3dbb9615510b
 //   ANGZARR_COMMAND_NAMESPACE          = e2c9f744-9fe1-4b4b-bfee-ae514dde293b
 //   ANGZARR_FACT_CORRELATION_NAMESPACE = e9ef0ae2-6fc6-4c14-b713-ef03971dd867
-// The derivations (compute_root, reaction command ids, fact command ids),
-// their name encodings and worked values:
-// docs/design/identity-and-streams.md §3.
 // endregion
 
 // region minted_ids
 // Minted identifiers are UUIDv7 (RFC 9562), as a UUID message on the wire.
-// What the framework mints: docs/design/identity-and-streams.md §4.
 // endregion
 
 // region cover
 // Stream identity, and nothing else: one stream is (aggregate, edition, root).
-// docs/design/identity-and-streams.md §5.1.
 message Cover {
   string aggregate = 1; // Aggregate name; never contains ':' (the root-derivation separator)
-  // The stream's root: caller-chosen (any 16 bytes), derived by
-  // compute_root (UUIDv5) or minted (UUIDv7).
-  // WARNING: never put anything personal in it, nor make it from a personal
-  // key. It is in every event for good, and in every log and trace, in clear.
-  // docs/design/identity-and-streams.md §5.1.
+  // The stream's root: caller-chosen (any 16 bytes), derived by compute_root
+  // (UUIDv5) or minted (UUIDv7). WARNING: never put anything personal in it,
+  // nor make it from a personal key. It is in every event for good, and in
+  // every log and trace, in clear.
   UUID root = 2;
   // Edition: the NAME of the timeline the stream belongs to. Unset is the
   // main timeline; a set edition must be non-empty (a set empty string is
@@ -77,17 +60,15 @@ message Cover {
 // region concurrency
 // Optimistic concurrency is per stream: a command may state the head it
 // decided against (Handling.expected_sequence), and its (command) option
-// names how a stale one is judged: STRICT, AGGREGATE_HANDLES or COMMUTATIVE
-// (decision 14.122). A mismatch is a status, ABORTED
+// names how a stale one is judged: STRICT, AGGREGATE_HANDLES or
+// COMMUTATIVE. A mismatch is a status, ABORTED
 // ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, never a refusal.
-// docs/design/pipeline.md §4 and §5.
 // endregion
 
 // region sequence
-// An event's position in its stream, and the one type of every event
-// sequence on the wire: pages, EventRefs, expected sequences, positions and
-// query bounds. A sequence names one event: an upcaster gives exactly one for
-// each (docs/design/upcasting.md §7).
+// An event's position in its stream, and the one type of every event sequence
+// on the wire: pages, EventRefs, expected sequences, positions and query
+// bounds. A sequence names one event: an upcaster gives exactly one for each.
 message Sequence {
   uint64 sequence = 1;
 }
@@ -95,15 +76,13 @@ message Sequence {
 
 // region serialization
 // How the bytes of a business message were made: by protobuf, as ProtoJSON, or in a
-// format of the platform's own. The names are listed in
-// docs/design/distributed-transport.md §4. It stands beside each
-// google.protobuf.Any that holds one, an event, a command, a fact, a refusal, a
-// state, wherever it goes: over gRPC, over a bus and into a store. Unset, or
-// with no format, is protobuf. The Any's type URL names the business type
-// whatever the format, and its `value` holds bytes of that format. A business
-// type's version stays in its type name, and a format that is ever written
-// differently gets a new name. angzarr's own messages in an Any are always
-// protobuf. docs/design/identity-and-streams.md §1.
+// format of the platform's own. It stands beside each google.protobuf.Any that
+// holds one, an event, a command, a fact, a refusal, a state, wherever it goes:
+// over gRPC, over a bus and into a store. Unset, or with no format, is protobuf.
+// The Any's type URL names the business type whatever the format, and its `value`
+// holds bytes of that format. A business type's version stays in its type name, and
+// a format that is ever written differently gets a new name. angzarr's own messages
+// in an Any are always protobuf.
 message Serialization {
   string format = 1; // The format's name; empty is protobuf
 }
@@ -111,14 +90,12 @@ message Serialization {
 
 // region event_page
 // One persisted event. An event has no business-time field (EventMeta.recorded_at is when it was
-// recorded). docs/design/identity-and-streams.md §5.2.
+// recorded).
 message EventPage {
-  // What the event is (decision 14.106): an aggregate's event, or the
-  // framework's meta-event. An aggregate's business code is handed only
-  // the event arm; an event handler is handed a StreamEnded too
-  // (docs/design/event-receivers.md §2.2). Unset in a subscription's book alone,
-  // for an event that cannot be upcast: `sequence` then names it, and nothing
-  // else is set (docs/design/queries-and-subscriptions.md §4) [proposed].
+  // What the event is: an aggregate's event, or the framework's meta-event. An
+  // aggregate's business code is handed only the event arm; an event handler is
+  // handed a StreamEnded too. Unset in a subscription's book alone, for an event
+  // that cannot be upcast: `sequence` then names it, and nothing else is set.
   oneof body {
     // An aggregate's event, or the StreamDeleted that a delete leaves. Its type URL names the event type and version
     // (versioned packages: pkg.v1.Foo -> pkg.v2.Foo).
@@ -136,9 +113,8 @@ message EventPage {
 
 // region event_ref
 // Identifies one event: the page at `sequence` (with its part) in the
-// stream `stream`.
-// This is an event's identity (no separate event id is minted).
-// docs/design/identity-and-streams.md §5.3.
+// stream `stream`. This is an event's identity (no separate event id is
+// minted).
 message EventRef {
   Cover stream = 1; // The stream holding the event (aggregate, edition, root)
   Sequence sequence = 2; // The event's EventPage.sequence within that stream
@@ -148,35 +124,30 @@ message EventRef {
 // region command_identity
 // Why an input exists, and how it is deduplicated: its id (command_id,
 // fact_id), correlation_id and provenance (ClientProvenance, Produced,
-// FactOrigin). docs/design/identity-and-streams.md §6; deduplication by id
-// on the events, §7.
+// FactOrigin).
 // endregion
 
 // region security_logs
 // Who did it is not data: no message records an actor, operator or
-// principal; a separate security log does (decision 12.3).
-// docs/design/identity-and-streams.md §8.
+// principal; a separate security log does.
 // endregion
 
 // Where an external fact came from: the outside system that saw it happen.
 // A fact page's external provenance, copied onto every event the fact
-// records (FactCause). docs/design/identity-and-streams.md §6.4.
+// records (FactCause).
 message FactOrigin {
-  // The external system's id for this fact (e.g. "pi_1234" from Stripe),
-  // in that system's format. The fact's fact_id is derived from it. May be
+  // The external system's id for this fact (e.g. "pi_1234" from Stripe), in
+  // that system's format. The fact's fact_id is derived from it. May be
   // empty if the page has a fact_id: the sender's component library makes it
   // from the parts of its id that the fact's type marks (`id_part`). With
   // neither, the fact is refused INVALID_ARGUMENT.
-  // docs/design/identity-and-streams.md §6.4.
   string external_id = 1;
   string description = 2; // Human-readable origin (e.g. "Stripe webhook"); audit only, not part of the derivation
 }
 
 // region meta_events
-// The framework's meta-events (decision 14.106: a type, an
-// EventPage's meta_event arm, never a type-URL convention). Which framework
-// events every event handler is handed, whatever its arm, is the meta-event list,
-// docs/design/event-receivers.md §2.2.
+// The framework's meta-events (a type, an EventPage's meta_event arm, never a
+// type-URL convention).
 message MetaEvent {
   oneof kind {
     StreamEnded ended = 1;
@@ -218,11 +189,11 @@ message DeleteStreamRequest {
   // Set for an event handler's delete only, by its coordinator, as on a command
   // that the handler sends: the event it answers, the handler's name, and the
   // delete's hop count. What the delete records then names them as its cause
-  // (CommandCause, with the request's id), so the hops are counted on from here
-  // (HANDLER-SEND-003). Unset, for a client's or a person's request: the cause is
-  // the request (RequestCause), and the hop count 0. One that names no event or no
-  // handler is refused INVALID_ARGUMENT. Who may set it is the deployment's to
-  // enforce, as for a command (Produced). An event handler leaves it unset.
+  // (CommandCause, with the request's id), so the hops are counted on from here.
+  // Unset, for a client's or a person's request: the cause is the request
+  // (RequestCause), and the hop count 0. One that names no event or no handler is
+  // refused INVALID_ARGUMENT. Who may set it is the deployment's to enforce, as
+  // for a command (Produced). An event handler leaves it unset.
   Produced produced = 6;
 }
 // endregion
@@ -234,14 +205,11 @@ message DeleteStreamRequest {
 // (ANGZARR_REASON_STREAM_DELETED). Only a delete records one. Empty: its
 // sequence (the one that the stream's next event would have had), cause and
 // correlation stand beside it, as beside every event.
-// docs/design/bus-interface.md §7.
 message StreamDeleted {}
 // endregion
 
 // region diagnostic
-// An error in a message: a key and typed args, never rendered English
-// (decision 14.37). Keys, typed refusals, flattening and ext_err_txt:
-// docs/design/diagnostics.md.
+// An error in a message: a key and typed args, never rendered English.
 message Diagnostic {
   // The key: a stable identifier, never reused for another meaning, and a
   // valid Fluent message id. Framework codes are SCREAMING_SNAKE
@@ -268,10 +236,10 @@ message DiagnosticArg {
   }
 }
 
-// Errors in the order they happened: a failure, then each that followed in
-// its wake; in a dead letter, reasons that each stand by themselves
-// (AngzarrDeadLetter.reasons). Always a list, even of one error. Also every failure status's
-// detail, beside its one google.rpc.ErrorInfo (diagnostics.md §1).
+// Errors in the order they happened: a failure, then each that followed in its wake; in a
+// dead letter, reasons that each stand by themselves (AngzarrDeadLetter.reasons). Always a
+// list, even of one error. Also every failure status's detail, beside its one
+// google.rpc.ErrorInfo.
 message DiagnosticList {
   repeated Diagnostic items = 1;
 }
@@ -280,13 +248,12 @@ message DiagnosticList {
 // region event_meta
 // Provenance of one persisted event, stamped by the framework; every
 // persisted event carries it and business code cannot set it. All pages of
-// one write share one EventMeta. docs/design/identity-and-streams.md §5.4.
+// one write share one EventMeta.
 message EventMeta {
   // The event's direct cause, always set on a persisted event, its arm the
-  // producing input's kind (decision 14.102): its id, the deduplication key
-  // on the stream (docs/design/identity-and-streams.md §7), and its
-  // provenance, so the store holds the whole causation chain (decision
-  // 14.127). What a person ended or deleted names the request for it.
+  // producing input's kind: its id, the deduplication key on the stream,
+  // and its provenance, so the store holds the whole causation chain. What
+  // a person ended or deleted names the request for it.
   oneof causation {
     CommandCause command = 1;
     FactCause fact = 2;
@@ -296,19 +263,18 @@ message EventMeta {
   UUID correlation_id = 3;
   // When the event was durably recorded, stamped by the server that
   // persisted it: the only timestamp an event carries. Non-decreasing per
-  // stream. docs/design/identity-and-streams.md §5.4.
+  // stream.
   google.protobuf.Timestamp recorded_at = 4;
-  // The full version of the business binary that decided (or recorded) the
-  // event (e.g. "1.4.2+build.7"), stamped by the coordinator from the
-  // business logic's answer. docs/design/identity-and-streams.md §5.4;
-  // docs/design/snapshots.md §3. Empty on an end or a delete that was asked for:
-  // no business logic decided it.
+  // The full version of the business binary that decided (or recorded) the event
+  // (e.g. "1.4.2+build.7"), stamped by the coordinator from the business logic's
+  // answer. Empty on an end or a delete that was asked for: no business logic
+  // decided it.
   string program_version = 5;
 }
 
 // An event's cause when a command produced it.
 message CommandCause {
-  // The producing command's command_id (docs/design/identity-and-streams.md §6.1).
+  // The producing command's command_id.
   UUID command_id = 1;
   // The command's provenance as sent, without its Handling, which is never
   // persisted.
@@ -323,7 +289,7 @@ message ClientCause {}
 
 // An event's cause when a fact produced it.
 message FactCause {
-  // The producing fact's fact_id (docs/design/identity-and-streams.md §6.4).
+  // The producing fact's fact_id.
   UUID fact_id = 1;
   // The fact's provenance, copied.
   oneof provenance {
@@ -342,20 +308,16 @@ message RequestCause {
 // endregion
 
 // region aggregate_snapshot
-// Snapshot of an aggregate's state at a given sequence number, of one that
-// declares a state (decision 14.170): a framework optimisation, never business data. Where snapshots come from and when
-// one is offered (state type and program version checks):
-// docs/design/snapshots.md.
+// Snapshot of an aggregate's state at a given sequence number, of one that declares a state: a
+// framework optimisation, never business data.
 message Snapshot {
-  // Sequence of the last event folded into `state`
-  // (docs/design/snapshots.md §2, and §5 for a TemporalQuery).
+  // Sequence of the last event folded into `state`.
   Sequence sequence = 1;
   // The folded state. The name its type URL ends in is the state type
-  // recorded with the snapshot (docs/design/snapshots.md §3).
+  // recorded with the snapshot.
   google.protobuf.Any state = 2;
   // The program version reported with the answer that returned `state`,
-  // stamped in full by the coordinator, never by business code
-  // (docs/design/snapshots.md §3).
+  // stamped in full by the coordinator, never by business code.
   string program_version = 3;
   Serialization serialization = 4; // Of `state`
 }
@@ -423,32 +385,29 @@ message AlreadyHandled {}
 // region handling
 // How a client asks for one command to be treated; only a client's command
 // carries one (ClientProvenance). Never persisted.
-// docs/design/pipeline.md §2 and §5.
 message Handling {
   // The sequence that the next event of the stream had when the client decided:
-  // one past the last event it saw, 0 where it saw none. Unset: the
-  // command is decided at the head. Set and not the head, the command is
-  // judged by its conflict mode, STRICT answering ABORTED
-  // ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH (decision 14.122).
+  // one past the last event it saw, 0 where it saw none. Unset: the command is
+  // decided at the head. Set and not the head, the command is judged by its
+  // conflict mode, STRICT answering ABORTED
+  // ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH.
   Sequence expected_sequence = 1;
 }
 // endregion
 
 // region command_page
 // The one command of a CommandBook: a request its aggregate decides and may
-// refuse. Dispatch by payload type (ANGZARR_REASON_UNKNOWN_COMMAND_TYPE):
-// docs/design/pipeline.md §6.
+// refuse. Dispatch by payload type (ANGZARR_REASON_UNKNOWN_COMMAND_TYPE).
 message CommandPage {
   google.protobuf.Any payload = 1; // The command; its type URL picks the handler
-  // Who sent it (decision 14.119): exactly one arm.
+  // Who sent it: exactly one arm.
   oneof provenance {
     ClientProvenance client = 2;
     Produced produced = 3;
   }
-  // The command's id: set by the caller for a client's, derived
-  // for a produced one (docs/design/identity-and-streams.md §3.2); a
+  // The command's id: set by the caller for a client's, derived for a produced one; a
   // client's without one is refused INVALID_ARGUMENT. Recorded on every event it produces,
-  // and the deduplication key there (§6.1).
+  // and the deduplication key there.
   UUID command_id = 4;
   // The workflow correlation; set by the coordinator when absent, the
   // cause's for a produced command. Copied onto every event.
@@ -462,24 +421,22 @@ message ClientProvenance {
 }
 
 // An input an event handler sent: the event that caused it, the component
-// that sent it, and how deep in its causation chain it is (decision
-// 14.119). Who may claim it is the deployment's to enforce, not the
-// coordinator's. docs/design/identity-and-streams.md §6.3.
+// that sent it, and how deep in its causation chain it is. Who may claim
+// it is the deployment's to enforce, not the coordinator's.
 message Produced {
   EventRef causation = 1;
   string component = 2; // The sending component's registered name
-  // The causing input's depth + 1; a client's or an external fact's input
-  // is depth 0 (decision 14.126). It is the message's hop count: a handler's
-  // coordinator sends none past its limit, 100 unless its platform sets
-  // another (HANDLER-SEND-003). docs/design/policies.md §2.
+  // The causing input's depth + 1; a client's or an external fact's input is
+  // depth 0. It is the message's hop count: a handler's coordinator sends
+  // none past its limit, 100 unless its platform sets another.
   uint32 depth = 3;
 }
 // endregion
 
 // region fact_page
 // The one fact of a ReferenceBook: something that already happened, which
-// its aggregate records and cannot refuse (decision 14.119). Dispatch by
-// payload type (ANGZARR_REASON_NO_FACT_HANDLER): docs/design/pipeline.md §7.
+// its aggregate records and cannot refuse. Dispatch by payload type
+// (ANGZARR_REASON_NO_FACT_HANDLER).
 message FactPage {
   google.protobuf.Any payload = 1; // The fact; its type URL picks the handler
   // Where it came from: exactly one arm.
@@ -489,9 +446,7 @@ message FactPage {
   }
   // The fact's id, derived from whichever arm is set, or, where the external
   // one has no external_id, made by the sender's component library from the
-  // fact's marked parts
-  // (docs/design/identity-and-streams.md §3.3); the deduplication key on
-  // the events it records.
+  // fact's marked parts; the deduplication key on the events it records.
   UUID fact_id = 4;
   // As CommandPage.correlation_id.
   UUID correlation_id = 5;
@@ -500,15 +455,15 @@ message FactPage {
 // endregion
 
 // region command_book
-// Exactly one command addressed to one stream (decision 1.4); the request
-// of Handle and HandleSync. docs/design/pipeline.md §9.
+// Exactly one command addressed to one stream; the request of Handle and
+// HandleSync.
 message CommandBook {
   Cover cover = 1; // The target stream (aggregate, edition, root)
   CommandPage page = 2;
 }
 
-// Exactly one fact addressed to one stream (decision 14.119); the request
-// of Record and RecordSync.
+// Exactly one fact addressed to one stream; the request of Record and
+// RecordSync.
 message ReferenceBook {
   Cover cover = 1; // The target stream (aggregate, edition, root)
   FactPage page = 2;
@@ -518,9 +473,8 @@ message ReferenceBook {
 
 // region outcome
 // What the runtime did with one delivery of an accepted input, NEVER
-// persisted; answered beside the events (decision 14.105). To an ingester's
-// program it says whether a fact was taken in (IngestResponse).
-// docs/design/pipeline.md §8.
+// persisted; answered beside the events. To an ingester's program it says
+// whether a fact was taken in (IngestResponse).
 enum DeliveryOutcome {
   DELIVERY_OUTCOME_UNSPECIFIED = 0; // Not reported
   DELIVERY_OUTCOME_APPLIED = 1; // Business code ran for this delivery; the events are new
@@ -534,7 +488,7 @@ enum DeliveryOutcome {
 
 // region dead_letter
 // A dead letter: what a handler failed on, on the dead letter queue (DLQ) until
-// it is given again, or an operator throws it out. docs/design/dead-letters.md.
+// it is given again, or an operator throws it out.
 message AngzarrDeadLetter {
   int64 id = 1; // Names it, to put it back or throw it out
   string handler = 2; // The registered name of the handler that failed
@@ -543,8 +497,8 @@ message AngzarrDeadLetter {
     FeedFact fact = 4; // Of an ingester: the only copy
   }
   google.protobuf.Timestamp at = 5; // When it failed
-  // Why, never text (decision 14.37): the logic's own code if it gave one, else
-  // angzarr's. For messages to streams that were over, one for each such stream.
+  // Why, never text: the logic's own code if it gave one, else angzarr's. For
+  // messages to streams that were over, one for each such stream.
   DiagnosticList reasons = 6;
 }
 
@@ -556,12 +510,12 @@ message FeedFact {
 
 // One refusal of a command an event handler sent, and what caused it: the
 // trigger's book, the command as it was sent, and the refusal. What
-// HandleRefusal is handed (docs/design/policies.md §3).
+// HandleRefusal is handed.
 message RefusedCommand {
   // A book of the source stream holding the event that caused the command,
   // whole. Once that stream is deleted: holding its StreamDeleted instead,
   // the one event it still has, at its own sequence; the command's causation
-  // still names the event. docs/design/policies.md §3.
+  // still names the event.
   EventBook trigger = 1;
   // The refused command, as it was sent.
   CommandBook command = 2;
@@ -575,11 +529,9 @@ message RefusedCommand {
 // Component Descriptors - Self-description for topology discovery
 // ============================================================================
 
-// ComponentKind names a kind of component as a bare tag (a reason's
-// component_kind arg), derived from a descriptor's `kind` oneof (decision 14.78), one value per
-// arm. COMPONENT_KIND_UPCASTER is an upcaster's (decision 14.155):
-// part of its component, with no coordinator of its own. COMPONENT_KIND_REACTOR is decision 14.173's,
-// COMPONENT_KIND_INGESTER 14.224's. docs/design/component-descriptors.md §1.
+// ComponentKind names a kind of component as a bare tag (a reason's component_kind arg), derived
+// from a descriptor's `kind` oneof, one value per arm. COMPONENT_KIND_UPCASTER is an upcaster's:
+// part of its component, with no coordinator of its own.
 enum ComponentKind {
   COMPONENT_KIND_UNSPECIFIED = 0;
   COMPONENT_KIND_AGGREGATE = 1;
@@ -591,30 +543,25 @@ enum ComponentKind {
 }
 
 // Component self-description: the one component a business process is,
-// pulled by the coordinator through ComponentService.Describe
-// (docs/design/component-registration.md §3); held, it is the component's
-// registration (§4), and refused when a check fails (§6); never stored.
-// The component's upcaster answers the same Describe with the
-// upcaster arm, the rules it upcasts by (decision 14.155;
-// docs/design/upcasting.md §8). Checked by the coordinator only:
-// docs/design/component-descriptors.md.
+// pulled by the coordinator through ComponentService.Describe; held, it
+// is the component's registration, and refused when a check fails; never
+// stored. The component's upcaster answers the same Describe with the
+// upcaster arm, the rules it upcasts by. Checked by the coordinator only.
 message ComponentDescriptor {
   // The component's one name; an upcaster's, the name of the component it is
-  // part of (decision 14.155), as UpcasterDescriptor.component.
+  // part of, as UpcasterDescriptor.component.
   string name = 1;
   // The business binary's full version, baked in when it is built: the same
   // value the component reports on every answer. Required
   // (ANGZARR_REASON_MISSING_PROGRAM_VERSION).
-  // docs/design/component-descriptors.md §4.
   string program_version = 2;
-  // Which kind of component, and what that kind has (decision 14.78).
+  // Which kind of component, and what that kind has.
   oneof kind {
     AggregateDescriptor aggregate = 3;
     PolicyDescriptor policy = 4;
     ProjectorDescriptor projector = 5;
-    // COMPONENT_KIND_UPCASTER: an upcaster's, never a business
-    // process's; the rules it upcasts by, which the coordinator routes by
-    // (decision 14.155).
+    // COMPONENT_KIND_UPCASTER: an upcaster's, never a business process's;
+    // the rules it upcasts by, which the coordinator routes by.
     UpcasterDescriptor upcaster = 6;
     ReactorDescriptor reactor = 7;
     IngesterDescriptor ingester = 8;
@@ -624,24 +571,20 @@ message ComponentDescriptor {
 // An aggregate's descriptor.
 message AggregateDescriptor {
   // The aggregate of the stream it owns, copied from its declaration
-  // (AggregateDecl.aggregate). Required (decision 14.101).
+  // (AggregateDecl.aggregate). Required.
   string aggregate = 1;
   // Its state type (see StateDescriptor), as its declaration's Keeps names
-  // it. Unset: it is never snapshotted and answers with no state (decision
-  // 14.170).
+  // it. Unset: it is never snapshotted and answers with no state.
   StateDescriptor state = 2;
   // The commands that its declaration's Takes names: what the coordinator
-  // judges a stale command and checks an answer by (decisions 14.122,
-  // 14.124, 14.146).
+  // judges a stale command and checks an answer by.
   repeated CommandDescriptor commands = 3;
   // EVERY one of its events, each once: those that its commands and facts
   // emit, each with the events it commutes with, as their CommutesWith name
   // them (empty when none).
-  // docs/design/component-descriptors.md §3.
   repeated EventDescriptor events = 4;
   // The facts that its declaration's Takes names, those that any aggregate may
-  // take among them: what the coordinator checks a fact's answer
-  // by (decision 14.146).
+  // take among them: what the coordinator checks a fact's answer by.
   repeated FactDescriptor facts = 5;
 }
 
@@ -660,7 +603,7 @@ message FactDescriptor {
   string type_name = 1; // Fully-qualified name, no type URL prefix
   // Its emits, as CommandDescriptor.emits. For a fact that any aggregate may
   // take: the events that this aggregate declares for it, in a nested message
-  // of the fact's name. docs/design/component-options.md §7.
+  // of the fact's name.
   repeated string emits = 2;
 }
 
@@ -675,12 +618,10 @@ message EventDescriptor {
 // A policy's descriptor: its sources and what it sends.
 message PolicyDescriptor {
   // The one aggregate whose events it reacts to: derived by the generator from
-  // the events it names (docs/design/component-options.md §4). Empty is
-  // ANGZARR_REASON_NO_INPUT_AGGREGATE.
+  // the events it names. Empty is ANGZARR_REASON_NO_INPUT_AGGREGATE.
   repeated string input_aggregates = 1;
   // The commands and facts it may send, copied from its declaration's
-  // sends (decision 14.126); any other output is
-  // ANGZARR_REASON_UNDECLARED_OUTPUT.
+  // sends; any other output is ANGZARR_REASON_UNDECLARED_OUTPUT.
   repeated string sends = 2;
   // Those of its sends that any aggregate may take: facts whose type names no
   // events of its own. Filled by the generator; an author declares nothing.
@@ -692,32 +633,29 @@ message PolicyDescriptor {
 // A projector's descriptor: its sources.
 message ProjectorDescriptor {
   // The aggregates whose events it projects: derived by the generator from the
-  // events it names (docs/design/component-options.md §4). No wildcard
-  // aggregate (decision 14.53); empty is ANGZARR_REASON_NO_INPUT_AGGREGATE.
+  // events it names. No wildcard aggregate; empty is
+  // ANGZARR_REASON_NO_INPUT_AGGREGATE.
   repeated string input_aggregates = 1;
 }
 
-// A reactor's descriptor: an event handler that may do I/O (decision
-// 14.173; docs/design/reactors.md).
+// A reactor's descriptor: an event handler that may do I/O.
 message ReactorDescriptor {
   // The one aggregate whose events wake it: derived by the generator from the
-  // events it names (docs/design/component-options.md §4). Empty is
-  // ANGZARR_REASON_NO_INPUT_AGGREGATE.
+  // events it names. Empty is ANGZARR_REASON_NO_INPUT_AGGREGATE.
   repeated string input_aggregates = 1;
   // As PolicyDescriptor.sends: the commands and facts it may send,
   // to the aggregates their declarations name.
   repeated string sends = 2;
   // Whether it declared every effect idempotent, copied from its
   // declaration (ReactorDecl.idempotent): set, its coordinator answers
-  // DELIVER in ReactorService.Verdict's place and never calls it
-  // (docs/design/reactors.md §3).
+  // DELIVER in ReactorService.Verdict's place and never calls it.
   bool idempotent = 3;
   // As PolicyDescriptor.shared_facts.
   repeated string shared_facts = 4;
 }
 
-// An ingester's descriptor: what it records (decision 14.224;
-// docs/design/ingesters.md). It has no sources: an outside feed wakes it.
+// An ingester's descriptor: what it records. It has no sources: an
+// outside feed wakes it.
 message IngesterDescriptor {
   // The facts it may record, copied from its declaration's sends: facts
   // only; any other output is ANGZARR_REASON_UNDECLARED_OUTPUT.
@@ -726,30 +664,28 @@ message IngesterDescriptor {
 
 // An aggregate's state message, as the business-blind coordinator needs it:
 // its type, which the snapshot rule checks. Nothing of its schema. Present
-// only for an aggregate that declares a state (decision 14.170).
+// only for an aggregate that declares a state.
 message StateDescriptor {
   // The state message's fully-qualified name ("examples.v1.TableState",
-  // no type URL prefix; decision 14.101).
+  // no type URL prefix).
   string type_name = 1;
 }
 
-// An upcaster's descriptor: what it upcasts, for which component
-// (decision 14.155): each rule states the type it casts FROM and the one type
-// it casts TO, so the coordinator calls the upcaster only for a page or
-// input whose type is a declared from_type, and every other page skips the
-// call entirely (the owner: "so coordinator only uses it when it's
-// valuable"). Built by what serves the upcaster from the rules
-// registered with it, never written by business code. The coordinator
-// checks it against its component's registered descriptor, sends the
-// upcaster only payloads whose type a rule takes, and holds each answer to
-// the type its rule produces: docs/design/upcasting.md §8.
+// An upcaster's descriptor: what it upcasts, for which component: each rule
+// states the type it casts FROM and the one type it casts TO, so the
+// coordinator calls the upcaster only for a page or input whose type is a
+// declared from_type, and every other page skips the call entirely. Built by
+// what serves the upcaster from the rules registered with it, never written
+// by business code. The coordinator checks it against its component's
+// registered descriptor, sends the upcaster only payloads whose type a rule
+// takes, and holds each answer to the type its rule produces.
 message UpcasterDescriptor {
   // The registered name of the component it belongs to: the aggregate whose
   // streams, commands and facts it upcasts. Required; none, or another, is
   // ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT.
   string component = 1;
   // Its rules, one per type it takes. Type identity is a fully-qualified
-  // name, never a type URL (decision 14.101).
+  // name, never a type URL.
   repeated UpcastRule rules = 2;
 }
 
@@ -772,11 +708,10 @@ message UpcastRule {
 // ============================================================================
 
 // region readiness
-// One condition of an event handler's readiness (decisions
-// 14.159, 14.166 and 14.197; docs/design/bus-interface.md §2.3). A component
-// reports the set of those that hold, the same in every configuration; an empty
-// set is no condition. No condition says a handler is caught up: an operator has
-// it caught up instead (ReadinessAdminService.CatchUp; decision 14.166).
+// One condition of an event handler's readiness. A component reports the set of
+// those that hold, the same in every configuration; an empty set is no
+// condition. No condition says a handler is caught up: an operator has it caught
+// up instead (ReadinessAdminService.CatchUp).
 enum ReadinessCondition {
   READINESS_CONDITION_UNSPECIFIED = 0;
   // It is suspended, by an operator at one stream or a whole aggregate it
@@ -794,10 +729,9 @@ enum ReadinessCondition {
 
 // One component's second status, beside grpc.health.v1, whose SERVING it
 // leaves unchanged: a component is SERVING whatever its conditions, and
-// none of them drains the runtime (decisions 14.159 and 14.164;
-// docs/design/bus-interface.md §2.3). An aggregate's
-// conditions are empty. What it failed on is on the DLQ
-// (DeadLetterQueueService). Never stored.
+// none of them drains the runtime. An aggregate's conditions are empty.
+// What it failed on is on the DLQ (DeadLetterQueueService). Never
+// stored.
 message ComponentReadiness {
   string component = 1; // The component's registered name
   ComponentKind component_kind = 2; // Its kind
@@ -809,11 +743,10 @@ message ComponentReadiness {
   repeated Suspension suspensions = 4;
 }
 
-// One condition of a runtime's own readiness, the process's rather than a
-// component's (docs/design/health.md §3): an angzarr-embedded application, a
-// distributed coordinator, a child. A condition of a store never makes the
-// runtime not ready; RUNTIME_CONDITION_STORE_LOST and
-// RUNTIME_CONDITION_WRITER_WEDGED, which a restart mends, make its liveness, grpc.health service "angzarr-liveness", NOT_SERVING.
+// One condition of a runtime's own readiness, the process's rather than a component's: an
+// angzarr-embedded application, a distributed coordinator, a child. A condition of a store never
+// makes the runtime not ready; RUNTIME_CONDITION_STORE_LOST and RUNTIME_CONDITION_WRITER_WEDGED,
+// which a restart mends, make its liveness, grpc.health service "angzarr-liveness", NOT_SERVING.
 enum RuntimeCondition {
   RUNTIME_CONDITION_UNSPECIFIED = 0;
   // Bound, and not yet started. A start searches no stream for what a handler
@@ -822,10 +755,10 @@ enum RuntimeCondition {
   // Its shutdown has begun.
   RUNTIME_CONDITION_STOPPING = 2;
   // A write failed because the store cannot be written: it is full, away,
-  // read-only, or its medium failed (docs/design/health.md §4). Waiting work
-  // is tried again with growing pauses, and the first write that lands ends
-  // it. Never set by lock contention. While it holds, handlers that keep
-  // their records there are given nothing new.
+  // read-only, or its medium failed. Waiting work is tried again with
+  // growing pauses, and the first write that lands ends it. Never set by
+  // lock contention. While it holds, handlers that keep their records there
+  // are given nothing new.
   RUNTIME_CONDITION_UNWRITABLE = 3;
   // A read failed for the store's medium, and no read has succeeded since.
   RUNTIME_CONDITION_STORE_UNREADABLE = 4;
@@ -835,7 +768,7 @@ enum RuntimeCondition {
   RUNTIME_CONDITION_STORE_DAMAGED = 5;
   // Another process holds a store's write lock past the wedge bound.
   // Judged per named store; a failure per locked store names it
-  // (RuntimeFailure.store; docs/design/health.md §4).
+  // (RuntimeFailure.store).
   RUNTIME_CONDITION_STORE_LOCKED = 6;
   // Liveness: the store's connection is lost for good, or must be
   // reopened (the file moved, an fsync failed); only a restart mends it.
@@ -843,13 +776,11 @@ enum RuntimeCondition {
   // Liveness: a write of this process has held a store's write lock past
   // the wedge bound. Watched per named store from its first open, a store
   // opened lazily included; a failure per wedged store names it
-  // (RuntimeFailure.store; docs/design/health.md §4).
+  // (RuntimeFailure.store).
   RUNTIME_CONDITION_WRITER_WEDGED = 8;
-  // A component's descriptor is not held (docs/design/component-registration.md
-  // §5 to §8).
+  // A component's descriptor is not held.
   RUNTIME_CONDITION_UNREGISTERED = 9;
-  // A configured upcaster is unreachable, or its descriptor not
-  // held (docs/design/upcasting.md §5 and §8).
+  // A configured upcaster is unreachable, or its descriptor not held.
   RUNTIME_CONDITION_UPCASTER_UNAVAILABLE = 10;
 }
 
@@ -866,9 +797,9 @@ message RuntimeFailure {
   string store = 3;
 }
 
-// A runtime's own readiness, beside its components' ComponentReadiness
-// (docs/design/health.md §3). What its grpc.health services answer follows
-// from the conditions (docs/design/health.md §1). Never stored.
+// A runtime's own readiness, beside its components' ComponentReadiness.
+// What its grpc.health services answer follows from the conditions. Never
+// stored.
 message RuntimeReadiness {
   // The conditions that hold, each at most once, in any order; empty is
   // none. Never RUNTIME_CONDITION_UNSPECIFIED.
@@ -878,19 +809,18 @@ message RuntimeReadiness {
   repeated RuntimeFailure failures = 2;
 }
 
-// A suspension of one event handler: an operator's, at one stream or a whole
-// aggregate, or angzarr's own, of one whole handler that too many failures
-// have stopped (docs/design/bus-interface.md §6.1), as SuspensionAdminService answers it (decision 14.167). Kept as the
-// runtime's operational state, never an aggregate's event (decision
-// 14.165).
+// A suspension of one event handler: an operator's, at one stream or a whole aggregate, or
+// angzarr's own, of one whole handler that too many failures have stopped, as
+// SuspensionAdminService answers it. Kept as the runtime's operational state, never an aggregate's
+// event.
 message Suspension {
   // The event handler suspended, by its registered name.
   string component = 1;
   // The aggregate suspended whole; set only when `stream` is unset. With
   // neither, the whole handler is suspended, which only angzarr does.
   string aggregate = 2;
-  // The stream suspended, in its edition (unset: main) (decision 14.180);
-  // unset: the whole `aggregate`, or the whole handler.
+  // The stream suspended, in its edition (unset: main); unset: the whole
+  // `aggregate`, or the whole handler.
   Cover stream = 3;
   // When it was put in place.
   google.protobuf.Timestamp since = 4;

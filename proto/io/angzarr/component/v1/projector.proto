@@ -12,14 +12,14 @@ option ruby_package = "Angzarr::Component";
 
 // ProjectorService: a projector's business logic, projecting events to read
 // models, or publishing them outside. Per-stream delivery, positions marked only
-// after an affirmative answer (decision 14.123): docs/design/projectors.md.
+// after an affirmative answer.
 //
 // Each call is one gRPC stream for one delivery, of one event stream: its cover,
 // then the events that the projector missed, then the one that came. Each event is
-// answered before the next is sent: docs/design/handler-contract.md §9.1.
+// answered before the next is sent.
 service ProjectorService {
   // Project the events of one delivery, one after another: the projector answers
-  // each with what to publish, or nothing (docs/design/projectors.md §1).
+  // each with what to publish, or nothing.
   rpc Project(stream ProjectRequest) returns (stream ProjectResponse);
 }
 
@@ -36,15 +36,14 @@ message ProjectRequest {
 }
 
 // What Project answers to one event: it is handled, and this is published. A
-// projector that fails on the event closes the call with a status instead
-// (docs/design/projectors.md §6).
+// projector that fails on the event closes the call with a status instead.
 message ProjectResponse {
   // The event that this answers, by its own sequence: the one sent last. Filled
   // by the client library.
   io.angzarr.v1.Sequence sequence = 1;
   // Messages for the outside: the coordinator hands them to the publisher that
   // the platform supplies. Of an io.cloudevents.v1.CloudEvent it fills in the
-  // attributes left empty (docs/design/cloudevents.md).
+  // attributes left empty.
   repeated google.protobuf.Any publish = 2;
   // Of every business message in `publish`: one answer is written in one format.
   // A CloudEvent there is always protobuf.

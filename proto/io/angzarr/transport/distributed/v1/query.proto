@@ -12,18 +12,16 @@ option java_package = "io.angzarr.transport.distributed";
 option ruby_package = "Angzarr::Transport::Distributed";
 
 // EventQueryService: the read-only query interface for retrieving events,
-// served by a coordinator for its own aggregate, or standalone (decision
-// 14.51); a standalone server, which reads a store with no aggregate behind
-// it, is not built now. Snapshots, upcasting and editions on query:
-// docs/design/queries-and-subscriptions.md §1.
+// served by a coordinator for its own aggregate, or standalone; a
+// standalone server, which reads a store with no aggregate behind it, is
+// not built now.
 service EventQueryService {
   // Get a single EventBook (unary) - use for explicit queries with gRPC tooling
   rpc GetEventBook(Query) returns (io.angzarr.v1.EventBook) {
     option (google.api.http) = {get: "/v1/query/{cover.aggregate}/events"};
   }
   // Stream EventBooks matching query - use for bulk retrieval (SSE). An answer
-  // that ends OK with no page: nothing is selected
-  // (docs/design/queries-and-subscriptions.md §2).
+  // that ends OK with no page: nothing is selected.
   rpc GetEvents(Query) returns (stream io.angzarr.v1.EventBook) {
     option (google.api.http) = {get: "/v1/query/{cover.aggregate}/events/stream"};
   }
@@ -31,23 +29,22 @@ service EventQueryService {
   // stream's Cover and its last sequence) per stream, in the store's order,
   // answered without reading events: its cost is per stream, never per
   // event. A caller not allowed to list is refused PERMISSION_DENIED, never
-  // answered an empty list. docs/design/queries-and-subscriptions.md §1.
+  // answered an empty list.
   rpc ListStreams(ListStreamsRequest) returns (stream StreamHead) {
     option (google.api.http) = {get: "/v1/query/streams"};
   }
-  // Live events: EventStreamService.Subscribe
-  // (docs/design/queries-and-subscriptions.md §4).
+  // Live events: EventStreamService.Subscribe.
 }
 
 // region query_types
 // The query messages: the distributed transport's, with the service that
-// takes them (decision 14.64).
+// takes them.
 
 // A range of sequences, from lower (inclusive).
 message SequenceRange {
   io.angzarr.v1.Sequence lower = 1;
-  // If not set, query to latest. Only a query without it tells "nothing yet"
-  // from "deleted" by what it answers (docs/design/queries-and-subscriptions.md §2).
+  // If not set, query to latest. Only a query without it tells "nothing yet" from
+  // "deleted" by what it answers.
   io.angzarr.v1.Sequence upper = 2;
 }
 
@@ -57,7 +54,7 @@ message SequenceSet {
 }
 
 // Temporal query: a stream's events up to a point in history, by sequence or by
-// recorded time. docs/design/queries-and-subscriptions.md §3.
+// recorded time.
 message TemporalQuery {
   oneof point_in_time {
     google.protobuf.Timestamp as_of_time = 1; // The prefix of events with EventMeta.recorded_at <= this
@@ -67,7 +64,6 @@ message TemporalQuery {
 
 // Selects events of one stream, on cover.edition's timeline: cover.aggregate
 // and cover.root are required. The selection, when set, says which of them.
-// docs/design/queries-and-subscriptions.md §2.
 message Query {
   io.angzarr.v1.Cover cover = 1;
   oneof selection {
@@ -78,14 +74,14 @@ message Query {
   }
 }
 
-// What ListStreams lists (decision 14.128).
+// What ListStreams lists.
 message ListStreamsRequest {
   // Only this aggregate's streams; unset lists every aggregate's.
   optional string aggregate = 1;
 }
 
-// One stream as ListStreams answers it: its identity and its last sequence
-// (decision 14.166).
+// One stream as ListStreams answers it: its identity and its last
+// sequence.
 message StreamHead {
   io.angzarr.v1.Cover cover = 1;
   // The sequence of its last event; an ended stream's, that of its end. A

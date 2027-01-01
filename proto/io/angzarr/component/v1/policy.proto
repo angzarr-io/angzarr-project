@@ -11,29 +11,25 @@ option java_package = "io.angzarr.component";
 option ruby_package = "Angzarr::Component";
 
 // PolicyService: a policy's business logic, the one service its business
-// process serves for it. One event-handler interface (decision 14.118):
-// React to the events of one stream, and HandleRefusal to one refusal of a
-// command it sent (decision 14.196). docs/design/policies.md.
+// process serves for it. One event-handler interface: React to the events
+// of one stream, and HandleRefusal to one refusal of a command it sent.
 //
 // A call of React is one gRPC stream for one delivery, of one event stream: its
 // cover, then the events that the policy missed, then the one that came. Each
-// event is answered before the next is sent: docs/design/handler-contract.md §9.1.
-// A call of HandleRefusal is one stream for one refusal: one message,
-// and the coordinator closes its side; then the answer. One that ends before the
-// answer was not handled: docs/design/handler-contract.md §9.
+// event is answered before the next is sent. A call of HandleRefusal is one stream
+// for one refusal: one message, and the coordinator closes its side; then the
+// answer. One that ends before the answer was not handled.
 service PolicyService {
   // React to the events of one delivery, one after another: the policy answers
   // each with the commands and facts for its destination.
-  // docs/design/policies.md §1 and §6.
   rpc React(stream ReactRequest) returns (stream ReactResponse);
 
   // Handle one refusal of the policy's command: one fact for the stream whose
   // event caused the command, or none.
-  // docs/design/policies.md §3.
   rpc HandleRefusal(stream io.angzarr.v1.RefusedCommand) returns (HandleRefusalResponse);
 }
 
-// One part of what React is handed (docs/design/event-receivers.md §2.1).
+// One part of what React is handed.
 message ReactRequest {
   oneof part {
     // The stream that every event of this call is of: once, and first.
@@ -47,7 +43,7 @@ message ReactRequest {
 
 // What React answers to one event: the outputs, in the order business code
 // returned them; empty does nothing. A policy that fails on the event closes the
-// call with a status instead (docs/design/policies.md §4).
+// call with a status instead.
 message ReactResponse {
   // The event that this answers, by its own sequence: the one sent last. Filled
   // by the client library.
@@ -55,43 +51,39 @@ message ReactResponse {
   repeated Output outputs = 2;
 }
 
-// What HandleRefusal answers, a policy's and a reactor's alike (decision
-// 14.196): its compensation.
+// What HandleRefusal answers, a policy's and a reactor's alike: its
+// compensation.
 message HandleRefusalResponse {
   // One fact for the stream whose event caused the refused command; absent:
   // none. The coordinator addresses it. A payload that is no fact of that
   // aggregate, or that the handler's sends do not list, is the handler's bug.
-  // docs/design/policies.md §3.
   google.protobuf.Any compensation = 1;
   io.angzarr.v1.Serialization serialization = 2; // Of `compensation`
 }
 
-// One command or fact an event handler sends, a policy or a reactor: the
-// destination stream as a Cover, the payload in the arm of its kind, and the event that
-// caused it. Everything else is the coordinator's (docs/design/policies.md
-// §2 and §6; decision 14.179).
+// One command or fact an event handler sends, a policy or a reactor: the destination
+// stream as a Cover, the payload in the arm of its kind, and the event that caused it.
+// Everything else is the coordinator's.
 message Output {
-  // The destination stream. Its root is business code's: required, 16
-  // bytes (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT, the Cover lacking a
-  // root). Its edition and aggregate are the coordinator's: it stamps the
-  // trigger's edition, and the aggregate the payload type's declaration
-  // names whenever its process has one, replacing whatever is set here.
-  // Where it has none (a type of an aggregate
-  // another process holds) this aggregate is used, and the coordinator that
-  // receives the output accepts or refuses it (decision 14.187). A delete (an
-  // io.angzarr.v1.DeleteStreamRequest in the command arm) goes to the stream
-  // that the request names; a cover that is set and names another is the
-  // handler's error, and so is a delete whose request states a sequence or
-  // names handlers to wait for (docs/design/bus-interface.md §7.1).
+  // The destination stream. Its root is business code's: required, 16 bytes
+  // (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT, the Cover lacking a root). Its
+  // edition and aggregate are the coordinator's: it stamps the trigger's
+  // edition, and the aggregate the payload type's declaration names whenever
+  // its process has one, replacing whatever is set here. Where it has none (a
+  // type of an aggregate another process holds) this aggregate is used, and
+  // the coordinator that receives the output accepts or refuses it. A delete
+  // (an io.angzarr.v1.DeleteStreamRequest in the command arm) goes to the
+  // stream that the request names; a cover that is set and names another is
+  // the handler's error, and so is a delete whose request states a sequence
+  // or names handlers to wait for.
   io.angzarr.v1.Cover cover = 1;
   oneof body {
     google.protobuf.Any command = 2;
     google.protobuf.Any fact = 3;
   }
   // The handed event that caused it, by its sequence: what its produced
-  // provenance names, and what its derived id names
-  // (docs/design/identity-and-streams.md §3.2). Required, and the event that is
-  // being answered: anything else is the handler's error.
+  // provenance names, and what its derived id names. Required, and the event
+  // that is being answered: anything else is the handler's error.
   io.angzarr.v1.Sequence cause = 4;
   io.angzarr.v1.Serialization serialization = 5; // Of the command or fact
 }

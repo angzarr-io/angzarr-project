@@ -11,42 +11,39 @@ option java_multiple_files = true;
 option java_package = "io.angzarr.component";
 option ruby_package = "Angzarr::Component";
 
-// CommandHandlerService: the business logic of one aggregate, the
-// one service its business process serves for it, called by its
-// coordinator. Two verbs (decision 14.121): Handle for commands, Record for
-// facts. A business answer is an OK answer; a status means there is no
-// business answer (decision 14.124). docs/design/handler-contract.md.
+// CommandHandlerService: the business logic of one aggregate, the one
+// service its business process serves for it, called by its coordinator.
+// Two verbs: Handle for commands, Record for facts. A business answer is an
+// OK answer; a status means there is no business answer.
 //
 // Each call is one stream for one input: the history, one event in a message,
 // then the input, and the coordinator closes its side; then the answer. One
-// that ends before the answer was not handled, and a history that
-// breaks off is discarded whole: docs/design/handler-contract.md §9.
+// that ends before the answer was not handled, and a history that breaks off
+// is discarded whole.
 service CommandHandlerService {
-  // Decide one command: accepted (its events and the state) or refused
-  // (a typed refusal of the command's refuses). docs/design/handler-contract.md §3.
+  // Decide one command: accepted (its events and the state) or refused (a typed
+  // refusal of the command's refuses).
   rpc Handle(stream HandleRequest) returns (HandleResponse);
   // Record one fact: accepted only; a fact cannot be refused.
-  // docs/design/handler-contract.md §3.
   rpc Record(stream RecordRequest) returns (RecordResponse);
 }
 
 // One part of what Handle is handed: a command and the stream it addresses,
-// after the coordinator's pipeline (docs/design/handler-contract.md §4). The
-// parts come in the order of the fields below, and the command, once and last,
-// says that the history before it is whole.
+// after the coordinator's pipeline. The parts come in the order of the fields
+// below, and the command, once and last, says that the history before it is
+// whole.
 message HandleRequest {
   oneof part {
-    // The starting state, if a valid one is offered: at most once, and first
-    // (docs/design/snapshots.md §3).
+    // The starting state, if a valid one is offered: at most once, and
+    // first.
     io.angzarr.v1.Snapshot snapshot = 1;
     // One event of the history: every one after the snapshot, or from the
-    // first, in sequence order, up to the head
-    // (docs/design/handler-contract.md §5).
+    // first, in sequence order, up to the head.
     io.angzarr.v1.EventPage event = 2;
     // For an AGGREGATE_HANDLES command only: one of the stream's events after
-    // its expected sequence, which the handler must resolve (decision
-    // 14.122), in sequence order. None at the head. Sent beside `event`, since
-    // the snapshot may cover it. docs/design/pipeline.md §5.
+    // its expected sequence, which the handler must resolve, in sequence
+    // order. None at the head. Sent beside `event`, since the snapshot may
+    // cover it.
     io.angzarr.v1.EventPage window = 3;
     CommandToDecide command = 4;
   }
@@ -58,7 +55,7 @@ message CommandToDecide {
   // history's too, and its page, with its provenance.
   io.angzarr.v1.CommandBook command = 1;
   // When the input was accepted: stamped by the runtime that accepted it
-  // before the handler runs, never by the caller (decision 14.37).
+  // before the handler runs, never by the caller.
   google.protobuf.Timestamp recorded_at = 2;
 }
 
@@ -66,13 +63,12 @@ message CommandToDecide {
 message HandleResponse {
   oneof answer {
     Accepted accepted = 1;
-    // The typed refusal, packed: one of the command's refuses types
-    // (decision 14.124).
+    // The typed refusal, packed: one of the command's refuses types.
     google.protobuf.Any refused = 2;
   }
   // The full version of the business binary that answered; the value the
   // component registered (ComponentDescriptor.program_version). Filled by the
-  // client library. docs/design/handler-contract.md §7.
+  // client library.
   string program_version = 3;
   // Of every business message in this answer, its events, its state or its
   // refusal: one answer is written in one format. Filled by the client library.
@@ -104,13 +100,12 @@ message RecordResponse {
 
 // An accepted input: what business code decided, which is events only. What
 // follows from them is sent by the policies and reactors that follow the
-// stream (docs/design/policies.md, reactors.md).
+// stream.
 message Accepted {
-  // The events, payloads only, in order: empty, one or many. How they are
-  // wrapped: docs/design/handler-contract.md §7. The last may be the
-  // terminal meta-event io.angzarr.v1.StreamEnded, business code's
+  // The events, payloads only, in order: empty, one or many. The last may
+  // be the terminal meta-event io.angzarr.v1.StreamEnded, business code's
   // decision to end its own stream; an event after it is
-  // ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST (decision 14.177).
+  // ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST.
   repeated google.protobuf.Any events = 1;
   // The state with the events folded in, filled by the client library for
   // a component that declares a state; unset for one that declares none.

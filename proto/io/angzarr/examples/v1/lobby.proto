@@ -15,9 +15,7 @@ option ruby_package = "Angzarr::Examples";
 //
 // A person's preferred seat and favourite tables, rooted at their player
 // root. Edited from settings screens that send the expected sequence they
-// showed, so it is the example of the conflict modes (decision 14.122;
-// docs/guide/state-and-conflicts.md §5;
-// features/example/blackjack-framework/conflict_modes.feature).
+// showed, so it is the example of the conflict modes.
 
 // -----------------------------------------------------------------------------
 // Commands — from a person's settings screen

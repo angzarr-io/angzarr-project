@@ -13,11 +13,9 @@ option ruby_package = "Angzarr::Component";
 // process is. Served by every business process beside its kind service (by
 // the client library's component host, never business code); the
 // coordinator pulls the descriptor and validates it. One coordinator, one
-// component, one business process; registration, refusal, failure and
-// readiness: docs/design/component-registration.md. A component's upcaster
-// serves it too, beside UpcasterService, answering the upcaster
-// arm: the rules the coordinator routes by (decision 14.155;
-// docs/design/upcasting.md §8).
+// component, one business process. A component's upcaster serves it too,
+// beside UpcasterService, answering the upcaster arm: the rules the
+// coordinator routes by.
 service ComponentService {
   // Describe the one component this business process is; an upcaster, the
   // upcaster of its component it is.

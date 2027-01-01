@@ -11,10 +11,9 @@ option java_multiple_files = true;
 option java_package = "io.angzarr.transport.distributed";
 option ruby_package = "Angzarr::Transport::Distributed";
 
-// The distributed coordinator's input RPCs: one per mode (decision 14.121).
-// Commands: Handle and HandleSync; facts: Record and RecordSync. Every
-// sender is answered after its message was recorded or refused. Each accepts either provenance; who may claim `produced` is
-// the deployment's to enforce. docs/design/command-handling.md §10.
+// The distributed coordinator's input RPCs: one per mode. Commands: Handle and HandleSync; facts:
+// Record and RecordSync. Every sender is answered after its message was recorded or refused. Each
+// accepts either provenance; who may claim `produced` is the deployment's to enforce.
 service CommandHandlerCoordinatorService {
   // DECISION: decide one command and answer accepted or refused.
   rpc Handle(io.angzarr.v1.CommandBook) returns (CommandResult) {
@@ -65,8 +64,7 @@ message RecordSyncRequest {
   repeated string handlers = 2;
 }
 
-// What Handle answers: the business's answer, OK (decision 14.124). Never
-// persisted.
+// What Handle answers: the business's answer, OK. Never persisted.
 message CommandResult {
   oneof answer {
     Accepted accepted = 1;

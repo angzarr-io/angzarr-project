@@ -1,6 +1,5 @@
 // What an ingester's coordinator offers to the ingester's own program: to be
-// told where a feed stands, and to hand in facts. [proposed]
-// docs/design/ingesters.md.
+// told where a feed stands, and to hand in facts.
 
 syntax = "proto3";
 

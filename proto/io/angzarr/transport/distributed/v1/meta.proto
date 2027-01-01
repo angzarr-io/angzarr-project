@@ -16,9 +16,9 @@ option ruby_package = "Angzarr::Transport::Distributed";
 // StreamAdminService: ends one stream, and deletes one.
 service StreamAdminService {
   // End one stream: append one StreamEnded at its next sequence, every
-  // event kept (decision 14.177). Answers the StreamEnded's EventRef, the
-  // existing one when the stream had already ended, and the result of each
-  // handler the request names.
+  // event kept. Answers the StreamEnded's EventRef, the existing one when
+  // the stream had already ended, and the result of each handler the
+  // request names.
   rpc EndStream(EndStreamRequest) returns (EndStreamResponse) {
     option (google.api.http) = {
       post: "/v1/admin/streams:end"

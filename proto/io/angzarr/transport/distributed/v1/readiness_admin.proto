@@ -1,10 +1,7 @@
-// Readiness admin service: lists and gets the second status of
-// the components a runtime runs, core's ComponentReadiness (decision
-// 14.162), and gets the runtime's own, core's RuntimeReadiness
-// (decision 14.164; the messages are core's, the RPCs the transport's,
-// decision 14.64). It also catches a receiver up on request (decision
-// 14.166). Failures and their keys, and paging:
-// docs/design/readiness-admin.md.
+// Readiness admin service: lists and gets the second status of the
+// components a runtime runs, core's ComponentReadiness, and gets the
+// runtime's own, core's RuntimeReadiness (the messages are core's, the
+// RPCs the transport's). It also catches a receiver up on request.
 
 syntax = "proto3";
 
@@ -24,8 +21,7 @@ option ruby_package = "Angzarr::Transport::Distributed";
 message ListComponentReadinessRequest {
   // AIP-158 pagination: 0 is the server's default, values above the
   // server cap are clamped; a page token that does not parse is
-  // INVALID_ARGUMENT ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID
-  // (docs/design/readiness-admin.md §2).
+  // INVALID_ARGUMENT ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID.
   int32 page_size = 1;
   string page_token = 2;
 }
@@ -47,13 +43,12 @@ message GetComponentReadinessRequest {
 
 // ----- GetRuntimeReadiness ----------------------------------------------
 
-// The runtime's own readiness; it takes nothing (docs/design/readiness-admin.md §4).
+// The runtime's own readiness; it takes nothing.
 message GetRuntimeReadinessRequest {}
 
 // ----- CatchUp ----------------------------------------------------------
 
-// What to catch the receiver (by its registered name) up on
-// (docs/design/readiness-admin.md §5).
+// What to catch the receiver (by its registered name) up on.
 message CatchUpRequest {
   string component = 1;
   oneof scope {
@@ -125,15 +120,15 @@ service ReadinessAdminService {
   }
 
   // The runtime's own readiness: the process's conditions, beside its
-  // components' (decision 14.164).
+  // components'.
   rpc GetRuntimeReadiness(GetRuntimeReadinessRequest) returns (io.angzarr.v1.RuntimeReadiness) {
     option (google.api.http) = {get: "/v1/admin/runtime-readiness"};
   }
 
   // Catches the receiver up, only when asked: one stream, or every stream
-  // behind, each read from the receiver's position and handed in order as
-  // an arriving event's catch-up hands it; one answer per stream as it ends.
-  // angzarr sets no time limit on it (docs/design/readiness-admin.md §5).
+  // behind, each read from the receiver's position and handed in order as an
+  // arriving event's catch-up hands it; one answer per stream as it ends.
+  // angzarr sets no time limit on it.
   rpc CatchUp(CatchUpRequest) returns (stream StreamCatchUp) {
     option (google.api.http) = {
       post: "/v1/admin/readiness/{component}:catch-up"

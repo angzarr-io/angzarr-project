@@ -11,56 +11,51 @@ option java_package = "io.angzarr.component";
 option ruby_package = "Angzarr::Component";
 
 // ReactorService: a reactor's business logic, the one service its business
-// process serves for it (decision 14.173; docs/design/reactors.md). A reactor
-// is an event handler that may do I/O: woken by angzarr events, delivered at
-// least once, it runs an effect outside angzarr and answers commands and facts,
-// which its coordinator sends keyed by their reaction ids. Before every effect
-// the coordinator asks Verdict; a reactor declared idempotent
-// (ReactorDecl.idempotent) serves no Verdict, and its coordinator answers
-// DELIVER in Verdict's place, with no call.
+// process serves for it. A reactor is an event handler that may do I/O: woken
+// by angzarr events, delivered at least once, it runs an effect outside angzarr
+// and answers commands and facts, which its coordinator sends keyed by their
+// reaction ids. Before every effect the coordinator asks Verdict; a reactor
+// declared idempotent (ReactorDecl.idempotent) serves no Verdict, and its
+// coordinator answers DELIVER in Verdict's place, with no call.
 //
 // Each call is one stream for one thing asked or handled: one message, and the
 // coordinator closes its side; then the answer. One that ends before the
-// answer was not handled: docs/design/handler-contract.md §9.
+// answer was not handled.
 service ReactorService {
   // Whether the effect for a trigger (or a refusal) is to run: DELIVER or SKIP.
   // Called before every React and HandleRefusal of a reactor not declared
   // idempotent; never called for one declared idempotent.
-  // docs/design/reactors.md §3.
   rpc Verdict(stream VerdictRequest) returns (VerdictResponse);
 
   // Run the effect for one trigger, a book of one event, answering the commands and
-  // facts it feeds back, each naming its cause in the book. Called only
-  // after a DELIVER verdict. docs/design/reactors.md §2 and §4.
+  // facts it feeds back, each naming its cause in the book. Called only after a
+  // DELIVER verdict.
   rpc React(stream ReactorTrigger) returns (ReactorResponse);
 
   // Run the effect for one refusal of a command the reactor sent. Called
-  // only after a DELIVER verdict. docs/design/reactors.md §5.
+  // only after a DELIVER verdict.
   rpc HandleRefusal(stream ReactorRefusal) returns (HandleRefusalResponse);
 }
 
-// One trigger as a reactor is handed it: a book that holds one
-// event of the source stream, and the event's stable key, which the effect
-// may pass to an outside system as its idempotency key.
-// docs/design/reactors.md §2.
+// One trigger as a reactor is handed it: a book that holds one event of
+// the source stream, and the event's stable key, which the effect may pass
+// to an outside system as its idempotency key.
 message ReactorTrigger {
   io.angzarr.v1.EventBook trigger = 1;
   // The event's key: UUIDv5 of (the event's stream, sequence, the reactor's
-  // name), docs/design/identity-and-streams.md §3.2's name with no index
-  // netstring. The same for every delivery of the event to this reactor.
+  // name), named as a reaction's id is, with no index netstring. The same
+  // for every delivery of the event to this reactor.
   io.angzarr.v1.UUID key = 2;
 }
 
 // One refusal as a reactor is handed it: the refusal of a command it sent,
-// and the refusal's stable key, as ReactorTrigger.key's for a refusal:
-// docs/design/identity-and-streams.md §3.3's name with no index netstring.
+// and the refusal's stable key, as ReactorTrigger.key's for a refusal.
 message ReactorRefusal {
   io.angzarr.v1.RefusedCommand refusal = 1;
   io.angzarr.v1.UUID key = 2;
 }
 
-// What React answers: the commands and facts the effect feeds back
-// (docs/design/reactors.md §4).
+// What React answers: the commands and facts the effect feeds back.
 message ReactorResponse {
   repeated Output outputs = 1;
 }
@@ -74,23 +69,21 @@ message VerdictRequest {
   }
 }
 
-// What Verdict answers. docs/design/reactors.md §3.
+// What Verdict answers.
 message VerdictResponse {
   // The verdict on the one event, or the one refusal. Unspecified, it is the
   // reactor's bug (ANGZARR_REASON_REACTOR_VERDICT_INVALID).
   ReactorVerdict verdict = 1;
-  // With a SKIP only: the outputs the verdict finds for the applied effect, sent
-  // under their usual reaction ids. They may differ from those the effect first
-  // fed back; whatever is already recorded is answered DUPLICATE (decision
-  // 14.173 Q6). On a refusal: one compensation and no more. With a DELIVER they are the reactor's bug
-  // (ANGZARR_REASON_REACTOR_VERDICT_INVALID).
+  // With a SKIP only: the outputs the verdict finds for the applied effect, sent under their usual
+  // reaction ids. They may differ from those the effect first fed back; whatever is already
+  // recorded is answered DUPLICATE. On a refusal: one compensation and no more. With a DELIVER they
+  // are the reactor's bug (ANGZARR_REASON_REACTOR_VERDICT_INVALID).
   repeated Output outputs = 2;
 }
 
 // A reactor's verdict on a trigger: two values, no third. "Cannot tell" is
 // the author's choice between them; a Verdict that fails (the outside
 // system unreachable) is handled as any failure.
-// docs/design/reactors.md §3.
 enum ReactorVerdict {
   // Never a verdict: answered, it is the reactor's bug.
   REACTOR_VERDICT_UNSPECIFIED = 0;

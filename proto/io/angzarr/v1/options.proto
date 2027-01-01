@@ -37,8 +37,7 @@ option ruby_package = "Angzarr";
 //   a command, a fact      Emits, Refuses (a command's only)
 //   an event               CommutesWith
 // Only the types of these fields mean something. Their names and numbers are there
-// because Protocol Buffers asks for them. The words, and what the generator refuses:
-// docs/design/component-options.md.
+// because Protocol Buffers asks for them.
 
 // What `option (io.angzarr.v1.component)` holds: the component's name, and exactly
 // one kind. protoc refuses two kinds, and the generator refuses none.
@@ -108,7 +107,7 @@ message ComponentOptions {
 // A fact that any aggregate may take, such as the scheduler's RecordAlarm, does not
 // say which events it leads to. An aggregate that takes one says it itself: a message
 // nested in its declaration, with the fact's name, holds an Emits, empty if it records
-// nothing. docs/design/component-options.md section 7.
+// nothing.
 message AggregateDecl {
   // The name of the streams that this aggregate owns: "player" is the aggregate
   // of every player's stream. It is stored with every event, whoever sends a command or
@@ -180,8 +179,6 @@ message ProjectorDecl {}
 //   message Sends { RecordReceiptSent record_receipt_sent = 1; }
 // }
 // ```
-//
-// docs/design/reactors.md.
 message ReactorDecl {
   // Whether what it does outside may be done twice without harm, for example because
   // the other system recognises a request that it has had: `reactor: {idempotent:
@@ -190,7 +187,7 @@ message ReactorDecl {
   // Left out, the reactor has a second function, the verdict. It is called before
   // each effect and says whether the effect is still to be done. Set to true, it has
   // none, and the effect is done each time the event is given, also when it is given
-  // again. docs/design/reactors.md section 3.
+  // again.
   bool idempotent = 1;
 }
 
@@ -208,21 +205,18 @@ message ReactorDecl {
 //   message Sends { RecordPayment record_payment = 1; }
 // }
 // ```
-//
-// docs/design/ingesters.md.
 message IngesterDecl {}
 
 // What `option (io.angzarr.v1.command)` holds. It is mostly empty: `= {}`.
 message CommandOptions {
   // What becomes of the command if its sender names the sequence that it expects the
   // stream to be at, and the stream has gone on since. Left out, the command is not
-  // carried out. docs/design/pipeline.md section 5.
+  // carried out.
   ConflictMode conflict = 1;
 }
 
 // How the coordinator judges a client's command whose expected sequence is not the
 // stream's head. An event handler's command names no sequence.
-// docs/design/pipeline.md section 5.
 enum ConflictMode {
   // Strict: the command is not carried out, and its sender is answered
   // ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH.
@@ -275,7 +269,6 @@ extend google.protobuf.MessageOptions {
   // kind. The message's own name is not stored and may be changed.
   //
   // What a custom option is: https://protobuf.dev/programming-guides/proto2/#customoptions
-  // The rules: docs/design/component-options.md.
   ComponentOptions component = 50100;
 
   // Makes the message a command: a request, which an aggregate decides on and may
@@ -293,8 +286,6 @@ extend google.protobuf.MessageOptions {
   //   int64 cents = 2;
   // }
   // ```
-  //
-  // docs/design/component-options.md section 6.
   CommandOptions command = 50101;
 
   // Makes the message a fact: something that has already happened, which an aggregate
@@ -313,7 +304,7 @@ extend google.protobuf.MessageOptions {
   // ```
   //
   // A fact that any aggregate may take has no Emits: each aggregate that takes it names
-  // the events (AggregateDecl). docs/design/component-options.md section 7.
+  // the events (AggregateDecl).
   FactOptions fact = 50102;
 }
 
@@ -328,9 +319,8 @@ extend google.protobuf.FieldOptions {
   // ```
   //
   // The field's type says how. A string is a natural key: the stream's root is worked
-  // out from it and from the name of the aggregate's streams
-  // (docs/design/identity-and-streams.md section 3.1). An io.angzarr.v1.UUID is the
-  // root itself. Without a marked field, the sender names the root itself.
+  // out from it and from the name of the aggregate's streams. An io.angzarr.v1.UUID
+  // is the root itself. Without a marked field, the sender names the root itself.
   //
   // Refused by the generator: another type, a repeated or a map field, a member of a
   // oneof, two marked fields in one message, and a mark in a message that is neither a
@@ -338,7 +328,6 @@ extend google.protobuf.FieldOptions {
   //
   // WARNING: a natural key must hold nothing personal: the root made from it
   // is in every event for good, and in every log and trace, in clear.
-  // docs/design/component-options.md section 15.
   bool root = 50103;
 
   // Marks the fields of a fact that together say which fact it is, for a sender that
@@ -358,7 +347,6 @@ extend google.protobuf.FieldOptions {
 // A command names in its Refuses the messages that it may be refused with, one message
 // for each reason. A refusal is an answer, not an error: the call succeeds, and the
 // answer holds the refusal. A refusal that the command does not name is a bug
-// (ANGZARR_REASON_UNDECLARED_REFUSAL). If an event handler sent the command, the
-// refusal comes back to the handler, to its one function for refusals, HandleRefusal.
-// docs/design/component-options.md sections 11 and 12; docs/design/policies.md section 3.
+// (ANGZARR_REASON_UNDECLARED_REFUSAL). If an event handler sent the command, the refusal
+// comes back to the handler, to its one function for refusals, HandleRefusal.
 // endregion

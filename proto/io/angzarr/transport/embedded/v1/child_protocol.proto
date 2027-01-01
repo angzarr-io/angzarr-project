@@ -10,11 +10,9 @@ option java_package = "io.angzarr.transport.embedded";
 option ruby_package = "Angzarr::Transport::Embedded";
 
 // region child_protocol
-// The child-process launch protocol's declared constants (decision 14.64;
-// docs/design/child-protocol.md, sections 1 and 2): the words both sides of
-// the protocol must spell alike, set once as this file's option for every
-// language's code generator to read. Why a file option:
-// docs/design/child-protocol.md section 10.
+// The child-process launch protocol's declared constants: the words both
+// sides of the protocol must spell alike, set once as this file's option
+// for every language's code generator to read.
 message ChildProtocol {
   // The environment variable naming the child's socket path (section 1).
   string socket_env = 1;
@@ -22,15 +20,14 @@ message ChildProtocol {
   // portable minimum of a Unix socket address's `sun_path`, less its NUL
   // (macOS and the BSDs: 104, so 103).
   uint32 max_socket_path_bytes = 2;
-  // The grpc.health service name of the child's readiness (section 2;
-  // decision 14.164): registered before it serves, NOT_SERVING until the
-  // child is ready. Every runtime reports its readiness under this name
-  // (docs/design/health.md §2).
+  // The grpc.health service name of the child's readiness (section 2):
+  // registered before it serves, NOT_SERVING until the child is ready.
+  // Every runtime reports its readiness under this name.
   string readiness_service = 3;
-  // The grpc.health service name of the child's liveness (section 2;
-  // decision 14.164): registered before it serves; NOT_SERVING only for a
-  // failure a restart mends. Every runtime reports its liveness under this
-  // name; "" is the overall status, NOT_SERVING when either is.
+  // The grpc.health service name of the child's liveness (section 2):
+  // registered before it serves; NOT_SERVING only for a failure a restart
+  // mends. Every runtime reports its liveness under this name; "" is the
+  // overall status, NOT_SERVING when either is.
   string liveness_service = 4;
 }
 

@@ -16,10 +16,8 @@ option ruby_package = "Angzarr::Examples";
 //
 // The player aggregate (Python) decides what a seat does on its turn. It is
 // an aggregate, not a policy: it keeps state of its own (what it has seen),
-// which a later model (PyTorch) learns from. Owner ruling, 2026-10-28
-// (decision 14.38); the wallet, which was the "player" before, is
-// wallet.proto. A person's player and their wallet share one root, the
-// player_root the table carries for the seat.
+// which a later model (PyTorch) learns from. A person's player and their
+// wallet share one root, the player_root the table carries for the seat.
 //
 // The flow (policies.proto):
 //   table  TurnStarted   policy-table-player -> player DecideMove   (root = TurnStarted.player_root)
@@ -30,20 +28,17 @@ option ruby_package = "Angzarr::Examples";
 //
 // The player sees only what any player at the table sees: its hand, the
 // dealer's up-card and its own stack and wager. Never the dealer's hole card
-// or the shoe (the table's "no peeking" guarantee, R8 in
-// docs/design/blackjack-latest-proto-rulings.md).
+// or the shoe (the table's "no peeking" guarantee).
 //
 // No registration: a player's stream starts at its first DecideMove (an
 // aggregate decides on an empty stream as on any other), so nothing has to
 // open it before it is seated.
 //
-// Rejections: a player always decides, so DecideMove names no refusal
-// and cannot be refused (decision 14.99: DecideMoveRefused existed
-// only to satisfy 14.76's dropped rule). The table's refusal of the move a player decided
-// comes back as the player's RecordMoveRefused fact, translated by
-// policy-player-table.
-// Concurrency: DecideMove is a reaction command (no Handling); the player
-// appends at the head it loaded and re-runs a lost race (decision 14.92).
+// Rejections: a player always decides, so DecideMove names no refusal and cannot be
+// refused. The table's refusal of the move a player decided comes back as the player's
+// RecordMoveRefused fact, translated by policy-player-table. Concurrency: DecideMove is a
+// reaction command (no Handling); the player appends at the head it loaded and re-runs a
+// lost race.
 
 // -----------------------------------------------------------------------------
 // Commands — from policy-table-player
@@ -75,8 +70,8 @@ message DecideMove {
 
 // The table refused the move this player decided: the DOMESTIC fact that
 // policy-player-table's refusal callback returns from the table's
-// refusal (decision 14.76), so the player hears of it without the
-// table's protos. The player records MoveRefused.
+// refusal, so the player hears of it without the table's protos. The
+// player records MoveRefused.
 message RecordMoveRefused {
   option (io.angzarr.v1.fact) = {};
   message Emits {
@@ -104,7 +99,6 @@ enum MoveAction {
 // the decision used (cards, total, soft, dealer_up), so the player's state
 // is rebuilt from its events alone (hands_seen counts the decisions on a
 // two-card hand) and each event is a self-describing (state, action) row.
-// Owner ruling, 2026-10-29 (decision 14.38, amended).
 message MoveDecided {
   bytes table_root = 1; // The policy's target root (a policy never looks one up)
   uint32 round = 2;

@@ -12,13 +12,10 @@ option java_package = "io.angzarr.examples";
 option ruby_package = "Angzarr::Examples";
 
 // =============================================================================
-// The money read models: two single-aggregate projectors (decision 14.96)
+// The money read models: two single-aggregate projectors
 // =============================================================================
 //
-// The owner, 2026-11-02: "our examples should *not* use multi-aggregate
-// projectors". What was one projector over wallet and table
-// (projector-wallet-table-ledger) is two, each sourcing only its own
-// aggregate's events:
+// Two projectors, each sourcing only its own aggregate's events:
 //   projector-wallet-ledger  bankrolls, holds, loyalty, recent results
 //   projector-table-ledger   stacks, wagers, house result, chips in and out
 // Every applied event is remembered by (aggregate, root, sequence), so
@@ -129,8 +126,8 @@ message GetWalletBalanceRequest {
 }
 
 // A wallet's balance, or that the ledger has never seen the wallet: the
-// answer's shape says which (decision 14.91: no `found` flag beside
-// a row that is unset when it is false).
+// answer's shape says which (no `found` flag beside a row that is unset
+// when it is false).
 message WalletBalanceView {
   oneof result {
     WalletBalance balance = 1;

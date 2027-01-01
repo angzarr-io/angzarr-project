@@ -26,30 +26,29 @@ option ruby_package = "Angzarr::Examples";
 //
 // A seat's player_root names the person seated: the root of their wallet
 // (wallet.proto) and of their player, the bot that decides their moves
-// (player.proto); the two share it (decision 14.38). Every decision point
-// is a TurnStarted event (below), which policy-table-player turns into
-// DecideMove for that player; policy-player-table turns the player's
-// MoveDecided back into Hit, Stand or DoubleDown here.
+// (player.proto); the two share it. Every decision point is a TurnStarted
+// event (below), which policy-table-player turns into DecideMove for that
+// player; policy-player-table turns the player's MoveDecided back into
+// Hit, Stand or DoubleDown here.
 //
 // Invariant L2 (after every event):
 //   sum(stacks) + sum(wagers) + house_result = chips_in - chips_out
-// where chips_in counts buy-ins (PlayerSeated), less those that a SeatReleased
-// takes back, and chips_out counts cash-outs (PlayerCashedOut). Top-ups (AddChips / ChipsAdded) are not part
-// of this port: they wait on the top-up ruling in
-// docs/design/blackjack-latest-proto-rulings.md.
+// where chips_in counts buy-ins (PlayerSeated), less those that a SeatReleased takes back, and
+// chips_out counts cash-outs (PlayerCashedOut). Top-ups (AddChips / ChipsAdded) are not part of
+// this port.
 //
-// Rejections: one typed refusal message per refusal (Refusals, below;
-// decision 14.82), each named in the refuses of the commands that refuse
-// with it. ConfirmSeat refuses with its own SeatNotConfirmable. A refusal
-// is an OK answer carrying it (decision 14.124).
+// Rejections: one typed refusal message per refusal (Refusals, below),
+// each named in the refuses of the commands that refuse with it.
+// ConfirmSeat refuses with its own SeatNotConfirmable. A refusal is an OK
+// answer carrying it.
 //
-// Every handling returns a list of the table's events (decision 14.75): a
-// repeated RequestSeat, ConfirmSeat or ReleaseSeat emits none; DealRound,
-// Hit, Stand and DoubleDown a variable subset of their emits.
+// Every handling returns a list of the table's events: a repeated
+// RequestSeat, ConfirmSeat or ReleaseSeat emits none; DealRound, Hit,
+// Stand and DoubleDown a variable subset of their emits.
 //
-// Concurrency (decision 14.92: the coordinator has no conflict
-// resolution). The table appends at the head it loaded and re-runs a lost
-// race on the new head, so each handler decides on the current state:
+// Concurrency (the coordinator has no conflict resolution). The table
+// appends at the head it loaded and re-runs a lost race on the new head,
+// so each handler decides on the current state:
 //   PlaceBet            — a second bet on the same seat is refused by the
 //                         handler itself (AlreadyBet); bets on different
 //                         seats prepared from the same view all land.
@@ -173,16 +172,15 @@ message DealRound {
   }
 }
 
-// Player turn actions (AHR-9, AHR-10). Only the seat on turn may act. An
-// action that leaves a decision to make also emits TurnStarted; the action
-// that finishes the last hand also emits DealerPlayed + RoundSettled. Sent
-// by a client, or by policy-player-table from a player's MoveDecided. They
-// refuse with the refusals their refuses name. The table asks only the seat on turn, and
-// DecideMove's can_double says when doubling is allowed, so a refused move
-// from a player (NotYourTurn, NoRoundInProgress, DoubleNotAllowed)
-// should not happen; when one does, policy-player-table translates it into
-// the player's RecordMoveRefused (decision 14.76), so the player hears of
-// it.
+// Player turn actions (AHR-9, AHR-10). Only the seat on turn may act. An action that
+// leaves a decision to make also emits TurnStarted; the action that finishes the last
+// hand also emits DealerPlayed + RoundSettled. Sent by a client, or by
+// policy-player-table from a player's MoveDecided. They refuse with the refusals their
+// refuses name. The table asks only the seat on turn, and DecideMove's can_double says
+// when doubling is allowed, so a refused move from a player (NotYourTurn,
+// NoRoundInProgress, DoubleNotAllowed) should not happen; when one does,
+// policy-player-table translates it into the player's RecordMoveRefused, so the player
+// hears of it.
 message Hit {
   option (io.angzarr.v1.command) = {};
   message Emits {
@@ -241,12 +239,12 @@ message DoubleDown {
 // -----------------------------------------------------------------------------
 
 // Seat the player on a held seat with the buy-in as stack (PlayerSeated).
-// Repeating a confirmation already applied succeeds with no events. When
-// the hold is gone or the player took another seat meanwhile, the table
-// refuses it with SeatNotConfirmable and records nothing, and the refusal
-// comes back to policy-buy-in-table's refusal callback (decisions 14.140 and
-// 14.151), which tells the buy-in (buy_in.proto). Which of these refusals are
-// business refusals is still the buy-in refusal ruling (R2).
+// Repeating a confirmation already applied succeeds with no events. When the
+// hold is gone or the player took another seat meanwhile, the table refuses
+// it with SeatNotConfirmable and records nothing, and the refusal comes back
+// to policy-buy-in-table's refusal callback, which tells the buy-in
+// (buy_in.proto). Which of these refusals are business refusals is not
+// settled.
 message ConfirmSeat {
   option (io.angzarr.v1.command) = {};
   message Emits {
@@ -259,14 +257,13 @@ message ConfirmSeat {
 }
 
 // The table's typed refusal of ConfirmSeat (ConfirmSeat's refuses): a
-// refusal object, never an event, returned with the rejection (decision
-// 14.31).
+// refusal object, never an event, returned with the rejection.
 message SeatNotConfirmable {
   string reason = 1; // SEAT_HOLD_NOT_FOUND or PLAYER_ALREADY_SEATED
 }
 
-// Free the seat of a buy-in (SeatReleased). A fact (decision 14.69): the
-// buy-in's compensation, which the table records and never refuses.
+// Free the seat of a buy-in (SeatReleased). A fact: the buy-in's
+// compensation, which the table records and never refuses.
 //   - A seat held for the buy-in is freed.
 //   - With no such hold, a player seated through the buy-in loses the seat: no
 //     money was spent for it (buy_in.proto, "A SEAT TOO LATE"). The table takes
@@ -290,10 +287,9 @@ message ReleaseSeat {
 // Refusals
 // -----------------------------------------------------------------------------
 
-// The table's typed refusals (decision 14.82): one message per refusal, its
-// args its fields, each named in the refuses of every command that refuses
-// with it. Refusal objects, never events: each travels in an OK answer's
-// refused arm (decision 14.124).
+// The table's typed refusals: one message per refusal, its args its fields,
+// each named in the refuses of every command that refuses with it. Refusal
+// objects, never events: each travels in an OK answer's refused arm.
 
 // CreateTable on a table that already exists.
 message TableAlreadyExists {
@@ -441,11 +437,10 @@ message PlayerSeated {
   int64 stack = 4;
 }
 
-// The player left with `amount` chips. How the wallet is credited waits on
-// the cash-out ruling (it was a fact injected by a policy, which the latest
-// contract forbids). cashout_id = UUIDv5(namespace = the table root read as a UUID,
-// name = "cashout/" + decimal sequence of this event), as 16 bytes, so replay
-// and redelivery always produce the same id.
+// The player left with `amount` chips. How the wallet is credited is not settled.
+// cashout_id = UUIDv5(namespace = the table root read as a UUID, name = "cashout/"
+// + decimal sequence of this event), as 16 bytes, so replay and redelivery always
+// produce the same id.
 message PlayerCashedOut {
   bytes cashout_id = 1;
   bytes player_root = 2;
@@ -490,14 +485,14 @@ message RoundDealt {
 // DecideMove{table_root, round, seat, the hand, dealer_up, can_double,
 // stack, wager} for player_root.
 //
-// Why an event of its own (decision 14.38): the policy is stateless and
-// takes everything from the one event it handles, but no existing event
-// carries a decision point whole. RoundDealt names only the first seat on
-// turn; CardDealt, HandStood and HandDoubled give next_turn but not that
-// seat's cards (dealt in an earlier event) nor the dealer's up-card; and
-// no turn event carries the seat's player_root, which only TableState
-// holds. TurnStarted carries exactly what a player may see: never the
-// dealer's hole card or the shoe (R8).
+// Why an event of its own: the policy is stateless and takes everything
+// from the one event it handles, but no existing event carries a decision
+// point whole. RoundDealt names only the first seat on turn; CardDealt,
+// HandStood and HandDoubled give next_turn but not that seat's cards
+// (dealt in an earlier event) nor the dealer's up-card; and no turn event
+// carries the seat's player_root, which only TableState holds.
+// TurnStarted carries exactly what a player may see: never the dealer's
+// hole card or the shoe.
 message TurnStarted {
   uint32 round = 1;
   int32 seat = 2;

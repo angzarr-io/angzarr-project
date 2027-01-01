@@ -10,34 +10,26 @@ option java_multiple_files = true;
 option java_package = "io.angzarr";
 option ruby_package = "Angzarr";
 
-// The framework's reason keys (decisions 14.37, 14.42 and 14.44): every key
-// angzarr answers, once, named by LAYER (decision 14.104): core's
-// AngzarrReason here (ANGZARR_REASON_*), the transports' EmbeddedReason and
-// DistributedReason beside their packages. A key travels as its value's full
-// name, never its number; each value's (reason) option declares its args and
-// its surface; its English is reasons.en-US.ftl beside this file. The rules
-// (layers, wire form, args, the `stream` arg, `cause` flattening, surfaces,
-// catalogs, retryable keys, removed keys): docs/design/reason-keys.md §1 to §7.
+// The framework's reason keys: every key angzarr answers, once, named by LAYER:
+// core's AngzarrReason here (ANGZARR_REASON_*), the transports' EmbeddedReason
+// and DistributedReason beside their packages. A key travels as its value's
+// full name, never its number; each value's (reason) option declares its args
+// and its surface; its English is reasons.en-US.ftl beside this file.
 
 // region reason
-// What the spec says of a key beyond its name (decision 14.60), read from
-// the descriptor by each language's code generator: its args and its
-// surface. docs/design/reason-keys.md §4 and §5.
+// What the spec says of a key beyond its name, read from the descriptor
+// by each language's code generator: its args and its surface.
 message ReasonOptions {
   // The key's args, by name, in the order its prose lists them: snake_case,
   // each a valid Fluent variable name. `cause` stands for itself and the
-  // `cause.<arg>` names it flattens to (docs/design/reason-keys.md §4).
+  // `cause.<arg>` names it flattens to.
   repeated string args = 1;
-  // How the key surfaces, by kind (decision 14.91). Required: every
-  // live key names one.
+  // How the key surfaces, by kind. Required: every live key names one.
   oneof surfaces {
-    // The gRPC status the key travels with (decisions 14.65 and 14.104,
-    // ruled 2026-11-02): google.rpc.Code itself, never OK. When an answerer may pick
-    // another: docs/design/reason-keys.md §5.
+    // The gRPC status the key travels with: google.rpc.Code itself, never OK.
     google.rpc.Code grpc_status = 2;
     // A readiness refusal: the key never travels as a status; it is logged
-    // and alerted as the coordinator's readiness
-    // (docs/design/component-registration.md §6 and §8).
+    // and alerted as the coordinator's readiness.
     Readiness readiness = 3;
   }
 }
@@ -53,355 +45,304 @@ extend google.protobuf.EnumValueOptions {
 }
 // endregion
 
-// Core's keys, ANGZARR_REASON_*, whichever core component raises them
-// (decision 14.104): the router and the component host (the client
-// library's, in every language) and the coordinator (core's and the
-// angzarr-embedded kernel's). Each key's comment opens with who raises it.
-// Per-key behaviour: docs/design/reason-keys.md §8 to §10.
+// Core's keys, ANGZARR_REASON_*, whichever core component raises them: the
+// router and the component host (the client library's, in every language)
+// and the coordinator (core's and the angzarr-embedded kernel's). Each
+// key's comment opens with who raises it.
 enum AngzarrReason {
   ANGZARR_REASON_UNSPECIFIED = 0;
   // Raised by the router; and by the coordinator for a component's own
   // INVALID_ARGUMENT or ABORTED, which only the runtime answers: its key the
-  // cause, its status's name the cause arg `status` (decision 14.163).
-  // A handler failed with an error it does not classify, its key the cause;
-  // or a retryable status the handler picks (C-0678).
-  // docs/design/reason-keys.md §8.1.
+  // cause, its status's name the cause arg `status`. A handler failed with
+  // an error it does not classify, its key the cause; or a retryable status
+  // the handler picks.
   ANGZARR_REASON_UNHANDLED_HANDLER_ERROR = 1 [(reason) = {
     args: ["cause"]
     grpc_status: INTERNAL
   }];
-  // Raised by the router.
-  // A handler panicked; travels only as
+  // Raised by the router. A handler panicked; travels only as
   // ANGZARR_REASON_UNHANDLED_HANDLER_ERROR's cause.
-  // docs/design/reason-keys.md §8.2.
   ANGZARR_REASON_HANDLER_PANICKED = 2 [(reason) = {
     grpc_status: UNAVAILABLE
   }];
-  // Raised by the router.
-  // A stored event could not be folded into the state.
-  // docs/design/reason-keys.md §8.3.
+  // Raised by the router. A stored event could not be folded into the
+  // state.
   ANGZARR_REASON_FOLD_FAILED = 3 [(reason) = {
     args: ["sequence", "type_url", "first_sequence", "last_sequence", "state_type_url", "cause"]
     grpc_status: INTERNAL
   }];
-  // Raised by the router.
-  // An event the command emitted could not be folded into the state.
-  // docs/design/reason-keys.md §8.4.
+  // Raised by the router. An event the command emitted could not be
+  // folded into the state.
   ANGZARR_REASON_FOLD_FAILED_EMITTED = 4 [(reason) = {
     args: ["sequence", "type_url", "first_sequence", "last_sequence", "state_type_url", "cause"]
     grpc_status: INTERNAL
   }];
   // Raised by the router, for an input, stored event or snapshot; by the
-  // coordinator, for a stored event or snapshot.
-  // A payload (`kind`: event, snapshot, command or fact) does not decode; never
-  // retried (decision 14.160). docs/design/reason-keys.md §8.5.
+  // coordinator, for a stored event or snapshot. A payload (`kind`: event,
+  // snapshot, command or fact) does not decode; never retried.
   ANGZARR_REASON_PAYLOAD_UNDECODABLE = 5 [(reason) = {
     args: ["kind", "type_url", "message_type", "ext_err_txt"]
     grpc_status: DATA_LOSS
   }];
-  // Raised by the router.
-  // No handler takes the command type, after upcasting; the router sends
-  // type_url only, the coordinator relays it with upcast_type_url (14.39).
-  // docs/design/reason-keys.md §8.6.
+  // Raised by the router. No handler takes the command type, after
+  // upcasting; the router sends type_url only, the coordinator relays it
+  // with upcast_type_url.
   ANGZARR_REASON_UNKNOWN_COMMAND_TYPE = 6 [(reason) = {
     args: ["type_url", "upcast_type_url"]
     grpc_status: INTERNAL
   }];
-  // Raised by the router.
-  // No handler takes the fact type; relayed as
-  // ANGZARR_REASON_UNKNOWN_COMMAND_TYPE is. docs/design/reason-keys.md §8.7.
+  // Raised by the router. No handler takes the fact type; relayed as
+  // ANGZARR_REASON_UNKNOWN_COMMAND_TYPE is.
   ANGZARR_REASON_NO_FACT_HANDLER = 7 [(reason) = {
     args: ["type_url", "upcast_type_url"]
     grpc_status: INTERNAL
   }];
-  // Raised by the router.
-  // An event handler's router handed what its target answered for a command
-  // of `command_type` it sent (a refusal),
-  // with no refusal callback. docs/design/reason-keys.md §8.8.
+  // Raised by the router. An event handler's router handed what its target
+  // answered for a command of `command_type` it sent (a refusal), with no
+  // refusal callback.
   ANGZARR_REASON_NO_REFUSAL_HANDLER = 8 [(reason) = {
     args: ["command_type"]
     grpc_status: INTERNAL
   }];
-  // Raised by the router.
-  // The business process hosts no component of the kind dispatched to.
-  // docs/design/reason-keys.md §8.9.
+  // Raised by the router. The business process hosts no component of
+  // the kind dispatched to.
   ANGZARR_REASON_NO_COMPONENT_OF_KIND = 9 [(reason) = {
     grpc_status: UNIMPLEMENTED
   }];
-  // Raised by the router.
-  // No component is registered with the router.
-  // docs/design/reason-keys.md §8.10.
+  // Raised by the router. No component is registered with the router.
   ANGZARR_REASON_NO_HANDLERS_REGISTERED = 10 [(reason) = {
     grpc_status: INTERNAL
   }];
   // Raised by the router; by a runtime's registry and its host for a name
   // registered or listed twice, and by `angzarr lint app` for a name its
-  // configuration lists twice (decision 14.157).
-  // A second component registered where one (`registered`) already is
-  // (`refused`). docs/design/reason-keys.md §8.11.
+  // configuration lists twice. A second component registered where one
+  // (`registered`) already is (`refused`).
   ANGZARR_REASON_DUPLICATE_COMPONENT = 11 [(reason) = {
     args: ["registered", "refused"]
     grpc_status: INTERNAL
   }];
-  // Raised by the component host, as a refusal to start.
-  // An upcaster given to the host of a component's own process (`component`).
-  // One in the program is handed to angzarr with the component instead.
-  // docs/design/reason-keys.md §9.1.
+  // Raised by the component host, as a refusal to start. An upcaster given to
+  // the host of a component's own process (`component`). One in the program
+  // is handed to angzarr with the component instead.
   ANGZARR_REASON_UPCASTER_WITH_COMPONENT = 12 [(reason) = {
     args: ["component"]
     grpc_status: INTERNAL
   }];
-  // Raised by the component host, as a refusal to start.
-  // A host with no component registered (C-0504).
-  // docs/design/reason-keys.md §9.2.
+  // Raised by the component host, as a refusal to start. A host with no
+  // component registered.
   ANGZARR_REASON_NO_COMPONENTS_REGISTERED = 13 [(reason) = {
     grpc_status: INTERNAL
   }];
-  // Raised by the component host, as a refusal to start.
-  // An upcaster given for a component (`component`) that the host does not run.
-  // docs/design/reason-keys.md §9.3.
+  // Raised by the component host, as a refusal to start. An upcaster given for
+  // a component (`component`) that the host does not run.
   ANGZARR_REASON_UPCASTER_UNKNOWN_AGGREGATE = 14 [(reason) = {
     args: ["component"]
     grpc_status: INTERNAL
   }];
-  // Raised by the component host, as a refusal to start.
-  // The upcaster registered for an aggregate (`aggregate`, the name of its
-  // streams) upcasts another aggregate's payloads (`upcaster`, the one it
-  // names). docs/design/reason-keys.md §9.4.
+  // Raised by the component host, as a refusal to start. The upcaster
+  // registered for an aggregate (`aggregate`, the name of its streams)
+  // upcasts another aggregate's payloads (`upcaster`, the one it names).
   ANGZARR_REASON_UPCASTER_OTHER_AGGREGATE = 15 [(reason) = {
     args: ["aggregate", "upcaster"]
     grpc_status: INTERNAL
   }];
-  // Raised by the component host, as a refusal to start.
-  // An event handler (`component`) reading the events of `aggregate`, which
-  // a coordinator elsewhere handles, and given no stream from it. docs/design/reason-keys.md §9.5.
+  // Raised by the component host, as a refusal to start. An event handler (`component`) reading
+  // the events of `aggregate`, which a coordinator elsewhere handles, and given no stream from it.
   ANGZARR_REASON_REMOTE_SOURCE = 16 [(reason) = {
     args: ["component", "aggregate"]
     grpc_status: INTERNAL
   }];
-  // Raised by the coordinator.
-  // An event handler's output whose Cover lacks a root: the Cover or its
-  // root unset, or a root not 16 bytes. docs/design/reason-keys.md §10.2.
+  // Raised by the coordinator. An event handler's output whose Cover
+  // lacks a root: the Cover or its root unset, or a root not 16 bytes.
   ANGZARR_REASON_POLICY_COMMAND_NO_ROOT = 17 [(reason) = {
     args: ["aggregate", "command_type"]
     grpc_status: INTERNAL
   }];
-  // Raised by the coordinator.
-  // A component's descriptor with no program version.
-  // docs/design/reason-keys.md §10.3.
+  // Raised by the coordinator. A component's descriptor with no program
+  // version.
   ANGZARR_REASON_MISSING_PROGRAM_VERSION = 18 [(reason) = {
     args: ["component"]
     readiness: {}
   }];
-  // Raised by the coordinator.
-  // Every run lost a race at the write to another write to the same
-  // stream, until the race re-run cap; `attempts` the runs, `cap` the limit.
-  // docs/design/reason-keys.md §10.6.
+  // Raised by the coordinator. Every run lost a race at the write to another
+  // write to the same stream, until the race re-run cap; `attempts` the
+  // runs, `cap` the limit.
   ANGZARR_REASON_RETRY_CAP_EXHAUSTED = 19 [(reason) = {
     args: ["stream", "attempts", "cap"]
     grpc_status: ABORTED
   }];
-  // Raised by the coordinator.
-  // A policy's reaction command addressed to an aggregate its coordinator
-  // cannot route. docs/design/reason-keys.md §10.7.
+  // Raised by the coordinator. A policy's reaction command addressed to
+  // an aggregate its coordinator cannot route.
   ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE = 20 [(reason) = {
     args: ["aggregate", "command_type"]
     grpc_status: INTERNAL
   }];
-  // Raised by the coordinator.
-  // Business logic gave no answer: its process could not be reached, or its
-  // call ran past its limit, or an earlier call for `stream` that did still
-  // runs. `cause` says which. An answer names one of two: an aggregate's logic
-  // by `aggregate`, the name of its streams; an event handler's by `component`,
-  // the handler's own name.
-  // docs/design/reason-keys.md §10.8.
+  // Raised by the coordinator. Business logic gave no answer: its process could
+  // not be reached, or its call ran past its limit, or an earlier call for
+  // `stream` that did still runs. `cause` says which. An answer names one of
+  // two: an aggregate's logic by `aggregate`, the name of its streams; an event
+  // handler's by `component`, the handler's own name.
   ANGZARR_REASON_HANDLER_UNAVAILABLE = 21 [(reason) = {
     args: ["stream", "name", "aggregate", "component", "cause"]
     grpc_status: UNAVAILABLE
   }];
-  // Raised by the coordinator.
-  // The coordinator's event store failed to answer.
-  // docs/design/reason-keys.md §10.9.
+  // Raised by the coordinator. The coordinator's event store failed to
+  // answer.
   ANGZARR_REASON_STORE_UNAVAILABLE = 22 [(reason) = {
     args: ["cause"]
     grpc_status: UNAVAILABLE
   }];
-  // Raised by the coordinator.
-  // The upcaster of an aggregate (`aggregate`, the name of its streams) or an
-  // event handler's own (`component`, the handler's name) could not be
-  // reached, or answered a retryable status. docs/design/reason-keys.md
-  // §10.10.
+  // Raised by the coordinator. The upcaster of an aggregate (`aggregate`, the
+  // name of its streams) or an event handler's own (`component`, the
+  // handler's name) could not be reached, or answered a retryable status.
   ANGZARR_REASON_UPCASTER_UNAVAILABLE = 23 [(reason) = {
     args: ["name", "aggregate", "component", "cause"]
     grpc_status: UNAVAILABLE
   }];
-  // Raised by the coordinator.
-  // An aggregate's answer whose program_version (`reported`) is not the
-  // version it registered (`registered`). docs/design/reason-keys.md
-  // §10.11.
+  // Raised by the coordinator. An aggregate's answer whose
+  // program_version (`reported`) is not the version it registered
+  // (`registered`).
   ANGZARR_REASON_PROGRAM_VERSION_MISMATCH = 24 [(reason) = {
     args: ["stream", "aggregate", "registered", "reported"]
     grpc_status: INTERNAL
   }];
-  // Raised by the coordinator.
-  // A policy or projector descriptor that names no source.
-  // docs/design/reason-keys.md §10.14.
+  // Raised by the coordinator. A policy or projector descriptor that
+  // names no source.
   ANGZARR_REASON_NO_INPUT_AGGREGATE = 25 [(reason) = {
     args: ["component", "component_kind"]
     readiness: {}
   }];
-  // Raised by the coordinator.
-  // A descriptor whose kind is unset, or an arm this coordinator does not
-  // take from the peer that answered: a business process answers its
-  // component's kind, an upcaster COMPONENT_KIND_UPCASTER (decision
-  // 14.155). docs/design/reason-keys.md §10.15.
+  // Raised by the coordinator. A descriptor whose kind is unset, or an
+  // arm this coordinator does not take from the peer that answered: a
+  // business process answers its component's kind, an upcaster
+  // COMPONENT_KIND_UPCASTER.
   ANGZARR_REASON_DESCRIPTOR_NO_KIND = 26 [(reason) = {
     args: ["component"]
     readiness: {}
   }];
-  // Raised by the coordinator.
-  // An aggregate's descriptor with no aggregate. docs/design/reason-keys.md §10.16.
+  // Raised by the coordinator. An aggregate's descriptor with no aggregate.
   ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE = 27 [(reason) = {
     args: ["component", "component_kind"]
     readiness: {}
   }];
-  // Raised by the coordinator.
-  // An aggregate's answer whose state (`state_type`) is not the type it
-  // registered (`registered`). docs/design/reason-keys.md §10.17.
+  // Raised by the coordinator. An aggregate's answer whose state
+  // (`state_type`) is not the type it registered (`registered`).
   ANGZARR_REASON_STATE_TYPE_MISMATCH = 28 [(reason) = {
     args: ["stream", "aggregate", "registered", "state_type"]
     grpc_status: INTERNAL
   }];
-  // Raised by the coordinator.
-  // A call that waits: what it asked for was recorded, and then a named
-  // handler (`handler`) failed on it, is suspended or took too long. docs/design/reason-keys.md §10.18.
+  // Raised by the coordinator. A call that waits: what it asked for was recorded, and then a named
+  // handler (`handler`) failed on it, is suspended or took too long.
   ANGZARR_REASON_SYNC_HANDLER_FAILED = 29 [(reason) = {
     args: ["stream", "handler", "cause"]
     grpc_status: UNAVAILABLE
   }];
-  // Raised by the coordinator.
-  // HandleSync or RecordSync with no handler named. docs/design/reason-keys.md §10.19.
+  // Raised by the coordinator. HandleSync or RecordSync with no handler named.
   ANGZARR_REASON_SYNC_NO_HANDLERS = 30 [(reason) = {
     grpc_status: INVALID_ARGUMENT
   }];
-  // Raised by the coordinator.
-  // A call that waits naming a handler (`handler`) that does not follow the
-  // stream's aggregate (`aggregate`). docs/design/reason-keys.md §10.20.
+  // Raised by the coordinator. A call that waits naming a handler
+  // (`handler`) that does not follow the stream's aggregate (`aggregate`).
   ANGZARR_REASON_SYNC_HANDLER_NOT_SUBSCRIBED = 31 [(reason) = {
     args: ["aggregate", "handler"]
     grpc_status: INVALID_ARGUMENT
   }];
-  // Raised by the coordinator.
-  // A command's answer refused with a refusal (`refusal_type`) its command
-  // (`command_type`) does not list in its refuses: a bug.
-  // docs/design/reason-keys.md §10.21.
+  // Raised by the coordinator. A command's answer refused with a refusal
+  // (`refusal_type`) its command (`command_type`) does not list in its
+  // refuses: a bug.
   ANGZARR_REASON_UNDECLARED_REFUSAL = 32 [(reason) = {
     args: ["command_type", "refusal_type"]
     grpc_status: INTERNAL
   }];
-  // Raised by the coordinator.
-  // An event handler (`component`) answered an output whose type
-  // (`output_type`) it does not list in its sends: a bug.
-  // docs/design/reason-keys.md §10.22.
+  // Raised by the coordinator. An event handler (`component`) answered
+  // an output whose type (`output_type`) it does not list in its sends:
+  // a bug.
   ANGZARR_REASON_UNDECLARED_OUTPUT = 33 [(reason) = {
     args: ["component", "output_type"]
     grpc_status: INTERNAL
   }];
-  // Raised by the coordinator.
-  // A command whose expected sequence (`expected`) is not the stream's head
-  // (`actual`), behind or ahead, under its conflict mode: re-read and
-  // re-decide. The one answer in every mode, a COMMUTATIVE conflict included,
-  // and for a client's command and an event handler's alike.
-  // docs/design/reason-keys.md §10.24.
+  // Raised by the coordinator. A command whose expected sequence (`expected`)
+  // is not the stream's head (`actual`), behind or ahead, under its conflict
+  // mode: re-read and re-decide. The one answer in every mode, a COMMUTATIVE
+  // conflict included, and for a client's command and an event handler's
+  // alike.
   ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH = 34 [(reason) = {
     args: ["expected", "actual"]
     grpc_status: ABORTED
   }];
-  // Raised by the DLQ.
-  // ReplayDeadLetters or DiscardDeadLetter given an id (`id`) that is not on
-  // the DLQ, never or no longer.
-  // docs/design/reason-keys.md §10.27.
+  // Raised by the DLQ. ReplayDeadLetters or DiscardDeadLetter given an id
+  // (`id`) that is not on the DLQ, never or no longer.
   ANGZARR_REASON_DEAD_LETTER_NOT_FOUND = 35 [(reason) = {
     args: ["id"]
     grpc_status: NOT_FOUND
   }];
-  // Raised by the DLQ.
-  // ListDeadLetters given a page token that does not parse, or
-  // ReplayDeadLetters given nothing to put back (`field`, "page_token" or
-  // "which"). docs/design/reason-keys.md §10.28.
+  // Raised by the DLQ. ListDeadLetters given a page token that does not
+  // parse, or ReplayDeadLetters given nothing to put back (`field`,
+  // "page_token" or "which").
   ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID = 36 [(reason) = {
     args: ["field"]
     grpc_status: INVALID_ARGUMENT
   }];
-  // Raised by the coordinator.
-  // A component (`component`) answered an input (`input_type`: a command,
-  // or a fact) with an event (`event_type`) that the input's emits do not
-  // list: a bug. docs/design/reason-keys.md §10.31.
+  // Raised by the coordinator. A component (`component`) answered an
+  // input (`input_type`: a command, or a fact) with an event
+  // (`event_type`) that the input's emits do not list: a bug.
   ANGZARR_REASON_UNDECLARED_EVENT = 37 [(reason) = {
     args: ["component", "input_type", "event_type"]
     grpc_status: INTERNAL
   }];
-  // Raised by the router.
-  // An input of a type (`input_type`) that marks a (root) field whose
-  // payload disagrees with its stamped Cover (`stream`): the field's value
-  // (`key`, as text) names another root. Malformed. docs/design/reason-keys.md §10.32.
+  // Raised by the router. An input of a type (`input_type`) that marks a (root) field
+  // whose payload disagrees with its stamped Cover (`stream`): the field's value
+  // (`key`, as text) names another root. Malformed.
   ANGZARR_REASON_NOT_ITS_STREAM = 38 [(reason) = {
     args: ["stream", "input_type", "key"]
     grpc_status: INVALID_ARGUMENT
   }];
-  // Raised by the coordinator.
-  // An upcaster descriptor, answered by the upcaster of `component`, naming
-  // another component (`described_component`, empty when it names none).
-  // docs/design/reason-keys.md §10.33.
+  // Raised by the coordinator. An upcaster descriptor, answered by the
+  // upcaster of `component`, naming another component
+  // (`described_component`, empty when it names none).
   ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT = 39 [(reason) = {
     args: ["component", "described_component"]
     readiness: {}
   }];
-  // Raised by the coordinator.
-  // An upcaster of `component` with a rule taking one of the component's
-  // current types (`from_type`). docs/design/reason-keys.md §10.34.
+  // Raised by the coordinator. An upcaster of `component` with a rule
+  // taking one of the component's current types (`from_type`).
   ANGZARR_REASON_UPCAST_FROM_CURRENT_TYPE = 40 [(reason) = {
     args: ["component", "from_type"]
     readiness: {}
   }];
-  // Raised by the coordinator.
-  // An upcaster of `component` with two rules taking one type
-  // (`from_type`). docs/design/reason-keys.md §10.35.
+  // Raised by the coordinator. An upcaster of `component` with two
+  // rules taking one type (`from_type`).
   ANGZARR_REASON_UPCAST_RULE_DUPLICATE = 41 [(reason) = {
     args: ["component", "from_type"]
     readiness: {}
   }];
-  // Raised by the coordinator.
-  // An upcaster of `component` whose chain from `from_type` does not end in
-  // the component's current types: a rule that makes no
-  // type, a made type (`to_type`, empty when none) that is neither current nor
-  // taken by a rule, or a cycle. docs/design/reason-keys.md §10.36.
+  // Raised by the coordinator. An upcaster of `component` whose chain from
+  // `from_type` does not end in the component's current types: a rule that
+  // makes no type, a made type (`to_type`, empty when none) that is neither
+  // current nor taken by a rule, or a cycle.
   ANGZARR_REASON_UPCAST_CHAIN_NOT_CURRENT = 42 [(reason) = {
     args: ["component", "from_type", "to_type"]
     readiness: {}
   }];
-  // Raised by the coordinator.
-  // A call to an aggregate (`aggregate`, the name of its streams) or another
-  // component (`component`, its own name) that has as many under way as it has
-  // room for: turned away at once; nothing ran. docs/design/reason-keys.md
-  // §10.37.
+  // Raised by the coordinator. A call to an aggregate (`aggregate`, the name
+  // of its streams) or another component (`component`, its own name) that has
+  // as many under way as it has room for: turned away at once; nothing ran.
   ANGZARR_REASON_COMPONENT_BUSY = 43 [(reason) = {
     args: ["name", "aggregate", "component"]
     grpc_status: UNAVAILABLE
   }];
-  // Raised by the coordinator.
-  // A call to an aggregate (`aggregate`, the name of its streams) or another
-  // component (`component`, its own name) arriving once it has stopped, or
-  // after its stop was requested; the calls it had accepted are served. Nothing
-  // ran. docs/design/reason-keys.md §10.38.
+  // Raised by the coordinator. A call to an aggregate (`aggregate`, the name of
+  // its streams) or another component (`component`, its own name) arriving once
+  // it has stopped, or after its stop was requested; the calls it had accepted
+  // are served. Nothing ran.
   ANGZARR_REASON_COMPONENT_STOPPED = 44 [(reason) = {
     args: ["name", "aggregate", "component"]
     grpc_status: UNAVAILABLE
   }];
   // Raised by the coordinator (its gRPC server, cutting a call at its
-  // grpc-timeout), and by the client library for its own timeout.
-  // A call whose caller's deadline (`deadline`) passed before it was
-  // answered. docs/design/reason-keys.md §10.39.
+  // grpc-timeout), and by the client library for its own timeout. A
+  // call whose caller's deadline (`deadline`) passed before it was
+  // answered.
   ANGZARR_REASON_DEADLINE_PASSED = 45 [(reason) = {
     args: ["deadline"]
     grpc_status: DEADLINE_EXCEEDED
@@ -409,279 +350,238 @@ enum AngzarrReason {
   // Raised by whatever registers a component by its generated descriptor
   // (the coordinator's registry, the component host), as a refusal to
   // register; and by `angzarr lint app`, before the build, for a
-  // component a configuration lists.
-  // A component registered or listed by a name (`component`) no generated
-  // descriptor declares. docs/design/reason-keys.md §10.40.
+  // component a configuration lists. A component registered or listed by
+  // a name (`component`) no generated descriptor declares.
   ANGZARR_REASON_COMPONENT_NOT_DECLARED = 46 [(reason) = {
     args: ["component"]
     grpc_status: INTERNAL
   }];
   // Raised by whatever registers a component by its generated descriptor
   // (the coordinator's registry, the component host), as a refusal to
-  // register.
-  // The generated descriptor of `component` does not decode as a
-  // ComponentDescriptor. docs/design/reason-keys.md §10.41.
+  // register. The generated descriptor of `component` does not decode as
+  // a ComponentDescriptor.
   ANGZARR_REASON_DESCRIPTOR_UNDECODABLE = 47 [(reason) = {
     args: ["component", "ext_err_txt"]
     grpc_status: INTERNAL
   }];
-  // Raised by the coordinator's registry and the runtime's host, as a
-  // refusal to register.
-  // A component (`component`, a `component_kind`) registered, configured
-  // or first described as one component, given or answering the
+  // Raised by the coordinator's registry and the runtime's host, as a refusal
+  // to register. A component (`component`, a `component_kind`) registered,
+  // configured or first described as one component, given or answering the
   // descriptor of another of its kind (`described_component`, the name in it).
-  // docs/design/reason-keys.md §10.42.
   ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT = 48 [(reason) = {
     args: ["component", "component_kind", "described_component"]
     grpc_status: INTERNAL
   }];
-  // Raised by the coordinator.
-  // A read or step of an aggregate (`aggregate`) its host's own code asks
-  // for, while the aggregate is not registered with it.
-  // docs/design/reason-keys.md §10.45.
+  // Raised by the coordinator. A read or step of an aggregate
+  // (`aggregate`) its host's own code asks for, while the aggregate is
+  // not registered with it.
   ANGZARR_REASON_AGGREGATE_NOT_REGISTERED = 49 [(reason) = {
     args: ["aggregate"]
     grpc_status: INTERNAL
   }];
-  // Raised by the runtime's host, as a refusal to start.
-  // A runtime given no executor to run its tasks on.
-  // docs/design/reason-keys.md §10.46.
+  // Raised by the runtime's host, as a refusal to start. A runtime
+  // given no executor to run its tasks on.
   ANGZARR_REASON_NO_EXECUTOR = 50 [(reason) = {
     grpc_status: INTERNAL
   }];
-  // Raised by the runtime's host, as a refusal to start; and by
-  // `angzarr lint app`, before the build.
-  // A configuration (at `path`) that does not load; `cause` the reader's
-  // error. docs/design/reason-keys.md §10.47.
+  // Raised by the runtime's host, as a refusal to start; and by `angzarr
+  // lint app`, before the build. A configuration (at `path`) that does
+  // not load; `cause` the reader's error.
   ANGZARR_REASON_CONFIG_INVALID = 51 [(reason) = {
     args: ["path", "cause"]
     grpc_status: INTERNAL
   }];
-  // Raised by the runtime's host, as a refusal to start.
-  // A component (`component`) its configuration lists without a launch
-  // command, which the application did not register.
-  // docs/design/reason-keys.md §10.48.
+  // Raised by the runtime's host, as a refusal to start. A component
+  // (`component`) its configuration lists without a launch command,
+  // which the application did not register.
   ANGZARR_REASON_CONFIGURED_NOT_REGISTERED = 52 [(reason) = {
     args: ["component"]
     grpc_status: INTERNAL
   }];
   // Raised by the runtime's host, as a refusal to start; and by
   // `angzarr lint app`, before the build, for a stateful component the
-  // protos declare.
-  // A component (`component`, a `component_kind`) the application
-  // registered, or its protos declare, which its configuration does not
-  // list. docs/design/reason-keys.md §10.49.
+  // protos declare. A component (`component`, a `component_kind`) the
+  // application registered, or its protos declare, which its
+  // configuration does not list.
   ANGZARR_REASON_REGISTERED_NOT_CONFIGURED = 53 [(reason) = {
     args: ["component", "component_kind"]
     grpc_status: INTERNAL
   }];
-  // Raised by the runtime's host, as a refusal to start; and by
-  // `angzarr lint app`, before the build.
-  // A component (`component`, a `component_kind`) exposed to callers that
-  // is not an aggregate. docs/design/reason-keys.md §10.50.
+  // Raised by the runtime's host, as a refusal to start; and by `angzarr
+  // lint app`, before the build. A component (`component`, a
+  // `component_kind`) exposed to callers that is not an aggregate.
   ANGZARR_REASON_EXPOSED_NOT_AGGREGATE = 54 [(reason) = {
     args: ["component", "component_kind"]
     grpc_status: INTERNAL
   }];
-  // Raised by the coordinator's gRPC server, as a refusal to bind.
-  // A listener declared loopback, bound to an address (`address`) that is
-  // not one. docs/design/reason-keys.md §10.51.
+  // Raised by the coordinator's gRPC server, as a refusal to bind. A
+  // listener declared loopback, bound to an address (`address`) that is
+  // not one.
   ANGZARR_REASON_LISTENER_NOT_LOOPBACK = 55 [(reason) = {
     args: ["address"]
     grpc_status: INTERNAL
   }];
-  // Raised by the coordinator's gRPC server, as a refusal to bind.
-  // TLS asked of a listener on a Unix socket (`path`).
-  // docs/design/reason-keys.md §10.52.
+  // Raised by the coordinator's gRPC server, as a refusal to bind. TLS
+  // asked of a listener on a Unix socket (`path`).
   ANGZARR_REASON_LISTENER_TLS_ON_UNIX_SOCKET = 56 [(reason) = {
     args: ["path"]
     grpc_status: INTERNAL
   }];
-  // Raised by the coordinator's gRPC server, as a refusal to bind.
-  // A listener's TLS configuration that the TLS library refuses
-  // (`ext_err_txt`). docs/design/reason-keys.md §10.53.
+  // Raised by the coordinator's gRPC server, as a refusal to bind. A
+  // listener's TLS configuration that the TLS library refuses
+  // (`ext_err_txt`).
   ANGZARR_REASON_LISTENER_TLS_INVALID = 57 [(reason) = {
     args: ["ext_err_txt"]
     grpc_status: INTERNAL
   }];
-  // Raised by the coordinator's gRPC server, as a refusal to bind.
-  // A listener's maximum connection age with a grace of zero.
-  // docs/design/reason-keys.md §10.54.
+  // Raised by the coordinator's gRPC server, as a refusal to bind. A
+  // listener's maximum connection age with a grace of zero.
   ANGZARR_REASON_LISTENER_AGE_GRACE_ZERO = 58 [(reason) = {
     grpc_status: INTERNAL
   }];
-  // Raised by the coordinator's gRPC server, as a refusal to bind.
-  // A Unix socket path (`path`) that names no directory to put the socket
-  // in. docs/design/reason-keys.md §10.55.
+  // Raised by the coordinator's gRPC server, as a refusal to bind. A Unix
+  // socket path (`path`) that names no directory to put the socket in.
   ANGZARR_REASON_LISTENER_SOCKET_NO_DIRECTORY = 59 [(reason) = {
     args: ["path"]
     grpc_status: INTERNAL
   }];
   // Raised by whatever presents a bearer credential to a coordinator, as a
-  // refusal to build its client.
-  // A bearer secret that an authorization header cannot carry.
-  // docs/design/reason-keys.md §10.56.
+  // refusal to build its client. A bearer secret that an authorization
+  // header cannot carry.
   ANGZARR_REASON_BEARER_NOT_TEXT = 60 [(reason) = {
     grpc_status: INTERNAL
   }];
   // Raised by `angzarr lint app`, before the build, and by a runtime's host
-  // that checks its configuration so at start.
-  // A policy (`component`) the configuration lists, whose input aggregate
-  // (`aggregate`) no component the configuration lists has.
-  // docs/design/reason-keys.md §10.57.
+  // that checks its configuration so at start. A policy (`component`) the
+  // configuration lists, whose input aggregate (`aggregate`) no component
+  // the configuration lists has.
   ANGZARR_REASON_INPUT_AGGREGATE_ABSENT = 61 [(reason) = {
     args: ["component", "aggregate"]
     grpc_status: INTERNAL
   }];
-  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
-  // to generate.
-  // The declaration of `message` holds or names a message (`type_name`) that it
-  // does not take there: a nested message that is none of its words, or a field
-  // of one whose type that word does not take. docs/design/reason-keys.md §13.1.
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal to
+  // generate. The declaration of `message` holds or names a message
+  // (`type_name`) that it does not take there: a nested message that is none of
+  // its words, or a field of one whose type that word does not take.
   ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED = 62 [(reason) = {
     args: ["message", "type_name"]
     grpc_status: INTERNAL
   }];
   // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
-  // to generate.
-  // A (root) mark on a field (`field`) of `message` that no root derives
-  // from: of another type than string or io.angzarr.v1.UUID, repeated, a
-  // map or a oneof member, a second marked field, or on a message that is
-  // neither a command nor a fact. docs/design/reason-keys.md §13.2.
+  // to generate. A (root) mark on a field (`field`) of `message` that no
+  // root derives from: of another type than string or io.angzarr.v1.UUID,
+  // repeated, a map or a oneof member, a second marked field, or on a
+  // message that is neither a command nor a fact.
   ANGZARR_REASON_ROOT_FIELD_UNUSABLE = 63 [(reason) = {
     args: ["message", "field"]
     grpc_status: INTERNAL
   }];
   // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
-  // to generate.
-  // A component declared by `message` whose component_name
+  // to generate. A component declared by `message` whose component_name
   // (`component_name`) is empty or ill-formed.
-  // docs/design/reason-keys.md §13.3.
   ANGZARR_REASON_COMPONENT_NAME_INVALID = 64 [(reason) = {
     args: ["message", "component_name"]
     grpc_status: INTERNAL
   }];
   // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
-  // to generate.
-  // An event handler (`component`, a `component_kind`) that follows no
-  // event. docs/design/reason-keys.md §13.4.
+  // to generate. An event handler (`component`, a `component_kind`) that
+  // follows no event.
   ANGZARR_REASON_EVENT_HANDLER_NO_EVENT = 65 [(reason) = {
     args: ["component", "component_kind"]
     grpc_status: INTERNAL
   }];
   // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
-  // to generate.
-  // An event (`event_type`) that the commands or facts of two aggregates
-  // (`first`, `second`) emit. docs/design/reason-keys.md §13.6.
+  // to generate. An event (`event_type`) that the commands or facts of
+  // two aggregates (`first`, `second`) emit.
   ANGZARR_REASON_EVENT_FOLDED_TWICE = 66 [(reason) = {
     args: ["event_type", "first", "second"]
     grpc_status: INTERNAL
   }];
-  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
-  // to generate.
-  // An event (`event_type`) that an event handler (`component`) follows, and
-  // that nothing emits.
-  // docs/design/reason-keys.md §13.7.
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal to
+  // generate. An event (`event_type`) that an event handler (`component`)
+  // follows, and that nothing emits.
   ANGZARR_REASON_EVENT_SOURCE_UNKNOWN = 67 [(reason) = {
     args: ["component", "event_type"]
     grpc_status: INTERNAL
   }];
   // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
-  // to generate.
-  // A message (`message`) declared both a command and a fact.
-  // docs/design/reason-keys.md §13.10.
+  // to generate. A message (`message`) declared both a command and a
+  // fact.
   ANGZARR_REASON_COMMAND_AND_FACT = 68 [(reason) = {
     args: ["message"]
     grpc_status: INTERNAL
   }];
   // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
-  // to generate.
-  // A command, a fact or a refusal (`message`) declared in a package
-  // (`package`) other than its aggregate's (`aggregate_package`).
-  // docs/design/reason-keys.md §13.11.
+  // to generate. A command, a fact or a refusal (`message`) declared in a
+  // package (`package`) other than its aggregate's (`aggregate_package`).
   ANGZARR_REASON_OUTSIDE_AGGREGATE_PACKAGE = 69 [(reason) = {
     args: ["message", "package", "aggregate_package"]
     grpc_status: INTERNAL
   }];
   // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
-  // to generate.
-  // An event handler (`component`) whose sends lists a type (`output_type`)
-  // that is no command or fact it may send.
-  // docs/design/reason-keys.md §13.12.
+  // to generate. An event handler (`component`) whose sends lists a type
+  // (`output_type`) that is no command or fact it may send.
   ANGZARR_REASON_SENDS_NOT_INPUT = 70 [(reason) = {
     args: ["component", "output_type"]
     grpc_status: INTERNAL
   }];
-  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
-  // to generate.
-  // An event (`event_type`) declared to commute with a type (`other_type`)
-  // that is no event of its own aggregate. docs/design/reason-keys.md §13.13.
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal to
+  // generate. An event (`event_type`) declared to commute with a type
+  // (`other_type`) that is no event of its own aggregate.
   ANGZARR_REASON_COMMUTING_NOT_OWN_EVENT = 71 [(reason) = {
     args: ["event_type", "other_type"]
     grpc_status: INTERNAL
   }];
   // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
-  // to generate.
-  // Two declarations (`first`, `second`) for which the generated code
-  // takes one name (`name`): two types, a type and a name generated for
-  // another (a oneof's choice, an id type, a command's refusal choice, a
-  // component's interface), or two policies' generated items.
-  // docs/design/reason-keys.md §13.16.
+  // to generate. Two declarations (`first`, `second`) for which the
+  // generated code takes one name (`name`): two types, a type and a name
+  // generated for another (a oneof's choice, an id type, a command's
+  // refusal choice, a component's interface), or two policies' generated
+  // items.
   ANGZARR_REASON_GENERATED_NAME_TAKEN = 72 [(reason) = {
     args: ["name", "first", "second"]
     grpc_status: INTERNAL
   }];
   // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
-  // to generate.
-  // A message or enum (`message`) whose generated name (`name`) is one the
-  // generated code gives the runtime's own types.
-  // docs/design/reason-keys.md §13.17.
+  // to generate. A message or enum (`message`) whose generated name
+  // (`name`) is one the generated code gives the runtime's own types.
   ANGZARR_REASON_NAME_RESERVED = 73 [(reason) = {
     args: ["message", "name"]
     grpc_status: INTERNAL
   }];
   // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
-  // to generate.
-  // A field (`field`) of `message` marked to be written flattened into its
-  // parent's JSON object, that is not a singular message field written as
-  // an object.
-  // docs/design/reason-keys.md §13.18.
+  // to generate. A field (`field`) of `message` marked to be written
+  // flattened into its parent's JSON object, that is not a singular
+  // message field written as an object.
   ANGZARR_REASON_FLATTEN_FIELD_UNUSABLE = 74 [(reason) = {
     args: ["message", "field"]
     grpc_status: INTERNAL
   }];
   // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
-  // to generate.
-  // A field (`field`) of `message` of a well-known type (`type_name`) the
-  // generated code does not map.
-  // docs/design/reason-keys.md §13.19.
+  // to generate. A field (`field`) of `message` of a well-known type
+  // (`type_name`) the generated code does not map.
   ANGZARR_REASON_WELL_KNOWN_TYPE_UNMAPPED = 75 [(reason) = {
     args: ["message", "field", "type_name"]
     grpc_status: INTERNAL
   }];
   // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
-  // to generate.
-  // An enum (`enum_name`) whose zero value (`value`) is not named
-  // *_UNSPECIFIED.
-  // docs/design/reason-keys.md §13.20.
+  // to generate. An enum (`enum_name`) whose zero value (`value`) is not
+  // named *_UNSPECIFIED.
   ANGZARR_REASON_ENUM_ZERO_NOT_UNSPECIFIED = 76 [(reason) = {
     args: ["enum_name", "value"]
     grpc_status: INTERNAL
   }];
   // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
-  // to generate.
-  // An aggregate's state message (`message`) whose
-  // name does not end in State; `suggested_name` is the name to give it.
-  // docs/design/reason-keys.md §13.21.
+  // to generate. An aggregate's state message (`message`) whose name does
+  // not end in State; `suggested_name` is the name to give it.
   ANGZARR_REASON_STATE_NAME_WITHOUT_SUFFIX = 77 [(reason) = {
     args: ["message", "suggested_name"]
     grpc_status: INTERNAL
   }];
   // Raised by the generator's scaffold (completing a hand-written
-  // component), as a refusal to generate.
-  // A handler of a message (`message`; its `input_kind`, command or fact)
-  // routed as the other kind's handler (`handler_kind`).
-  // docs/design/reason-keys.md §13.22.
+  // component), as a refusal to generate. A handler of a message
+  // (`message`; its `input_kind`, command or fact) routed as the other
+  // kind's handler (`handler_kind`).
   ANGZARR_REASON_HANDLER_KIND_MISMATCH = 78 [(reason) = {
     args: ["message", "input_kind", "handler_kind"]
     grpc_status: INTERNAL
@@ -689,262 +589,228 @@ enum AngzarrReason {
   // Raised by the DLQ, as what became of a dead letter put back; the call
   // succeeds. No running component is its handler (`component`, of
   // `component_kind`): nothing is tried, and it stays as it was.
-  // docs/design/reason-keys.md §10.59.
   ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN = 79 [(reason) = {
     args: ["component", "component_kind"]
     grpc_status: FAILED_PRECONDITION
   }];
-  // Raised by the readiness admin.
-  // GetComponentReadiness given a component
-  // (`component`) the runtime does not run.
-  // docs/design/reason-keys.md §10.60.
+  // Raised by the readiness admin. GetComponentReadiness given a
+  // component (`component`) the runtime does not run.
   ANGZARR_REASON_COMPONENT_NOT_FOUND = 80 [(reason) = {
     args: ["component"]
     grpc_status: NOT_FOUND
   }];
-  // Raised by the readiness admin.
-  // ListComponentReadiness given a page token that does not parse.
-  // docs/design/reason-keys.md §10.61.
+  // Raised by the readiness admin. ListComponentReadiness given a page
+  // token that does not parse.
   ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID = 81 [(reason) = {
     grpc_status: INVALID_ARGUMENT
   }];
-  // Raised by the runtime's admin operations.
-  // A resume of a suspension that is not in place: for `component`, of one
-  // `stream`, of a whole `aggregate` (`stream` empty), or of the whole handler
-  // (both empty). docs/design/reason-keys.md §10.62.
+  // Raised by the runtime's admin operations. A resume of a suspension that is
+  // not in place: for `component`, of one `stream`, of a whole `aggregate`
+  // (`stream` empty), or of the whole handler (both empty).
   ANGZARR_REASON_SUSPENSION_NOT_FOUND = 82 [(reason) = {
     args: ["component", "aggregate", "stream"]
     grpc_status: NOT_FOUND
   }];
-  // Raised by the runtime's admin operations.
-  // A suspension of an aggregate (`aggregate`) that the handler
-  // (`component`) does not read.
-  // docs/design/reason-keys.md §10.63.
+  // Raised by the runtime's admin operations. A suspension of an
+  // aggregate (`aggregate`) that the handler (`component`) does not
+  // read.
   ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD = 83 [(reason) = {
     args: ["component", "aggregate"]
     grpc_status: FAILED_PRECONDITION
   }];
-  // Raised by the coordinator.
-  // The event store's connection is lost for good (`cause`): only a restart
-  // of the runtime mends it. docs/design/reason-keys.md §10.64.
+  // Raised by the coordinator. The event store's connection is lost for
+  // good (`cause`): only a restart of the runtime mends it.
   ANGZARR_REASON_STORE_LOST = 84 [(reason) = {
     args: ["cause"]
     grpc_status: UNAVAILABLE
   }];
-  // Raised by the coordinator.
-  // The event store is damaged (`cause`): a corrupt page, a file that is
-  // not a store. docs/design/reason-keys.md §10.65.
+  // Raised by the coordinator. The event store is damaged (`cause`): a
+  // corrupt page, a file that is not a store.
   ANGZARR_REASON_STORE_DAMAGED = 85 [(reason) = {
     args: ["cause"]
     grpc_status: DATA_LOSS
   }];
-  // Raised by the readiness admin.
-  // CatchUp given a component
-  // (`component`, of `component_kind`) that receives no events: an aggregate
-  // holds no positions. docs/design/reason-keys.md §10.66.
+  // Raised by the readiness admin. CatchUp given a component (`component`,
+  // of `component_kind`) that receives no events: an aggregate holds no
+  // positions.
   ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER = 86 [(reason) = {
     args: ["component", "component_kind"]
     grpc_status: FAILED_PRECONDITION
   }];
-  // Raised by the readiness admin.
-  // CatchUp given an aggregate (`aggregate`) the
-  // receiver (`component`) does not read. docs/design/reason-keys.md §10.67.
+  // Raised by the readiness admin. CatchUp given an aggregate (`aggregate`)
+  // the receiver (`component`) does not read.
   ANGZARR_REASON_CATCH_UP_SCOPE_UNREAD = 87 [(reason) = {
     args: ["component", "aggregate"]
     grpc_status: FAILED_PRECONDITION
   }];
-  // Raised by the readiness admin.
-  // CatchUp given a request field (`field`) that is
-  // missing or malformed: no component, no scope, a stream with no
-  // aggregate or a root not 16 bytes. docs/design/reason-keys.md §10.68.
+  // Raised by the readiness admin. CatchUp given a request field
+  // (`field`) that is missing or malformed: no component, no scope, a
+  // stream with no aggregate or a root not 16 bytes.
   ANGZARR_REASON_CATCH_UP_REQUEST_INVALID = 88 [(reason) = {
     args: ["field"]
     grpc_status: INVALID_ARGUMENT
   }];
-  // Raised by the runtime's admin operations.
-  // SuspendStream, SuspendAggregate or ResumeSuspension given a request
-  // field (`field`) that is missing or malformed: no component, a stream
-  // with no root, a root not 16 bytes, no aggregate or no stream to suspend. A
-  // resume that names neither aggregate nor stream is of the whole handler.
-  // docs/design/reason-keys.md §10.69.
+  // Raised by the runtime's admin operations. SuspendStream, SuspendAggregate
+  // or ResumeSuspension given a request field (`field`) that is missing or
+  // malformed: no component, a stream with no root, a root not 16 bytes, no
+  // aggregate or no stream to suspend. A resume that names neither aggregate
+  // nor stream is of the whole handler.
   ANGZARR_REASON_SUSPENSION_REQUEST_INVALID = 89 [(reason) = {
     args: ["field"]
     grpc_status: INVALID_ARGUMENT
   }];
-  // Raised by the DLQ. [proposed]
-  // DiscardDeadLetter given a dead letter (`id`) with a fact that an ingester
-  // (`component`) took in, and that its feed waits for: it is the only copy, and
-  // the caller did not say `lose_only_copy`. What would be lost: the fact's type
-  // (`fact_type`), the stream that it is for (`stream`) and its id (`fact_id`).
-  // docs/design/reason-keys.md §10.97.
+  // Raised by the DLQ. DiscardDeadLetter given a dead letter (`id`) with a fact
+  // that an ingester (`component`) took in, and that its feed waits for: it is
+  // the only copy, and the caller did not say `lose_only_copy`. What would be
+  // lost: the fact's type (`fact_type`), the stream that it is for (`stream`)
+  // and its id (`fact_id`).
   ANGZARR_REASON_DEAD_LETTER_ONLY_COPY = 90 [(reason) = {
     args: ["id", "component", "fact_type", "stream", "fact_id"]
     grpc_status: FAILED_PRECONDITION
   }];
-  // Raised by an ingester's coordinator.
-  // Facts were handed in by an ingester (`component`) that believed a feed
-  // (`stream`) to stand at one place (`expected`), and it stands at another
-  // (`actual`): another copy was first. Nothing is saved, and the ingester's
-  // library asks where the feed stands. docs/design/reason-keys.md §10.74.
+  // Raised by an ingester's coordinator. Facts were handed in by an ingester
+  // (`component`) that believed a feed (`stream`) to stand at one place
+  // (`expected`), and it stands at another (`actual`): another copy was
+  // first. Nothing is saved, and the ingester's library asks where the feed
+  // stands.
   ANGZARR_REASON_POSITION_MOVED = 91 [(reason) = {
     args: ["component", "stream", "expected", "actual"]
     grpc_status: FAILED_PRECONDITION
   }];
-  // Raised by a reactor's coordinator.
-  // A reactor (`component`) answered ReactorService.Verdict with no verdict,
-  // or with a DELIVER beside an output, which only a SKIP brings
-  // (`verdict`, the value it answered, as text). Its
-  // bug: nothing is guessed, no effect is run, and it is handled as any
-  // failure. docs/design/reason-keys.md §10.77;
-  // docs/design/reactors.md §3 (decisions 14.173 and 14.174).
+  // Raised by a reactor's coordinator. A reactor (`component`) answered
+  // ReactorService.Verdict with no verdict, or with a DELIVER beside an
+  // output, which only a SKIP brings (`verdict`, the value it answered, as
+  // text). Its bug: nothing is guessed, no effect is run, and it is handled
+  // as any failure.
   ANGZARR_REASON_REACTOR_VERDICT_INVALID = 92 [(reason) = {
     args: ["component", "verdict"]
     grpc_status: INTERNAL
   }];
-  // Raised by the coordinator.
-  // A component (`component`) answered an input (`input_type`: a command,
-  // or a fact) with an event after a terminal
+  // Raised by the coordinator. A component (`component`) answered an input
+  // (`input_type`: a command, or a fact) with an event after a terminal
   // meta-event (`event_type`), which must be its answer's last: malformed,
-  // a bug. docs/design/reason-keys.md §10.78 (decision 14.177).
+  // a bug.
   ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST = 93 [(reason) = {
     args: ["component", "input_type", "event_type"]
     grpc_status: INTERNAL
   }];
-  // Raised by the coordinator.
-  // An input but a delete to a deleted stream (`stream`), its root spent, with an
-  // expected sequence or without: checked before the expected sequence
-  // (decision 14.174). docs/design/reason-keys.md §10.79;
-  // docs/design/bus-interface.md §7.
+  // Raised by the coordinator. An input but a delete to a deleted stream
+  // (`stream`), its root spent, with an expected sequence or without: checked
+  // before the expected sequence.
   ANGZARR_REASON_STREAM_DELETED = 94 [(reason) = {
     args: ["stream"]
     grpc_status: FAILED_PRECONDITION
   }];
-  // Raised by the coordinator.
-  // A delete of a stream (`stream`) that still holds events, asked of a build
-  // that cannot delete: nothing is removed. A caller is answered it, the
-  // coordinator of a handler in another process too.
-  // docs/design/reason-keys.md §10.80; docs/design/bus-interface.md §7.1.
+  // Raised by the coordinator. A delete of a stream (`stream`) that still
+  // holds events, asked of a build that cannot delete: nothing is removed. A
+  // caller is answered it, the coordinator of a handler in another process
+  // too.
   ANGZARR_REASON_DELETE_NOT_ENABLED = 95 [(reason) = {
     args: ["stream"]
     grpc_status: FAILED_PRECONDITION
   }];
-  // Raised by the coordinator.
-  // A write to `stream` larger than the store takes (`cause`, the store's
-  // own code), made of what an aggregate (`aggregate`, the name of its
-  // streams) or another component (`component`, its own name) gave: its bug,
-  // and the write is never retried. docs/design/reason-keys.md §10.84;
-  // docs/design/health.md §5 (decision 14.189).
+  // Raised by the coordinator. A write to `stream` larger than the store
+  // takes (`cause`, the store's own code), made of what an aggregate
+  // (`aggregate`, the name of its streams) or another component
+  // (`component`, its own name) gave: its bug, and the write is never
+  // retried.
   ANGZARR_REASON_WRITE_TOO_LARGE = 96 [(reason) = {
     args: ["name", "aggregate", "component", "stream", "cause"]
     grpc_status: INTERNAL
   }];
-  // Raised by the coordinator.
-  // A command or a fact to a stream (`stream`) that was ended, checked when it
-  // is loaded, before business code (decision 14.177).
-  // docs/design/reason-keys.md §10.29;
-  // docs/design/identity-and-streams.md §9.
+  // Raised by the coordinator. A command or a fact to a stream (`stream`) that
+  // was ended, checked when it is loaded, before business code.
   ANGZARR_REASON_STREAM_ENDED = 97 [(reason) = {
     args: ["stream"]
     grpc_status: FAILED_PRECONDITION
   }];
-  // Raised by the runtime's host, as a refusal to start.
-  // An aggregate (`aggregate`) for which the platform handed in no store.
-  // docs/design/reason-keys.md §10.86.
+  // Raised by the runtime's host, as a refusal to start. An aggregate
+  // (`aggregate`) for which the platform handed in no store.
   ANGZARR_REASON_AGGREGATE_NO_STORE = 98 [(reason) = {
     args: ["aggregate"]
     grpc_status: INTERNAL
   }];
-  // Raised by the store, as a refusal to open.
-  // A store of an earlier release holds tables (`tables`, their names) that this
-  // release has no place for: updating it would lose what they hold. It is left
-  // as it was. docs/design/reason-keys.md §10.87.
+  // Raised by the store, as a refusal to open. A store of an earlier release
+  // holds tables (`tables`, their names) that this release has no place for:
+  // updating it would lose what they hold. It is left as it was.
   ANGZARR_REASON_STORE_CONTENT_UNPLACED = 99 [(reason) = {
     args: ["tables"]
     grpc_status: FAILED_PRECONDITION
   }];
-  // Raised by the store, as a refusal to open.
-  // A store of an earlier release whose platform keeps updates for a step of its
-  // own: that step has to run first. docs/design/reason-keys.md §10.88.
+  // Raised by the store, as a refusal to open. A store of an earlier release
+  // whose platform keeps updates for a step of its own: that step has to run
+  // first.
   ANGZARR_REASON_STORE_UPDATE_NEEDED = 100 [(reason) = {
     grpc_status: FAILED_PRECONDITION
   }];
-  // Raised by the store, as a refusal to open.
-  // A store written before the first release, and before a breaking change:
-  // this release cannot read it, nor an export of it, so only a new store can be
-  // begun. docs/design/reason-keys.md §10.89.
+  // Raised by the store, as a refusal to open. A store written before the first
+  // release, and before a breaking change: this release cannot read it, nor an
+  // export of it, so only a new store can be begun.
   ANGZARR_REASON_STORE_BEFORE_FIRST_RELEASE = 101 [(reason) = {
     grpc_status: FAILED_PRECONDITION
   }];
-  // Raised by the coordinator.
-  // Another release changed the store's format while this program ran: nothing
-  // is written, and the program stops and has to be restarted. A message may be
-  // sent again once it is. docs/design/reason-keys.md §10.90.
+  // Raised by the coordinator. Another release changed the store's format while
+  // this program ran: nothing is written, and the program stops and has to be
+  // restarted. A message may be sent again once it is.
   ANGZARR_REASON_STORE_FORMAT_CHANGED = 102 [(reason) = {
     grpc_status: UNAVAILABLE
   }];
-  // Raised by an import.
-  // The import could not give the whole store. `check` names why:
-  // "store-not-empty", "export-incomplete" or "export-format-unknown". The store
-  // holds what it held before. docs/design/reason-keys.md §10.92.
+  // Raised by an import. The import could not give the whole store. `check`
+  // names why: "store-not-empty", "export-incomplete" or
+  // "export-format-unknown". The store holds what it held before.
   ANGZARR_REASON_IMPORT_REFUSED = 103 [(reason) = {
     args: ["check"]
     grpc_status: FAILED_PRECONDITION
   }];
   // Raised by generated code, before it sends, for a client's message and a
-  // handler's alike.
-  // A command or a fact (`message`) whose field marked (root) (`field`) is
-  // empty: every empty key would name one and the same stream. Nothing is sent.
-  // docs/design/reason-keys.md §13.23.
+  // handler's alike. A command or a fact (`message`) whose field marked (root)
+  // (`field`) is empty: every empty key would name one and the same stream.
+  // Nothing is sent.
   ANGZARR_REASON_ROOT_FIELD_EMPTY = 104 [(reason) = {
     args: ["message", "field"]
     grpc_status: INVALID_ARGUMENT
   }];
-  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
-  // to generate.
-  // A policy or a reactor (`component`, a `component_kind`) whose events come
-  // from two aggregates (`first`, `second`): what joins several is an aggregate
-  // of its own. docs/design/reason-keys.md §13.24.
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal to
+  // generate. A policy or a reactor (`component`, a `component_kind`) whose
+  // events come from two aggregates (`first`, `second`): what joins several is
+  // an aggregate of its own.
   ANGZARR_REASON_TWO_INPUT_AGGREGATES = 105 [(reason) = {
     args: ["component", "component_kind", "first", "second"]
     grpc_status: INTERNAL
   }];
-  // Raised by the coordinator.
-  // An event handler (`component`) answered an output (of type `output_type`)
-  // that would be more reactions away from the message that began its chain
-  // than the coordinator's limit (`limit`) allows: a chain without end, or one
-  // longer than its platform reckoned with. docs/design/reason-keys.md §10.93.
+  // Raised by the coordinator. An event handler (`component`) answered an
+  // output (of type `output_type`) that would be more reactions away from the
+  // message that began its chain than the coordinator's limit (`limit`)
+  // allows: a chain without end, or one longer than its platform reckoned
+  // with.
   ANGZARR_REASON_HOP_COUNT_EXCEEDED = 106 [(reason) = {
     args: ["component", "output_type", "limit"]
     grpc_status: INTERNAL
   }];
-  // Raised by the router.
-  // A business message (`type_url`) came in a `format` that this component
-  // library has no serializer for. The message is not at fault: what needs it
-  // waits, as for logic that is away. docs/design/reason-keys.md §10.94.
+  // Raised by the router. A business message (`type_url`) came in a `format`
+  // that this component library has no serializer for. The message is not at
+  // fault: what needs it waits, as for logic that is away.
   ANGZARR_REASON_FORMAT_UNSUPPORTED = 107 [(reason) = {
     args: ["format", "type_url"]
     grpc_status: UNAVAILABLE
   }];
-  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
-  // to generate.
-  // An aggregate (`message`, its declaration) takes a fact that any aggregate
-  // may take (`type_name`), and does not say which events it records for it.
-  // docs/design/reason-keys.md §13.25.
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal to
+  // generate. An aggregate (`message`, its declaration) takes a fact that any
+  // aggregate may take (`type_name`), and does not say which events it
+  // records for it.
   ANGZARR_REASON_FACT_EVENTS_UNDECLARED = 108 [(reason) = {
     args: ["message", "type_name"]
     grpc_status: INTERNAL
   }];
-  // Raised by the coordinator, before the program starts.
-  // A policy or a reactor (`component`) declares that it sends deletes, in a
-  // build that cannot delete. docs/design/reason-keys.md §10.96;
-  // docs/design/bus-interface.md §7.1.
+  // Raised by the coordinator, before the program starts. A policy or a
+  // reactor (`component`) declares that it sends deletes, in a build that
+  // cannot delete.
   ANGZARR_REASON_HANDLER_DELETES_NOT_ENABLED = 109 [(reason) = {
     args: ["component"]
     grpc_status: INTERNAL
   }];
-  // Raised by the DLQ.
-  // ReplayDeadLetters of a dead letter whose handler (`component`) is suspended
-  // there: resume it, then put it back. docs/design/reason-keys.md §10.98.
+  // Raised by the DLQ. ReplayDeadLetters of a dead letter whose handler
+  // (`component`) is suspended there: resume it, then put it back.
   ANGZARR_REASON_DEAD_LETTER_HANDLER_SUSPENDED = 110 [(reason) = {
     args: ["component"]
     grpc_status: FAILED_PRECONDITION

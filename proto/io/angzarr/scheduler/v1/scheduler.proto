@@ -13,8 +13,7 @@ option ruby_package = "Angzarr::Scheduler";
 
 // The scheduler's messages: what it is asked, what it records, and what it
 // tells. The scheduler is an aggregate, one stream per target stream; an
-// aggregate's payloads, so its own package, importing only core:
-// docs/design/scheduler.md.
+// aggregate's payloads, so its own package, importing only core.
 
 // The scheduler's declaration, as any aggregate's, so that a policy can name
 // what it sends to it and follow its events. RecordAlarm is not among what it
@@ -34,7 +33,7 @@ message SchedulerAggregate {
 
 // The list of alarms that are set, sorted by time, which the clock reads. Its
 // name and AlarmDeliveryPolicy's are part of the contract: every language's
-// scheduler uses them. docs/design/scheduler.md.
+// scheduler uses them.
 message AlarmListProjector {
   option (io.angzarr.v1.component) = {
     component_name: "projector-scheduler-list"
@@ -67,7 +66,7 @@ message AlarmDeliveryPolicy {
 
 // Asks for an alarm: `target` is sent RecordAlarm once `at` is reached.
 // Addressed to the scheduler's stream for `target`. Setting an alarm again
-// before it fires moves it: docs/design/scheduler.md §4.
+// before it fires moves it.
 message ArmAlarm {
   option (io.angzarr.v1.command) = {};
 
@@ -85,7 +84,7 @@ message ArmAlarm {
 }
 
 // Withdraws an alarm, so that its target is not told of it. One that is not
-// set changes nothing (docs/design/scheduler.md §4).
+// set changes nothing.
 message CancelAlarm {
   option (io.angzarr.v1.command) = {};
 
@@ -137,7 +136,7 @@ message RecordAlarmDue {
 
 // The time fact: `at` is reached for the target's alarm `alarm_id`. A fact
 // that any aggregate may take. A cancel or a new time can cross it, so the
-// target compares it with its own state: docs/design/scheduler.md §5 and §6.
+// target compares it with its own state.
 message RecordAlarm {
   option (io.angzarr.v1.fact) = {};
 

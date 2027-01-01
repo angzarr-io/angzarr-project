@@ -15,9 +15,9 @@ option ruby_package = "Angzarr::Examples";
 //
 // A buy-in needs two things from two aggregates: a held seat at the table and
 // held funds in the wallet. It confirms each in turn. The buy-in is an
-// integration aggregate (docs/design/integration-aggregates.md): an ordinary
-// aggregate whose purpose is to join others. Facts feed it, it records events,
-// and it sends nothing itself. Policies do the sending:
+// integration aggregate: an ordinary aggregate whose purpose is to join
+// others. Facts feed it, it records events, and it sends nothing itself.
+// Policies do the sending:
 //   policy-table-buy-in    the table's events  -> facts for the buy-in
 //   policy-wallet-buy-in   the wallet's events -> facts for the buy-in
 //   policy-buy-in-wallet   the buy-in's events -> messages for the wallet
@@ -64,10 +64,9 @@ option ruby_package = "Angzarr::Examples";
 // leaves it so.
 //
 // The buy-in cannot refuse a fact. One that arrives in the wrong phase, or for
-// a buy-in that was never started, records nothing (decision 14.75). The buy-in
-// decides nothing about seats or money: those rules are the table's and the
-// wallet's. Which of their refusals are business refusals, and which are bugs,
-// is the open ruling R2 in docs/design/blackjack-latest-proto-rulings.md.
+// a buy-in that was never started, records nothing. The buy-in decides nothing
+// about seats or money: those rules are the table's and the wallet's. Which of
+// their refusals are business refusals, and which are bugs, is not settled.
 //
 // Invariant L3 (buy-in half): each PlayerSeated(B, X) pairs with exactly one
 // FundsCaptured(B, X), or with a SeatReleased(B) that takes the X chips back.
